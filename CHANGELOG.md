@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- **fix(enrichment)**: Lone UTF-16 surrogates in `attrsEvidence` failed the whole enrichment batch with Postgres `22P02` (`BF-028`).
+- **fix(enrichment)**: Lone UTF-16 surrogates in `attrsEvidence` failed the whole enrichment batch with Postgres `22P02` (`BF-029`).
   - Root cause: `rules/years.ts` and `rules/clearance.ts` cut evidence at 160 UTF-16 code units with `.slice()`, which can split an emoji pair; `JSON.stringify` then emits `\ud83d`, which `jsonb` rejects, and the single `UPDATE … FROM unnest` writer failed every row in the batch on each rerun.
   - Fix: `writer.ts` `serializeEvidence` strips lone surrogates before serializing; valid pairs are kept.
   - Guarded by `EnrichEvidenceSurrogate.test.ts` [3] and the existing `EnrichPass.test.ts` [30].

@@ -1,7 +1,7 @@
 /**
  * @file Raw SQL Job Attribute Writer
  * @summary Updates enrichment attribute columns via single-statement unnest SQL without mutating updatedAt (BF-027)
- * @tags enrichment, writer, prisma, sql, job-attributes, BF-027, BF-028
+ * @tags enrichment, writer, prisma, sql, job-attributes, BF-027, BF-029
  */
 
 import { PrismaClient } from '@prisma/client';
@@ -18,7 +18,7 @@ export interface AttributeWrite {
 const LONE_SURROGATE_RE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
 
 /**
- * @summary Serializes evidence for jsonb, dropping lone UTF-16 surrogates that Postgres rejects (BF-028)
+ * @summary Serializes evidence for jsonb, dropping lone UTF-16 surrogates that Postgres rejects (BF-029)
  */
 function serializeEvidence(evidence: AttributeWrite['attrs']['evidence']): string {
   const clean: Record<string, string> = {};

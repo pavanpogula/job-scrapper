@@ -3561,7 +3561,7 @@
       "sql",
       "job-attributes",
       "BF-027",
-      "BF-028"
+      "BF-029"
     ],
     "info": [
       {
@@ -3576,7 +3576,7 @@
     "functions": [
       {
         "name": "serializeEvidence()",
-        "desc": "Serializes evidence for jsonb, dropping lone UTF-16 surrogates that Postgres rejects (BF-028)"
+        "desc": "Serializes evidence for jsonb, dropping lone UTF-16 surrogates that Postgres rejects (BF-029)"
       },
       {
         "name": "writeAttributes()",
@@ -6190,14 +6190,14 @@
     "path": "tests/unit/EnrichEvidenceSurrogate.test.ts",
     "icon": "📝",
     "iconClass": "blue",
-    "summary": "Regression: lone UTF-16 surrogates in evidence must never reach Postgres jsonb (BF-028)",
+    "summary": "Regression: lone UTF-16 surrogates in evidence must never reach Postgres jsonb (BF-029)",
     "tags": [
       "unit",
       "enrichment",
       "writer",
       "rules",
       "unicode",
-      "BF-028"
+      "BF-029"
     ],
     "info": [
       {

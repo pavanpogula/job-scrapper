@@ -1,7 +1,7 @@
 /**
  * @file EnrichEvidenceSurrogate.test.ts
- * @summary Regression: lone UTF-16 surrogates in evidence must never reach Postgres jsonb (BF-028)
- * @tags unit, enrichment, writer, rules, unicode, BF-028
+ * @summary Regression: lone UTF-16 surrogates in evidence must never reach Postgres jsonb (BF-029)
+ * @tags unit, enrichment, writer, rules, unicode, BF-029
  */
 
 import { PrismaClient } from '@prisma/client';
@@ -25,7 +25,7 @@ function captureClient(): { prisma: PrismaClient; values: unknown[][] } {
   return { prisma, values };
 }
 
-describe('BF-028 evidence surrogate safety', () => {
+describe('BF-029 evidence surrogate safety', () => {
   const row = (years: string): AttributeWrite => ({
     id: 'job-1',
     descHash: 'h',
