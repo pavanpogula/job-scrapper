@@ -19,6 +19,7 @@ import companyProfileNotFound from './fixtures/contract/company-profile.not-foun
 import jobsCompany from './fixtures/contract/jobs.company.json';
 import jobsSourceGreenhouse from './fixtures/contract/jobs.source-greenhouse.json';
 import jobsSourceLever from './fixtures/contract/jobs.source-lever.json';
+import jobsAttributes from './fixtures/contract/jobs.attributes.json';
 import companiesSortedByJobs from './fixtures/contract/companies.sorted-by-jobs.json';
 
 import type {
@@ -45,6 +46,7 @@ jobsEmpty satisfies JobsResponse;
 jobsCompany satisfies JobsResponse;
 jobsSourceGreenhouse satisfies JobsResponse;
 jobsSourceLever satisfies JobsResponse;
+jobsAttributes satisfies JobsResponse;
 jobDetailFound satisfies JobDetail;
 facetsDefault satisfies FacetsData;
 companiesDefault satisfies CompaniesResponse;
@@ -82,6 +84,8 @@ const JOB_LIST_ITEM_KEYS = [
   'salaryMax',
   'salaryCurrency',
   'salaryInterval',
+  'experienceMinYears',
+  'clearanceRequired',
   'applyUrl',
   'isListed',
   'createdAt',
@@ -116,6 +120,8 @@ const JOB_DETAIL_KEYS = [
   'salaryMax',
   'salaryCurrency',
   'salaryInterval',
+  'experienceMinYears',
+  'clearanceRequired',
   'isListed',
   'active',
   'descriptionHtml',
@@ -153,6 +159,8 @@ const FACETS_DATA_KEYS = [
   'countries',
   'departments',
   'hasSalary',
+  'experience',
+  'clearance',
 ] as const satisfies readonly (keyof FacetsData)[];
 type _AssertFacetsDataKeys = Equal<typeof FACETS_DATA_KEYS[number], keyof FacetsData>;
 const _checkFacetsDataKeys: _AssertFacetsDataKeys = true;
@@ -275,6 +283,17 @@ describe('P8a: Frontend API Contract Parity & Fixture Validation', () => {
         expect(typeof job.externalId).toBe('string');
       }
       expect(Object.keys(jobsSourceLever.meta).sort()).toEqual([...PAGINATION_META_KEYS].sort());
+    });
+
+    it('validates jobs.attributes.json matches exact response and item shape', () => {
+      expect(Object.keys(jobsAttributes).sort()).toEqual([...JOBS_RESPONSE_KEYS].sort());
+      expect(jobsAttributes.data.length).toBeGreaterThan(0);
+      for (const job of jobsAttributes.data) {
+        expect(Object.keys(job).sort()).toEqual([...JOB_LIST_ITEM_KEYS].sort());
+        expect(job.experienceMinYears).toBe(5);
+        expect(job.clearanceRequired).toBe(false);
+      }
+      expect(Object.keys(jobsAttributes.meta).sort()).toEqual([...PAGINATION_META_KEYS].sort());
     });
 
     it('validates jobs.empty.json matches exact response and empty data shape', () => {

@@ -56,5 +56,16 @@
   "hasSalary": {
     "yes": 7,
     "no": 0
+  },
+  "experience": {
+    "0-2": 0,
+    "3-5": 1,
+    "6-9": 0,
+    "10plus": 0,
+    "unspecified": 1
+  },
+  "clearance": {
+    "required": 1,
+    "exclude": 6
   }
 }

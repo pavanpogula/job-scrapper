@@ -24,6 +24,8 @@
       "salaryMax": 250000,
       "salaryCurrency": "USD",
       "salaryInterval": "1 YEAR",
+      "experienceMinYears": null,
+      "clearanceRequired": null,
       "applyUrl": "https://jobs.lever.co/acme/77777777-7777-4777-8777-777777777777/apply",
       "isListed": true,
       "createdAt": "2026-02-15T11:30:00.000Z",

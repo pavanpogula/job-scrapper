@@ -1,0 +1,43 @@
+{
+  "data": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "ashbyId": "ashby-job-1",
+      "source": "ashby",
+      "externalId": "ashby-job-1",
+      "title": "Senior Software Engineer 1",
+      "companySlug": "acme-corp",
+      "companyName": "Acme Corp",
+      "companyLogoUrl": null,
+      "department": "Engineering",
+      "location": "San Francisco",
+      "country": "US",
+      "region": "CA",
+      "city": "San Francisco",
+      "isRemote": true,
+      "workplaceType": "Remote",
+      "employmentType": "FullTime",
+      "publishedAt": "2026-02-15T10:01:00.000Z",
+      "lastUpdatedAt": "2026-02-15T10:01:00.000Z",
+      "lastUpdatedSource": "published",
+      "salaryMin": 50000,
+      "salaryMax": 60000,
+      "salaryCurrency": "USD",
+      "salaryInterval": "1 YEAR",
+      "experienceMinYears": 5,
+      "clearanceRequired": false,
+      "applyUrl": "https://jobs.ashbyhq.com/example/job-1",
+      "isListed": true,
+      "createdAt": "2026-02-15T10:01:00.000Z",
+      "updatedAt": "2026-02-15T10:01:00.000Z"
+    }
+  ],
+  "meta": {
+    "total": 1,
+    "page": 1,
+    "pageSize": 25,
+    "totalPages": 1,
+    "hasNext": false,
+    "hasPrev": false
+  }
+}

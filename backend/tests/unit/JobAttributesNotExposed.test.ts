@@ -124,7 +124,7 @@ describe('Job attributes API non-exposure guard (BF-028)', () => {
     }
   });
 
-  it('contract fixtures never contain internal attrs* keys', () => {
+  it('contract fixtures contain only public attribute fields and never internal attrs* keys', () => {
     const fixturesDir = path.resolve(__dirname, '../fixtures/contract');
     const files = fs.readdirSync(fixturesDir).filter((f) => f.endsWith('.json'));
     expect(files.length).toBeGreaterThan(0);
@@ -132,6 +132,21 @@ describe('Job attributes API non-exposure guard (BF-028)', () => {
     for (const file of files) {
       const content = fs.readFileSync(path.join(fixturesDir, file), 'utf-8');
       expect(content).not.toMatch(/"attrs[A-Z]/);
+    }
+
+    const jobFixtures = [
+      'jobs.default.json',
+      'jobs.filtered.json',
+      'jobs.attributes.json',
+      'jobs.company.json',
+      'jobs.source-greenhouse.json',
+      'jobs.source-lever.json',
+      'job-detail.found.json',
+    ];
+    for (const file of jobFixtures) {
+      const content = fs.readFileSync(path.join(fixturesDir, file), 'utf-8');
+      expect(content).toContain('"experienceMinYears"');
+      expect(content).toContain('"clearanceRequired"');
     }
   });
 });
