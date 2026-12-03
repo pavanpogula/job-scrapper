@@ -483,7 +483,8 @@ describe('API Server Contract & Snapshot Tests', () => {
         .set('X-Forwarded-For', getNextIp());
 
       expect(res.status).toBe(200);
-      const lastCallWhere = JSON.stringify(mockJob.findMany.mock.calls.at(-1)?.[0]?.where);
+      const findManyCalls = mockJob.findMany.mock.calls;
+      const lastCallWhere = JSON.stringify(findManyCalls[findManyCalls.length - 1]?.[0]?.where);
       expect(lastCallWhere).not.toContain('experienceMinYears');
       expect(lastCallWhere).not.toContain('clearanceRequired');
     });

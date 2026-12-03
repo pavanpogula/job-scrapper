@@ -27,7 +27,11 @@ import {
   SingleFilter,
 } from '../api/contract';
 import { computeFacets, queryCompanies } from '../api/db/queries';
+import type { JobListItemDTO } from '../api/types';
 import { toAtsSource } from '../lib/ats/source';
+import { EXPERIENCE_BUCKETS } from '../enrichment/buckets';
+import { matchesAttributes } from '../lib/attrFilters';
+import { detailIndexValue } from './detailIndex';
 
 export interface CachePublishOptions {
   runId: string;
@@ -179,6 +183,7 @@ export async function publishCacheGeneration(
         select: {
           ...LIST_SELECT,
           contentHash: true,
+          attrsVersion: true,
         },
         orderBy: [
           { publishedAt: { sort: 'desc', nulls: 'last' } },
@@ -312,6 +317,17 @@ export async function publishCacheGeneration(
       { keyName: 'hasSalary=true', filter: { hasSalary: true } },
     ];
 
+    for (const bucket of EXPERIENCE_BUCKETS) {
+      singleFilters.push({
+        keyName: `experience=${bucket}`,
+        filter: { experience: bucket },
+      });
+    }
+    singleFilters.push(
+      { keyName: 'clearance=required', filter: { clearance: 'required' } },
+      { keyName: 'clearance=exclude', filter: { clearance: 'exclude' } }
+    );
+
     if (facets.countries && Array.isArray(facets.countries)) {
       for (const c of facets.countries.slice(0, 20)) {
         if (c.value) {
@@ -324,7 +340,14 @@ export async function publishCacheGeneration(
     }
 
     for (const item of singleFilters) {
-      const filtered = defaultJobItems.filter((j: any) => matchesFilter(j, item.filter));
+      const filtered = defaultJobItems.filter((j: JobListItemDTO, idx: number) => {
+        if (!matchesFilter(j, item.filter)) return false;
+        return matchesAttributes(
+          snapshotJobs[idx],
+          item.filter.experience ? [item.filter.experience] : [],
+          item.filter.clearance
+        );
+      });
       const totalFiltered = filtered.length;
       const totalPages = Math.max(1, Math.ceil(totalFiltered / 25));
       const pagesCached = Math.min(totalPages, 40);
@@ -404,12 +427,25 @@ export async function publishCacheGeneration(
     const storedIndex = (await redis.hgetall(KEY_DETAILS_INDEX)) || {};
     const isSunday = new Date().getUTCDay() === 0;
 
+    const indexValueById = new Map<string, string>();
+    for (const job of snapshotJobs) {
+      indexValueById.set(
+        job.id,
+        detailIndexValue({
+          contentHash: job.contentHash,
+          attrsVersion: job.attrsVersion ?? null,
+          experienceMinYears: job.experienceMinYears ?? null,
+          clearanceRequired: job.clearanceRequired ?? null,
+        })
+      );
+    }
+
     const changedOrNewJobIds: string[] = [];
     const activeJobIdSet = new Set<string>();
 
     for (const job of snapshotJobs) {
       activeJobIdSet.add(job.id);
-      if (isSunday || storedIndex[job.id] !== job.contentHash) {
+      if (isSunday || storedIndex[job.id] !== indexValueById.get(job.id)) {
         changedOrNewJobIds.push(job.id);
       }
     }
@@ -488,7 +524,7 @@ export async function publishCacheGeneration(
         shardBatches[shard][row.id] = gzipBuf;
         _detailsTotalBytes += gzipBuf.byteLength;
 
-        const hash = snapshotJobs.find((j: any) => j.id === row.id)?.contentHash || '';
+        const hash = indexValueById.get(row.id) ?? '';
         indexBatch[row.id] = hash;
       }
 

@@ -14,6 +14,12 @@ import {
   CachePublishResult,
 } from '../../src/cache/Publisher';
 import {
+  attrsFingerprint,
+  detailIndexValue,
+  type DetailIndexRow,
+} from '../../src/cache/detailIndex';
+import { EXPERIENCE_BUCKETS } from '../../src/enrichment/buckets';
+import {
   KEY_CURRENT,
   KEY_DETAILS_INDEX,
   KEY_LAST_SCRAPE_AT,
@@ -31,6 +37,10 @@ describe('Publisher - publishCacheGeneration (P2-T03)', () => {
   beforeEach(() => {
     fakeRedis = new FakeRedis();
     mockPrisma = createStatefulPrisma();
+  });
+
+  afterEach(() => {
+    jest.useRealTimers();
   });
 
   const sampleJobs = [
@@ -183,8 +193,22 @@ describe('Publisher - publishCacheGeneration (P2-T03)', () => {
 
     // Verify details index was written
     const indexRaw = await fakeRedis.hgetall(KEY_DETAILS_INDEX);
-    expect(indexRaw[sampleJobs[0].id]).toBe(sampleJobs[0].contentHash);
-    expect(indexRaw[sampleJobs[1].id]).toBe(sampleJobs[1].contentHash);
+    expect(indexRaw[sampleJobs[0].id]).toBe(
+      detailIndexValue({
+        contentHash: sampleJobs[0].contentHash,
+        attrsVersion: null,
+        experienceMinYears: null,
+        clearanceRequired: null,
+      })
+    );
+    expect(indexRaw[sampleJobs[1].id]).toBe(
+      detailIndexValue({
+        contentHash: sampleJobs[1].contentHash,
+        attrsVersion: null,
+        experienceMinYears: null,
+        clearanceRequired: null,
+      })
+    );
 
     // Verify detail was written to shard
     const shard0Key = detailsShardKey(sampleJobs[0].id);
@@ -448,6 +472,167 @@ describe('Publisher - publishCacheGeneration (P2-T03)', () => {
       // Verify removed job is gone from index and shard
       expect(await fakeRedis.hget(KEY_DETAILS_INDEX, removedId)).toBeNull();
       expect(await fakeRedis.hget(removedShard, removedId)).toBeNull();
+    });
+
+    it('detail rewritten when attrs change', async () => {
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'], now: new Date('2026-01-07T12:00:00Z') });
+
+      mockPrisma.seed('job', {
+        ...sampleJobs[0],
+        attrsVersion: 1,
+        experienceMinYears: 5,
+        clearanceRequired: false,
+      });
+      mockPrisma.seed('job', {
+        ...sampleJobs[1],
+        attrsVersion: 1,
+        experienceMinYears: 5,
+        clearanceRequired: false,
+      });
+      mockPrisma.seed('company', { id: 'acme-id', slug: 'acme', name: 'Acme Corp', status: 'ACTIVE' });
+      mockPrisma.seed('company', { id: 'beta-id', slug: 'beta', name: 'Beta Ltd', status: 'ACTIVE' });
+
+      const first = await publishCacheGeneration({
+        runId: 'attrs-run-1',
+        scrapeFinishedAt: '2026-01-07T12:00:00Z',
+        prisma: mockPrisma,
+        redis: fakeRedis,
+      });
+      expect(first.status).toBe('published');
+      expect(first.detailsWritten).toBe(2);
+
+      // Re-seed job 1 with updated experienceMinYears, same ashbyId and contentHash
+      mockPrisma.seed('job', {
+        ...sampleJobs[0],
+        attrsVersion: 1,
+        experienceMinYears: 7,
+        clearanceRequired: false,
+      });
+
+      const second = await publishCacheGeneration({
+        runId: 'attrs-run-2',
+        scrapeFinishedAt: '2026-01-07T13:00:00Z',
+        prisma: mockPrisma,
+        redis: fakeRedis,
+      });
+      expect(second.status).toBe('published');
+      expect(second.detailsWritten).toBe(1);
+
+      const shardRaw = await fakeRedis.hgetBuffer(detailsShardKey(sampleJobs[0].id), sampleJobs[0].id);
+      expect(shardRaw).not.toBeNull();
+      const detailBody = JSON.parse(zlib.gunzipSync(shardRaw!).toString('utf8'));
+      expect(detailBody.data.experienceMinYears).toBe(7);
+
+      const indexRaw = await fakeRedis.hgetall(KEY_DETAILS_INDEX);
+      expect(indexRaw[sampleJobs[0].id]).toBe(
+        `hash-1:${attrsFingerprint({ attrsVersion: 1, experienceMinYears: 7, clearanceRequired: false })}`
+      );
+
+      const third = await publishCacheGeneration({
+        runId: 'attrs-run-3',
+        scrapeFinishedAt: '2026-01-07T14:00:00Z',
+        prisma: mockPrisma,
+        redis: fakeRedis,
+      });
+      expect(third.status).toBe('published');
+      expect(third.detailsWritten).toBe(0);
+    });
+
+    it('legacy bare-contentHash index rewrites every detail once', async () => {
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'], now: new Date('2026-01-07T12:00:00Z') });
+
+      for (const job of sampleJobs) {
+        mockPrisma.seed('job', job);
+        await fakeRedis.hset(KEY_DETAILS_INDEX, job.id, job.contentHash);
+      }
+      mockPrisma.seed('company', { id: 'acme-id', slug: 'acme', name: 'Acme Corp', status: 'ACTIVE' });
+      mockPrisma.seed('company', { id: 'beta-id', slug: 'beta', name: 'Beta Ltd', status: 'ACTIVE' });
+
+      const first = await publishCacheGeneration({
+        runId: 'legacy-index-1',
+        scrapeFinishedAt: '2026-01-07T12:00:00Z',
+        prisma: mockPrisma,
+        redis: fakeRedis,
+      });
+      expect(first.status).toBe('published');
+      expect(first.detailsWritten).toBe(2);
+
+      const second = await publishCacheGeneration({
+        runId: 'legacy-index-2',
+        scrapeFinishedAt: '2026-01-07T13:00:00Z',
+        prisma: mockPrisma,
+        redis: fakeRedis,
+      });
+      expect(second.status).toBe('published');
+      expect(second.detailsWritten).toBe(0);
+    });
+
+    it('publishes the seven attribute views with manifest entries', async () => {
+      const attrJobs = [
+        { ...sampleJobs[0], id: '00000000-0000-4000-8000-000000000101', ashbyId: 'a-101', title: 'J-0-2', attrsVersion: 1, experienceMinYears: 1, clearanceRequired: false },
+        { ...sampleJobs[0], id: '00000000-0000-4000-8000-000000000102', ashbyId: 'a-102', title: 'J-3-5', attrsVersion: 1, experienceMinYears: 4, clearanceRequired: true },
+        { ...sampleJobs[0], id: '00000000-0000-4000-8000-000000000103', ashbyId: 'a-103', title: 'J-6-9', attrsVersion: 1, experienceMinYears: 7, clearanceRequired: false },
+        { ...sampleJobs[0], id: '00000000-0000-4000-8000-000000000104', ashbyId: 'a-104', title: 'J-10plus', attrsVersion: 1, experienceMinYears: 12, clearanceRequired: true },
+        { ...sampleJobs[0], id: '00000000-0000-4000-8000-000000000105', ashbyId: 'a-105', title: 'J-unspec', attrsVersion: 1, experienceMinYears: null, clearanceRequired: false },
+        { ...sampleJobs[0], id: '00000000-0000-4000-8000-000000000106', ashbyId: 'a-106', title: 'J-unproc', attrsVersion: null, experienceMinYears: null, clearanceRequired: null },
+      ];
+      for (const j of attrJobs) mockPrisma.seed('job', j);
+      mockPrisma.seed('company', { id: 'acme-id', slug: 'acme', name: 'Acme Corp', status: 'ACTIVE' });
+
+      const res = await publishCacheGeneration({
+        runId: 'attr-views-run',
+        scrapeFinishedAt: '2026-01-07T12:00:00Z',
+        prisma: mockPrisma,
+        redis: fakeRedis,
+      });
+      expect(res.status).toBe('published');
+
+      const manifestRaw = await fakeRedis.hget(genKey(res.gen!), '__manifest');
+      const manifest = JSON.parse(manifestRaw!);
+      for (const bucket of EXPERIENCE_BUCKETS) {
+        expect(manifest.views[`experience=${bucket}`]).toBeDefined();
+      }
+      expect(manifest.views['clearance=required']).toBeDefined();
+      expect(manifest.views['clearance=exclude']).toBeDefined();
+
+      const tenPlusRaw = await fakeRedis.hgetBuffer(genKey(res.gen!), 'jobs?experience=10plus&page=1');
+      const tenPlusBody = JSON.parse(zlib.gunzipSync(tenPlusRaw!).toString('utf8'));
+      expect(tenPlusBody.data.map((j: { id: string }) => j.id)).toEqual(['00000000-0000-4000-8000-000000000104']);
+
+      const unspecRaw = await fakeRedis.hgetBuffer(genKey(res.gen!), 'jobs?experience=unspecified&page=1');
+      const unspecBody = JSON.parse(zlib.gunzipSync(unspecRaw!).toString('utf8'));
+      expect(unspecBody.data.map((j: { id: string }) => j.id)).toEqual(['00000000-0000-4000-8000-000000000105']);
+
+      const excludeRaw = await fakeRedis.hgetBuffer(genKey(res.gen!), 'jobs?clearance=exclude&page=1');
+      const excludeBody = JSON.parse(zlib.gunzipSync(excludeRaw!).toString('utf8'));
+      expect(excludeBody.data.map((j: { id: string }) => j.id)).toContain('00000000-0000-4000-8000-000000000106');
+      expect(excludeBody.data).toHaveLength(4);
+    });
+  });
+
+  describe('detailIndex (BF-028)', () => {
+    it('computes deterministic 12-char sha256 attribute fingerprints and composite index values', () => {
+      expect(attrsFingerprint({ attrsVersion: null, experienceMinYears: null, clearanceRequired: null })).toBe(
+        '919c9fc98db9'
+      );
+      expect(attrsFingerprint({ attrsVersion: 1, experienceMinYears: 5, clearanceRequired: true })).toBe(
+        '0e7e3fdf5922'
+      );
+      expect(attrsFingerprint({ attrsVersion: 1, experienceMinYears: null, clearanceRequired: false })).toBe(
+        'bc6d5587bbbc'
+      );
+      expect(
+        detailIndexValue({
+          contentHash: 'hash-1',
+          attrsVersion: 1,
+          experienceMinYears: 5,
+          clearanceRequired: true,
+        })
+      ).toBe('hash-1:0e7e3fdf5922');
+    });
+
+    it('missing attribute keys fingerprint like nulls', () => {
+      expect(attrsFingerprint({} as unknown as Omit<DetailIndexRow, 'contentHash'>)).toBe('919c9fc98db9');
     });
   });
 

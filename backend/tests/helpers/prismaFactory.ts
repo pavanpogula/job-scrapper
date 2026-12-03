@@ -317,11 +317,9 @@ export function createStatefulPrisma(initialData: StatefulPrismaData = {}) {
                 if (args.where?.clearanceRequired !== undefined && (j.clearanceRequired ?? null) !== args.where.clearanceRequired) continue;
                 if (args.where?.[field]?.not === null && (j[field] === null || j[field] === undefined)) continue;
                 const rawVal = field === 'source' ? (j.source || 'ASHBY') : j[field];
-                const val = rawVal === undefined ? null : rawVal;
-                if (val === null && args.where?.[field]?.not === null) continue;
-                if (val !== null || args.where?.[field]?.not !== null) {
-                    counts.set(val, (counts.get(val) || 0) + 1);
-                }
+                if (rawVal === undefined) continue;
+                if (rawVal === null && args.where?.[field]?.not === null) continue;
+                counts.set(rawVal, (counts.get(rawVal) || 0) + 1);
             }
             return Array.from(counts.entries()).map(([k, c]) => ({
                 [field]: k,

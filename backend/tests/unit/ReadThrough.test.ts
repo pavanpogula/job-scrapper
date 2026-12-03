@@ -99,6 +99,40 @@ describe('API Cache ReadThrough (P2-T05)', () => {
     expect(res.body.data[0].title).toBe('Cached Engineer');
   });
 
+  it('filtered request never served the default page', async () => {
+    const gen = 'g20261024T120000Z-abcd';
+    await fakeRedis.set(KEY_CURRENT, gen);
+    await fakeRedis.set(KEY_LAST_SCRAPE_AT, '2026-10-24T12:00:00Z');
+
+    const manifest = {
+      schema: 1,
+      gen,
+      views: {
+        default: { filter: {}, total: 2, totalPages: 1, pagesCached: 1 },
+      },
+      companies: { total: 10, totalPages: 1, pagesCached: 1 },
+      details: { count: 2 },
+    };
+    await fakeRedis.hset(genKey(gen), '__manifest', JSON.stringify(manifest));
+
+    const page1Data = {
+      data: [{ id: 'mock-1', title: 'Cached Engineer' }],
+      meta: { page: 1, pageSize: 25, total: 1, totalPages: 1 },
+    };
+    await fakeRedis.hset(genKey(gen), 'jobs?page=1', zlib.gzipSync(Buffer.from(JSON.stringify(page1Data))));
+
+    mockJob.findMany.mockResolvedValueOnce([]);
+    mockJob.count.mockResolvedValueOnce(0);
+
+    const res = await request(app)
+      .get('/v1/jobs?clearance=required')
+      .set('X-Forwarded-For', getNextIp());
+    expect(res.status).toBe(200);
+    expect(res.headers['x-cache']).toBe('MISS');
+    expect(res.headers['x-cache-reason']).toBe('view_not_cached');
+    expect(res.body.data).toEqual([]);
+  });
+
   it('synthesizes empty page with X-Cache: HIT when page exceeds totalPages', async () => {
     const gen = 'g20261024T120000Z-abcd';
     await fakeRedis.set(KEY_CURRENT, gen);
