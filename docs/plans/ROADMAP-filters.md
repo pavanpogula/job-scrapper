@@ -1,0 +1,70 @@
+# Roadmap — Experience, Clearance and US-country filters (one combined plan)
+
+> **Owner's single entry point.** It merges the two plans that were running side by side: **job-attributes** (`docs/plans/job-attributes/`, E1–E6: experience and clearance filters) and **location-country** (`docs/plans/location-country/`, L1–L6: a trustworthy US country filter). The detailed specs stay in those folders; this file says what runs in what order, who does it, and what must be true before each step. Written 2026-12-03.
+
+## What you get at the end
+
+On the live site, with no logins: filter ~180k jobs by **required years of experience**, by **security clearance required**, and by **United States**, where US includes remote jobs whose location text names no country, and never includes a job that is not US.
+
+## How the two plans fit together
+
+- **Same files, different data.** E4/E5 (API, cache, UI) and L5/L6 edit the same files: `queries.ts`, `contract.ts`, `types.ts`, `Publisher.ts`, `lib/cache/keys.ts`, `JobFiltersBar.tsx`, `labels.ts`, frontend `types/api.ts`.
+- **So L5 and L6 are not new modules.** They are small *addenda* that extend what E4 and E5 create (`lib/attrFilters.ts`, `cache/detailIndex.ts`, the facets and the filter bar). One contract sync, one cache republish, one detail fingerprint.
+- **Why not one giant PR:** E4 is ready now and only needs data that already exists (experience and clearance). The US filter needs columns that do not exist yet and a parser rollout that takes several scrape runs. Folding them together would delay the filters you can have first, and mixing a hash-changing parser fix into a large API PR makes it unreviewable.
+- **So two tracks run in parallel, and join at L5:**
+
+```
+Track A (experience + clearance)             Track B (US country)
+  E4 API  ─────────────┐                       L1 audit → (GitHub run) → L2 golden set
+  Gemini backfill (GitHub)                              → L3 parser + _normVersion → L4 us-eligibility pass
+                       │                                                              │
+     deploy E4 backend ─┘                                                              │
+  E5 UI → deploy frontend                                                              │
+                       └──────────────► L5 API addendum (needs E4 merged + L4 backfilled)
+                                        L6 UI + docs addendum (needs E5 merged)
+                                        E6 release cut (covers both tracks)
+```
+
+## Step-by-step
+
+Each Antigravity step is: paste the prompt, send Claude the PR link, Claude reviews against the checklist, you squash-merge when CI is green. Only one PR is merged at a time; the PR merged second is rebased by Claude (they share `CHANGELOG.md`, the explorer and `docs/agents/context.md`).
+
+| # | Who | What | Prompt / action | Needs first | After it |
+|---|---|---|---|---|---|
+| 0 | done | Surrogate crash fix (BF-029, `#61`); location plan + L1 prompt (`#62`) | — | — | — |
+| 1 | Antigravity | **E4 — API filters** (`experience`, `clearance`, facets, cache keys, detail fingerprint) | `Read docs/plans/job-attributes/E4-api-filters.md and implement it exactly.` (the context lines you were given earlier stay valid; E4 is unchanged by this merge) | E3 merged (yes) | Claude reviews with `REVIEW.md` "E4". Merge. **Do not deploy.** |
+| 2 | You (GitHub) | **Gemini on CI**: secret `GEMINI_API_KEY` in environment `production`, variables `GEMINI_MAX_CALLS=300` then `GEMINI_ENABLED=true`, then dispatch **Daily scrape** with `enrich_backfill` until its summary says `Backfill complete: yes` (`ROLLOUT.md` Step 6). Never from your laptop. | GitHub UI | #61 merged (yes) | `remaining = 0` for experience/clearance |
+| 3 | Antigravity | **L1 — location audit** (read-only CLI + `location_audit` dispatch) | `Read docs/plans/location-country/L1-audit.md and implement it exactly.` | `#62` merged (yes) | Claude reviews, you merge |
+| 4 | You (GitHub) | Dispatch **Daily scrape** with `location_audit` ticked; send Claude the step summary | GitHub UI | L1 merged | Claude commits it as `AUDIT.md` and writes L2 |
+| 5 | You | Deploy E4 backend: **Deploy to Vercel**, `app = backend` | `ROLLOUT.md` Step 7 | steps 1 and 2 done | Claude helps verify the new params on the live API |
+| 6 | Antigravity | **E5 — UI filters** | `Read docs/plans/job-attributes/E5-ui-filters.md and implement it exactly.` | E4 merged and deployed | Merge, then **Deploy to Vercel** `app = frontend` (`ROLLOUT.md` Step 8). Experience and clearance filters are live. |
+| 7 | Antigravity | **L2 — golden set + `scope`** | prompt written by Claude from `AUDIT.md` | step 4 | Merge |
+| 8 | Antigravity | **L3 — US-first places** (ambiguity guard, "US wins", `_normVersion` bump) | prompt written by Claude after L2 | L2 merged | Merge. Next scrape rewrites changed rows; check the run summary (no flood of "updated"); dispatch `location_audit` again and compare |
+| 9 | Antigravity | **L4 — US-eligibility pass** (`us*` columns, `enrich:us`, `US_ENRICH_ENABLED`, `us_enrich_backfill`) | prompt written by Claude after L3 | L3 rolled out | Merge. Columns arrive at the next run's schema sync. Dispatch `us_enrich_backfill` until complete. |
+| 10 | Antigravity | **L5 — API addendum** (extends E4's modules) | prompt written by Claude after E4 merges | E4 merged, L4 backfilled | Merge, **Deploy to Vercel** `app = backend`, then `publish_only` if Redis is configured |
+| 11 | Antigravity | **L6 — UI + docs addendum** (unknown-country count, BF-030, ADR-0024) | prompt written by Claude after E5 merges | E5 merged, L5 deployed | Merge, **Deploy to Vercel** `app = frontend` |
+| 12 | Antigravity | **E6 — docs sweep and release cut** (covers both tracks) | `Read docs/plans/job-attributes/E6-rollout-and-release.md …` (Claude first adds the location track to its scope) | steps 6 and 11 deployed | Release |
+
+Steps 1, 2 and 3 can run at the same time (different surfaces). Everything else follows the table order.
+
+## What changes in the existing prompts
+
+- **E4, E5:** unchanged. They run exactly as written.
+- **L5, L6:** rewritten as addenda when their turn comes: "extend `lib/attrFilters.ts` / `cache/detailIndex.ts` / the facets / `JobFiltersBar` from E4/E5; do not create parallel modules". Line numbers come from the post-E4/E5 `main`.
+- **E6:** gains the location track (BF-030, ADR-0024, the new workflow inputs and flags) before it runs.
+
+## Decisions still open
+
+- **D3 (you):** low-confidence "probably US" jobs: hidden from the US filter (default) or shown? Needed before step 9. Default if you say nothing: hidden.
+- **Deploy E4 before the Gemini backfill is complete?** `ROLLOUT.md` says wait (`remaining = 0`). 16,882 jobs still wait for Gemini, so waiting delays the live filters; the alternative is deploying now and letting those rows keep rules-only values. Your call at step 5.
+
+## Parked
+
+- **Local job-search automation** (`job-search-automation` plan, in `git stash` as "untracked plans: job-search-automation, location-country"): resumes after step 12.
+
+## Rules that apply to every step
+
+- Production changes only through GitHub (scheduled or dispatched **Daily scrape**, **Deploy to Vercel**). No laptop commands against the production database, no local `enrich:jobs`.
+- Agents never merge, never push `main`, never run raw `git push`/`gh`; they publish with `scripts/agents/push-branch.sh`. You review and merge.
+- Every PR: `scripts/check-all.sh --no-install` green, explorer regenerated, CHANGELOG entry, Conventional Commit with a bulleted body.
+- Deploys are manual only (ADR-0016): a merge never changes the live site.
