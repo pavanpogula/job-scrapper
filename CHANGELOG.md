@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **fix(enrichment)**: Lone UTF-16 surrogates in `attrsEvidence` failed the whole enrichment batch with Postgres `22P02` (`BF-028`).
+  - Root cause: `rules/years.ts` and `rules/clearance.ts` cut evidence at 160 UTF-16 code units with `.slice()`, which can split an emoji pair; `JSON.stringify` then emits `\ud83d`, which `jsonb` rejects, and the single `UPDATE … FROM unnest` writer failed every row in the batch on each rerun.
+  - Fix: `writer.ts` `serializeEvidence` strips lone surrogates before serializing; valid pairs are kept.
+  - Guarded by `EnrichEvidenceSurrogate.test.ts` [3] and the existing `EnrichPass.test.ts` [30].
+
 - **feat(enrichment)**: Gemini model step validated by rules, disabled by default (`BF-027`, `ADR-0023`).
   - Added optional `ModelStep` (`name: 'model'`, `MODEL_CONCURRENCY = 4`, `DEFAULT_GEMINI_MODEL = 'gemini-3.1-flash-lite'`) in `backend/src/enrichment/model/` (`ModelClient.ts`, `prompt.ts`, `validate.ts`, `GeminiClient.ts`, `modelStep.ts`, `ModelEvalCli.ts`) registered behind `GEMINI_ENABLED=true` and non-empty `GEMINI_API_KEY`.
   - Routes only `confidence === 'low'` postings from E1 rules, trims inputs requirement-first to `6,000` chars, uses `x-goog-api-key` header only with `responseJsonSchema`, retries `408`/`429`/`5xx`/timeouts, halts cleanly on fatal `400`–`404` without exposing headers/keys, and marks `modelTried` only on HTTP 200 responses so transport failures stay retryable and failures never fail `enrich:jobs`.

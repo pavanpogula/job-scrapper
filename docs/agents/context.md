@@ -38,6 +38,7 @@ Authoritative quick context for AI coding agents. Last updated: 2026-11-24 (BF-0
 - **BF-025:** Staged scrape (`--staged`: one source per stage, failed stage never stops later ones, one publish; guarded: `StagedScrape.test.ts`).
 - **BF-026:** Job attribute rules are pure; golden-set P/R ≥ 0.90 (guarded: `JobAttributesGolden.test.ts`).
 - **BF-027:** Enrichment pass (raw-SQL writes never touch updatedAt/contentHash/lastUpdated*; picker re-picks on contentHash change; guarded: `EnrichPass.test.ts`).
+- **BF-028:** Enrichment evidence is well-formed UTF-16 before jsonb (lone surrogates stripped in `writer.ts`; guarded: `EnrichEvidenceSurrogate.test.ts`).
 
 ## Top Gotchas
 1. **Modules executing on import:** `DbMenu.ts`, `DbInspect.ts`, `GenerateDocs.ts` run on import—never import them into other modules.

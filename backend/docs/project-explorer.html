@@ -91,7 +91,7 @@
     <header class="header">
         <h1><span class="material-icons-round">folder_special</span> Job Scraper Project Explorer</h1>
         <p>Click any file to see details and functions</p>
-        <div class="generated">Auto-generated on 2026-11-25</div>
+        <div class="generated">Auto-generated on 2026-12-03</div>
     </header>
     <div class="main">
         <aside class="sidebar">
@@ -1083,6 +1083,12 @@
                     <div class="tree-item file" onclick="showFile('tests_unit_EnrichCompanies_test_ts')">
                         <span class="material-icons-round">description</span>
                         <span>EnrichCompanies.test.ts</span>
+                        
+                    </div>
+                </li><li>
+                    <div class="tree-item file" onclick="showFile('tests_unit_EnrichEvidenceSurrogate_test_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>EnrichEvidenceSurrogate.test.ts</span>
                         
                     </div>
                 </li><li>
@@ -3554,7 +3560,8 @@
       "prisma",
       "sql",
       "job-attributes",
-      "BF-027"
+      "BF-027",
+      "BF-028"
     ],
     "info": [
       {
@@ -3563,10 +3570,14 @@
       },
       {
         "label": "Functions",
-        "value": "1"
+        "value": "2"
       }
     ],
     "functions": [
+      {
+        "name": "serializeEvidence()",
+        "desc": "Serializes evidence for jsonb, dropping lone UTF-16 surrogates that Postgres rejects (BF-028)"
+      },
       {
         "name": "writeAttributes()",
         "desc": "Persists a batch of enrichment results via raw UPDATE FROM unnest, guarding active and contentHash"
@@ -6173,6 +6184,41 @@
       }
     ],
     "functions": []
+  },
+  "tests_unit_EnrichEvidenceSurrogate_test_ts": {
+    "name": "EnrichEvidenceSurrogate.test.ts",
+    "path": "tests/unit/EnrichEvidenceSurrogate.test.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "Regression: lone UTF-16 surrogates in evidence must never reach Postgres jsonb (BF-028)",
+    "tags": [
+      "unit",
+      "enrichment",
+      "writer",
+      "rules",
+      "unicode",
+      "BF-028"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "2"
+      }
+    ],
+    "functions": [
+      {
+        "name": "hasLoneSurrogate()",
+        "desc": "True when the string holds a high or low surrogate without its partner."
+      },
+      {
+        "name": "captureClient()",
+        "desc": "Builds a mock Prisma whose tagged $executeRaw captures every interpolated value."
+      }
+    ]
   },
   "tests_unit_EnrichPass_test_ts": {
     "name": "EnrichPass.test.ts",
