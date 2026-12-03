@@ -27,6 +27,11 @@ This document tracks known issues, technical debt, and pending alignments specif
 - **Impact:** Console warnings in dev mode regarding Emotion cache configuration with React 19 strict mode.
 - **Status:** Non-blocking; production build compiles cleanly without runtime exceptions.
 
+### #FE-05: UI tests time out under `check-all` load
+- **Location:** tests in `frontend/src/test/companyJobsTab.test.tsx` (seen: "searches through the API … resets to page 1", "shows the real total and pages through all jobs via the API") and `frontend/src/test/searchBox.test.tsx` ("clearing removes the search from the URL …").
+- **Impact:** When `scripts/check-all.sh` runs the backend and frontend checks back to back on a busy machine, these tests can exceed the 5 s Vitest timeout (seen twice on 2026-12-03 on branches with no frontend changes). `npm --prefix frontend run check` alone passes 93/93.
+- **Status:** Open. Re-run the frontend check alone before treating it as a regression; a durable fix is a per-test timeout or faster user-event setup.
+
 ### #FE-04: Test coverage expansion for error boundaries
 - **Location:** `frontend/src/components/`
 - **Impact:** Core components are tested with Vitest + MSW (14 tests in 5 suites), but offline and edge error state handling relies on fallback UI without dedicated unit test cases.

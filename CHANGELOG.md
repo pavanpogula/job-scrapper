@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **docs(plan)**: Location & country correctness plan, US-first (`docs/plans/location-country/00-PLAN.md`, Antigravity prompt `L1-audit.md`; `BF-030`, `ADR-0024` planned).
+  - Re-scoped to US jobs: "any US location means US", a guard for state codes that are also country codes (`IL`, `DE`, `CO`, `IN`, `CA`…; `Tel Aviv, IL` and `Tbilisi, Georgia` resolve to US today), remote/region-group scope, and a US-eligibility pass (rules, then Gemini, validated) in enrichment-owned columns the scraper never writes.
+  - Verified twice against the code by independent agents: no place backfill (a Greenhouse/Lever `_normVersion` bump lets the scrape rewrite rows while rule 6 keeps `lastUpdated*`), the detail-cache fingerprint must include the new fields, production runs only through GitHub dispatches, and the API/UI PRs wait for job-attributes E4/E5.
+  - Defers the city gazetteer, country aliases and the `isRemote` substring fix; six PRs (L1–L6) with a GitHub-only rollout.
+- **docs**: job-attributes rollout status (2026-12-03), Gemini 2.5 404 result in the owner runbook and configuration example, and frontend known issue `#FE-05` (UI test timeouts under `check-all` load).
 - **fix(enrichment)**: Lone UTF-16 surrogates in `attrsEvidence` failed the whole enrichment batch with Postgres `22P02` (`BF-029`).
   - Root cause: `rules/years.ts` and `rules/clearance.ts` cut evidence at 160 UTF-16 code units with `.slice()`, which can split an emoji pair; `JSON.stringify` then emits `\ud83d`, which `jsonb` rejects, and the single `UPDATE … FROM unnest` writer failed every row in the batch on each rerun.
   - Fix: `writer.ts` `serializeEvidence` strips lone surrogates before serializing; valid pairs are kept.

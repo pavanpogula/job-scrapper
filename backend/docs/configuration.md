@@ -16,7 +16,7 @@ These are the **only** environment variables read anywhere in `src/`, `scripts/`
 | `GOOGLE_DRIVE_FOLDER_ID` | optional; only with `scrape:csv -- --upload-cloud` | `src/core/ScraperCSV.ts` → `uploadToGoogleDrive()` | `undefined` → file goes to the service account's own My Drive root (not visible to you) | ID from `drive.google.com/drive/folders/<ID>` |
 | `GEMINI_ENABLED` | optional; enables LLM model step for low-confidence jobs (`'true'` required) | `src/enrichment/model/modelStep.ts` (`buildModelStep`) | `undefined` (model step off) | `'true'` |
 | `GEMINI_API_KEY` | required when `GEMINI_ENABLED='true'` or running `enrich:model-eval` | `src/enrichment/model/modelStep.ts`, `ModelEvalCli.ts` | `undefined` (model step off) | Stored in GitHub `production` secret & owner shell only |
-| `GEMINI_MODEL` | optional; overrides default Gemini Flash-Lite model ID | `src/enrichment/model/modelStep.ts`, `ModelEvalCli.ts` | `'gemini-3.1-flash-lite'` | `'gemini-2.5-flash-lite'` |
+| `GEMINI_MODEL` | optional; overrides default Gemini Flash-Lite model ID | `src/enrichment/model/modelStep.ts`, `ModelEvalCli.ts` | `'gemini-3.1-flash-lite'` | `'gemini-3.5-flash-lite'` (`gemini-2.5-flash-lite` returns 404 for accounts without past 2.5 use) |
 
 No other tunables are environment-driven: concurrency (`CONCURRENCY_LIMIT = 15` in `Scraper.ts`/`ScraperCSV.ts`),
 `BATCH_SIZE = 100`, Redis TTL (7 days), HTTP timeouts (10 s Ashby, 15 s CommonCrawl), retries (`maxRetries = 2`,
