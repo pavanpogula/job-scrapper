@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **docs(plan)**: Combined roadmap for the experience, clearance and US-country filters (`docs/plans/ROADMAP-filters.md`): two parallel tracks (job-attributes E4–E6, location-country L1–L6) joined at E4/E5, with L5/L6 defined as addenda that extend E4/E5 modules, a step-by-step owner/Antigravity table, gates and open decisions.
 - **docs(plan)**: Location & country correctness plan, US-first (`docs/plans/location-country/00-PLAN.md`, Antigravity prompt `L1-audit.md`; `BF-030`, `ADR-0024` planned).
   - Re-scoped to US jobs: "any US location means US", a guard for state codes that are also country codes (`IL`, `DE`, `CO`, `IN`, `CA`…; `Tel Aviv, IL` and `Tbilisi, Georgia` resolve to US today), remote/region-group scope, and a US-eligibility pass (rules, then Gemini, validated) in enrichment-owned columns the scraper never writes.
   - Verified twice against the code by independent agents: no place backfill (a Greenhouse/Lever `_normVersion` bump lets the scrape rewrite rows while rule 6 keeps `lastUpdated*`), the detail-cache fingerprint must include the new fields, production runs only through GitHub dispatches, and the API/UI PRs wait for job-attributes E4/E5.

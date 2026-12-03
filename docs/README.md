@@ -168,6 +168,7 @@ All decisions are recorded under [`docs/decisions/`](./decisions/README.md):
   - Plan: [`docs/plans/boolean-ui/00-PLAN.md`](./plans/boolean-ui/00-PLAN.md)
   - PR A: [`docs/plans/boolean-ui/PR-A-company-api.md`](./plans/boolean-ui/PR-A-company-api.md)
   - PR B: [`docs/plans/boolean-ui/PR-B-boolean-ui.md`](./plans/boolean-ui/PR-B-boolean-ui.md)
+- **Combined roadmap (start here for the experience, clearance and US-country filters):** [`docs/plans/ROADMAP-filters.md`](./plans/ROADMAP-filters.md)
 - **Location & Country Correctness Plan (`docs/plans/location-country/`):**
   - Plan (US-first): [`docs/plans/location-country/00-PLAN.md`](./plans/location-country/00-PLAN.md)
   - L1 Audit (Antigravity prompt): [`docs/plans/location-country/L1-audit.md`](./plans/location-country/L1-audit.md)

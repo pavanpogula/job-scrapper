@@ -4,6 +4,7 @@
 
 ## Status (2026-12-03)
 
+- **Execution order for this plan together with job-attributes E4–E6: `docs/plans/ROADMAP-filters.md`.** L5 and L6 below are *addenda* to E4 and E5: they extend the modules E4/E5 create and never add parallel ones.
 - Revision 3. Re-scoped to **US jobs only**, extended with US-eligibility inference from the job description, and checked by two independent verification agents against the code (findings applied; see "Verification record").
 - Prompt files: **L1 written** (`L1-audit.md`). L2 is written after the L1 audit numbers are in `AUDIT.md` (its golden rows come from the audit). L3 and L4 are written after L2 merges. L5 and L6 are written after job-attributes **E4** and **E5** merge (same files; line numbers must come from that `main`).
 - Open owner decision: **D3** (below).
@@ -108,7 +109,10 @@ Read-only `npm run audit:location` (logic in a pure function over fetched rows s
 - Pure `extractUsEligibility({title, location, descriptionPlain})` → `{eligible, confidence, evidence}`; model step reuses the E3 Gemini client, call cap and deadline; a model answer is accepted only if its evidence quote appears verbatim in the description; writer is one raw `UPDATE … FROM unnest` touching only the five `us*` columns. Put the code under `backend/src/enrichment/us/` (`enrichment-raw-sql.test.mjs` already scans `backend/src/enrichment/**`). Rule 9 (canonical `docs/agents/rules/scraper-invariants.md` + sync) gains one line for the `us*` writer.
 - Workflow: post-scrape step `Enrich US eligibility` gated by new variable `US_ENRICH_ENABLED` (default off, `continue-on-error: true`, after `Enrich job attributes`), and dispatch input `us_enrich_backfill` (runs it alone, like `enrich_backfill`). Update `toggles.test.mjs`, `docs/agents/rules/ci-and-workflows.md` (+ sync), `docs/deployment-and-operations.md`, `backend/docs/cli-commands.md`, `backend/docs/database-and-cache.md`.
 
-### L5 — API (prompt to write after job-attributes E4 merges)
+### L5 — API addendum to E4 (prompt to write after job-attributes E4 merges)
+
+Extend `backend/src/lib/attrFilters.ts`, `backend/src/cache/detailIndex.ts`, the E4 facets and the E4 selects; do not create parallel modules. E4 itself is not changed by this plan.
+
 
 - Add `usEligible`, `usConfidence` to `LIST_SELECT` and `DETAIL_SELECT` (`contract.ts`); D4 mapper.
 - `country=US`: `andConditions.push({ OR: [{ country: 'US' }, { country: null, usEligible: true, usConfidence: 'high' }] })`; other countries unchanged. The filter-key builder lives in `backend/src/lib/cache/keys.ts` (a single `country` filter is cacheable).
@@ -117,7 +121,10 @@ Read-only `npm run audit:location` (logic in a pure function over fetched rows s
 - Tests: `CacheParity.test.ts` (same fixtures through the Prisma `where` object and through `matchesFilter` on mapped DTOs), `ApiTypes.test.ts`, `backend/tests/contract/ContractFixtures.test.ts`, and an integration test under the LOCAL-DB guard for the real SQL.
 - `api-contract-sync` steps 1–6 in the same PR.
 
-### L6 — UI and docs (prompt to write after job-attributes E5 merges)
+### L6 — UI and docs addendum to E5 (prompt to write after job-attributes E5 merges)
+
+Extend the E5 filter bar and labels; do not add a second filter component.
+
 
 - `frontend/src/test/countryFacets.test.tsx` (exists): show `unknownCountry` as a count; no 20-country cap exists in the frontend (`JobFiltersBar.tsx`), so no test for one.
 - BF-030 entry (invariants: false-US guard, US wins, enrichment-owned `us*` columns, effective-country mapper parity, detail fingerprint), ADR-0024, `docs/testing.md` §6, `docs/agents/context.md` (+ sync), `backend/docs/known-issues.md` (search limit from D4, stale `postalAddress` column note), explorer.
