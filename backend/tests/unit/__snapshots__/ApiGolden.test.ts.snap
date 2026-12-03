@@ -27,6 +27,10 @@ exports[`ApiGolden Snapshot Tests (P0b) Cache HIT (Redis Seeded Path) matches sn
 
 exports[`ApiGolden Snapshot Tests (P0b) Cache HIT (Redis Seeded Path) matches snapshot for GET /v1/facets on cache HIT 1`] = `
 {
+  "clearance": {
+    "exclude": 5,
+    "required": 0,
+  },
   "countries": [
     {
       "count": 3,
@@ -53,6 +57,13 @@ exports[`ApiGolden Snapshot Tests (P0b) Cache HIT (Redis Seeded Path) matches sn
       "value": "FullTime",
     },
   ],
+  "experience": {
+    "0-2": 0,
+    "10plus": 0,
+    "3-5": 0,
+    "6-9": 0,
+    "unspecified": 0,
+  },
   "hasSalary": {
     "no": 0,
     "yes": 5,
@@ -360,6 +371,10 @@ exports[`ApiGolden Snapshot Tests (P0b) Cache MISS (Database Path) matches snaps
 
 exports[`ApiGolden Snapshot Tests (P0b) Cache MISS (Database Path) matches snapshot for GET /v1/facets 1`] = `
 {
+  "clearance": {
+    "exclude": 5,
+    "required": 0,
+  },
   "countries": [
     {
       "count": 3,
@@ -386,6 +401,13 @@ exports[`ApiGolden Snapshot Tests (P0b) Cache MISS (Database Path) matches snaps
       "value": "FullTime",
     },
   ],
+  "experience": {
+    "0-2": 0,
+    "10plus": 0,
+    "3-5": 0,
+    "6-9": 0,
+    "unspecified": 0,
+  },
   "hasSalary": {
     "no": 0,
     "yes": 5,

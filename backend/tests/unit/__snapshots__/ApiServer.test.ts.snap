@@ -47,6 +47,10 @@ exports[`API Server Contract & Snapshot Tests GET /v1/companies returns 200 with
 
 exports[`API Server Contract & Snapshot Tests GET /v1/facets returns 200 with facet groups and matches snapshot 1`] = `
 {
+  "clearance": {
+    "exclude": 9,
+    "required": 6,
+  },
   "countries": [
     {
       "count": 15,
@@ -69,6 +73,13 @@ exports[`API Server Contract & Snapshot Tests GET /v1/facets returns 200 with fa
       "value": "FullTime",
     },
   ],
+  "experience": {
+    "0-2": 4,
+    "10plus": 2,
+    "3-5": 3,
+    "6-9": 0,
+    "unspecified": 5,
+  },
   "hasSalary": {
     "no": 3,
     "yes": 12,

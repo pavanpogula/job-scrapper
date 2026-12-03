@@ -37,6 +37,7 @@ import type {
   HttpError,
 } from '../../src/api/types';
 import type { AtsSource } from '../../src/lib/ats/source';
+import type { ExperienceBucket } from '../../src/enrichment/buckets';
 
 // ============================================================================
 // Type-Level Testing Utilities (Equal & Expect)
@@ -87,6 +88,8 @@ type _TestCompanyDetailBoardUrl = Expect<Equal<CompanyDetailDTO['boardUrl'], str
 type _TestFacetsSources = Expect<Equal<FacetsResponseDTO['sources'], FacetCountDTO[]>>;
 type _TestFacetsCountries = Expect<Equal<FacetsResponseDTO['countries'], FacetCountDTO[]>>;
 type _TestFacetsHasSalary = Expect<Equal<FacetsResponseDTO['hasSalary'], { yes: number; no: number }>>;
+type _TestFacetsExperience = Expect<Equal<FacetsResponseDTO['experience'], Record<ExperienceBucket, number>>>;
+type _TestFacetsClearance = Expect<Equal<FacetsResponseDTO['clearance'], { required: number; exclude: number }>>;
 
 // 6. Meta & Health
 type _TestMetaActiveJobs = Expect<Equal<MetaResponseDTO['activeJobs'], number>>;

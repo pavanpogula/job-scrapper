@@ -295,6 +295,15 @@ export interface FacetsResponseDTO {
     /** Number of active jobs without salary data */
     no: number;
   };
+  /** Counts of processed active jobs per experience bucket (EXPERIENCE_BUCKETS order) */
+  experience: Record<ExperienceBucket, number>;
+  /** Counts of active jobs requiring clearance vs not requiring/unprocessed */
+  clearance: {
+    /** Active jobs with clearanceRequired = true */
+    required: number;
+    /** Active jobs where clearanceRequired IS NOT TRUE (false or null) */
+    exclude: number;
+  };
 }
 
 /**
