@@ -290,6 +290,7 @@ Do this yourself. **Never paste the key into a chat, an issue, a PR, or a file i
    GEMINI_MODEL=gemini-2.5-flash-lite npm --prefix backend run enrich:model-eval -- --limit=20
    unset GEMINI_API_KEY
    ```
+   Result for this account (2026-12-03): `gemini-2.5-flash-lite` returns HTTP 404 (access limited to past users), so leave `GEMINI_MODEL` unset (`gemini-3.1-flash-lite`).
 8. **GitHub secret:** Repo **Settings → Environments → `production` → Environment secrets → Add secret** → name `GEMINI_API_KEY` (never add to `fixer` or repository-level secrets).
 9. **Repo variables:** **Settings → Secrets and variables → Actions → Variables**: leave `GEMINI_MAX_CALLS` empty to start (`300` calls/run fallback ≈ `$0.23`), optional `GEMINI_MODEL`, and finally set `GEMINI_ENABLED=true`. Watch `modelCalls`, `modelAccepted`, `modelRejected`, `modelErrors`, `modelStoppedBy`, and token totals in the next run's step summary.
 10. **Rotate (every 90 days) & revoke:** Create new restricted key → update `production` secret → after one green run, disable then delete the old key. On suspected leak/runaway spend, set `GEMINI_ENABLED=false` first and delete the key immediately in AI Studio.

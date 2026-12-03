@@ -4,6 +4,14 @@
 > do not start a step until the one before it is done. Plan: `00-PLAN.md` (its "Amendments" section wins over
 > `DESIGN.md`). Reviews: `REVIEW.md`. Click paths and file:line references were checked on 2026-11-23.
 
+## Status (2026-12-03)
+
+- E1, E2, the rules fix and E3 are merged (`#57`, `#58`, `#59`). E4, E5 and E6 are not started.
+- Gemini setup: the owner created a key and ran `enrich:jobs` **locally** (key exported from a file outside the repo, same writer and database as the workflow). Active jobs after those runs: 163,671 rules/high, 529 model/high, 16,882 rules/low not yet sent to the model, 21 rules/low where the model answer was rejected. Those local runs did not follow the ground rule below (production only through GitHub); the remaining low-confidence rows go through Step 6 (`enrich_backfill` dispatches) once the CI secret and variables are set, which they are not yet.
+- `gemini-2.5-flash-lite` returned HTTP 404 for this account (2.5 access is limited to past users); keep `GEMINI_MODEL` unset (`gemini-3.1-flash-lite`).
+- A local run hit Postgres `22P02` (lone UTF-16 surrogate in `attrsEvidence`); fixed by `BF-029` (merged as `#61`; its squash title says BF-028, the content says BF-029).
+- The location/country plan (`docs/plans/location-country/00-PLAN.md`) must run its API and UI PRs after E4 and E5 (shared files).
+
 ## Fixed facts (used in every step)
 
 | Thing | Value | Where it is defined |
