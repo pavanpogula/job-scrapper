@@ -4,7 +4,12 @@
  * @tags API, Types, DTO, Contracts, Tests
  */
 
-import { toJobListItem, toJobDetail } from '../../src/api/contract';
+import {
+  toJobListItem,
+  toJobDetail,
+  type JobWithListRelations,
+  type JobWithDetailRelations,
+} from '../../src/api/contract';
 import {
   queryJobs,
   queryJobDetail,
@@ -63,6 +68,8 @@ type _TestJobSalaryMin = Expect<Equal<JobListItemDTO['salaryMin'], number | null
 type _TestJobPublishedAt = Expect<Equal<JobListItemDTO['publishedAt'], string | null>>;
 type _TestJobLastUpdatedAt = Expect<Equal<JobListItemDTO['lastUpdatedAt'], string | null>>;
 type _TestJobLastUpdatedSource = Expect<Equal<JobListItemDTO['lastUpdatedSource'], 'ashby' | 'detected' | 'published' | 'firstSeen' | null>>;
+type _TestJobExperienceMinYears = Expect<Equal<JobListItemDTO['experienceMinYears'], number | null>>;
+type _TestJobClearanceRequired = Expect<Equal<JobListItemDTO['clearanceRequired'], boolean | null>>;
 
 // 4. JobDetailDTO fields
 type _TestDetailSource = Expect<Equal<JobDetailDTO['source'], AtsSource>>;
@@ -71,6 +78,8 @@ type _TestDetailSecondaryLocs = Expect<Equal<JobDetailDTO['secondaryLocations'],
 type _TestDetailCompany = Expect<Equal<JobDetailDTO['company'], CompanyDetailDTO | null>>;
 type _TestDetailLastUpdatedAt = Expect<Equal<JobDetailDTO['lastUpdatedAt'], string | null>>;
 type _TestDetailLastUpdatedSource = Expect<Equal<JobDetailDTO['lastUpdatedSource'], 'ashby' | 'detected' | 'published' | 'firstSeen' | null>>;
+type _TestDetailExperienceMinYears = Expect<Equal<JobDetailDTO['experienceMinYears'], number | null>>;
+type _TestDetailClearanceRequired = Expect<Equal<JobDetailDTO['clearanceRequired'], boolean | null>>;
 type _TestCompanyDetailSource = Expect<Equal<CompanyDetailDTO['source'], AtsSource>>;
 type _TestCompanyDetailBoardUrl = Expect<Equal<CompanyDetailDTO['boardUrl'], string>>;
 
@@ -206,6 +215,84 @@ describe('ApiTypes Runtime Validations (P7)', () => {
         page: '3',
         pageSize: '10',
       });
+    });
+  });
+
+  describe('job attribute DTO mapping (BF-028)', () => {
+    it('maps experienceMinYears and clearanceRequired, null when unprocessed', () => {
+      const now = new Date('2026-03-01T12:00:00.000Z');
+      const baseListRow = {
+        id: '00000000-0000-4000-8000-000000000001',
+        ashbyId: 'ashby-1',
+        source: 'ASHBY',
+        externalId: 'ashby-1',
+        title: 'Engineer',
+        companySlug: 'acme',
+        departmentId: null,
+        locationId: null,
+        salaryMin: null,
+        salaryMax: null,
+        salaryCurrency: null,
+        salaryInterval: null,
+        isRemote: false,
+        workplaceType: 'Remote',
+        employmentType: 'FullTime',
+        publishedAt: now,
+        lastUpdatedAt: now,
+        lastUpdatedSource: 'published',
+        applyUrl: 'https://jobs.ashbyhq.com/acme/1/application',
+        country: 'US',
+        region: null,
+        city: null,
+        isListed: true,
+        createdAt: now,
+        updatedAt: now,
+        company: { name: 'Acme', logoUrl: null },
+        department: null,
+        location: null,
+      };
+
+      const populatedList = toJobListItem({
+        ...baseListRow,
+        experienceMinYears: 5,
+        clearanceRequired: true,
+      } as unknown as JobWithListRelations);
+      expect(populatedList.experienceMinYears).toBe(5);
+      expect(populatedList.clearanceRequired).toBe(true);
+
+      const unprocessedList = toJobListItem(baseListRow as unknown as JobWithListRelations);
+      expect('experienceMinYears' in unprocessedList).toBe(true);
+      expect('clearanceRequired' in unprocessedList).toBe(true);
+      expect(unprocessedList.experienceMinYears).toBeNull();
+      expect(unprocessedList.clearanceRequired).toBeNull();
+
+      const baseDetailRow = {
+        ...baseListRow,
+        active: true,
+        metadata: { descriptionHtml: '', descriptionPlain: '' },
+        company: {
+          name: 'Acme',
+          slug: 'acme',
+          logoUrl: null,
+          source: 'ASHBY',
+          atsToken: 'acme',
+          _count: { jobs: 1 },
+        },
+      };
+
+      const populatedDetail = toJobDetail({
+        ...baseDetailRow,
+        experienceMinYears: 5,
+        clearanceRequired: true,
+      } as unknown as JobWithDetailRelations);
+      expect(populatedDetail.experienceMinYears).toBe(5);
+      expect(populatedDetail.clearanceRequired).toBe(true);
+
+      const unprocessedDetail = toJobDetail(baseDetailRow as unknown as JobWithDetailRelations);
+      expect('experienceMinYears' in unprocessedDetail).toBe(true);
+      expect('clearanceRequired' in unprocessedDetail).toBe(true);
+      expect(unprocessedDetail.experienceMinYears).toBeNull();
+      expect(unprocessedDetail.clearanceRequired).toBeNull();
     });
   });
 });

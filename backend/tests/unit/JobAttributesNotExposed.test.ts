@@ -1,7 +1,7 @@
 /**
  * @file JobAttributesNotExposed.test.ts
- * @summary Guards that no job attribute column reaches the API before E4 (E4 inverts this: after E4 only experienceMinYears and clearanceRequired may be exposed)
- * @tags unit, api, contract, job-attributes, BF-026
+ * @summary Guards that only experienceMinYears and clearanceRequired reach the API/contract and internal attrs* columns never leak (BF-028)
+ * @tags unit, api, contract, job-attributes, BF-026, BF-028
  */
 
 import fs from 'fs';
@@ -15,9 +15,9 @@ import {
   JobWithDetailRelations,
 } from '../../src/api/contract';
 
-const ATTR_KEYS = [
-  'experienceMinYears',
-  'clearanceRequired',
+const PUBLIC_ATTR_KEYS = ['experienceMinYears', 'clearanceRequired'] as const;
+
+const INTERNAL_ATTR_KEYS = [
   'attrsVersion',
   'attrsModelVersion',
   'attrsDescHash',
@@ -37,18 +37,21 @@ const ATTR_PAYLOAD = {
   attrsEvidence: { years: '5+ years', clearance: 'Secret clearance' },
 };
 
-describe('Job attributes API non-exposure guard (pre-E4)', () => {
-  it('LIST_SELECT and DETAIL_SELECT select no attribute column', () => {
+describe('Job attributes API non-exposure guard (BF-028)', () => {
+  it('exposes only experienceMinYears and clearanceRequired', () => {
     const listKeys = Object.keys(LIST_SELECT);
     const detailKeys = Object.keys(DETAIL_SELECT);
 
-    for (const attrKey of ATTR_KEYS) {
-      expect(listKeys).not.toContain(attrKey);
-      expect(detailKeys).not.toContain(attrKey);
+    for (const publicKey of PUBLIC_ATTR_KEYS) {
+      expect(listKeys).toContain(publicKey);
+      expect(detailKeys).toContain(publicKey);
     }
-  });
 
-  it('toJobListItem and toJobDetail drop attribute fields present on the row', () => {
+    for (const internalKey of INTERNAL_ATTR_KEYS) {
+      expect(listKeys).not.toContain(internalKey);
+      expect(detailKeys).not.toContain(internalKey);
+    }
+
     const now = new Date('2026-03-01T12:00:00.000Z');
 
     const listRow = {
@@ -106,20 +109,29 @@ describe('Job attributes API non-exposure guard (pre-E4)', () => {
     const listDto = toJobListItem(listRow) as unknown as Record<string, unknown>;
     const detailDto = toJobDetail(detailRow) as unknown as Record<string, unknown>;
 
-    for (const attrKey of ATTR_KEYS) {
-      expect(Object.prototype.hasOwnProperty.call(listDto, attrKey)).toBe(false);
-      expect(Object.prototype.hasOwnProperty.call(detailDto, attrKey)).toBe(false);
+    expect(listDto.experienceMinYears).toBe(5);
+    expect(listDto.clearanceRequired).toBe(true);
+    expect(detailDto.experienceMinYears).toBe(5);
+    expect(detailDto.clearanceRequired).toBe(true);
+
+    for (const dto of [listDto, detailDto]) {
+      for (const key of Object.keys(dto)) {
+        expect(key).not.toMatch(/^attrs/);
+      }
+      for (const internalKey of INTERNAL_ATTR_KEYS) {
+        expect(Object.prototype.hasOwnProperty.call(dto, internalKey)).toBe(false);
+      }
     }
   });
 
-  it('contract fixtures contain no attribute key', () => {
+  it('contract fixtures never contain internal attrs* keys', () => {
     const fixturesDir = path.resolve(__dirname, '../fixtures/contract');
     const files = fs.readdirSync(fixturesDir).filter((f) => f.endsWith('.json'));
     expect(files.length).toBeGreaterThan(0);
 
     for (const file of files) {
       const content = fs.readFileSync(path.join(fixturesDir, file), 'utf-8');
-      expect(content).not.toMatch(/experienceMinYears|clearanceRequired|attrs[A-Z]/);
+      expect(content).not.toMatch(/"attrs[A-Z]/);
     }
   });
 });

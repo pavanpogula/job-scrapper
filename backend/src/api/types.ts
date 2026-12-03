@@ -64,6 +64,10 @@ export interface JobListItemDTO {
   salaryCurrency: string | null;
   /** Salary payment frequency interval (e.g. '1 YEAR', '1 MONTH', '1 HOUR'), or null */
   salaryInterval: string | null;
+  /** Minimum required years; null = not stated or not processed yet */
+  experienceMinYears: number | null;
+  /** true = clearance required; false = none found; null = not processed yet */
+  clearanceRequired: boolean | null;
   /** Direct apply URL linking to candidate application form */
   applyUrl: string;
   /** True if posting is publicly listed; false if unlisted or private */
@@ -146,6 +150,10 @@ export interface JobDetailDTO {
   salaryCurrency: string | null;
   /** Salary payment frequency interval (e.g. '1 YEAR'), or null */
   salaryInterval: string | null;
+  /** Minimum required years; null = not stated or not processed yet */
+  experienceMinYears: number | null;
+  /** true = clearance required; false = none found; null = not processed yet */
+  clearanceRequired: boolean | null;
   /** True if posting is publicly listed */
   isListed: boolean;
   /** True if job posting is active; false if archived or closed */
