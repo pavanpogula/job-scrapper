@@ -5,6 +5,12 @@
  */
 
 import { AtsSource, API_SOURCES } from '../lib/ats/source';
+import type { ExperienceBucket } from '../enrichment/buckets';
+import {
+  type ClearanceFilter,
+  parseExperienceParam,
+  parseClearanceParam,
+} from '../lib/attrFilters';
 
 /**
  * Single job item in paginated job listings (/v1/jobs)
@@ -379,6 +385,8 @@ export interface JobQueryParams {
   pageSize?: string | number;
   company?: string;
   postedWithin?: '1d' | '7d' | '30d' | string;
+  experience?: ExperienceBucket[];
+  clearance?: ClearanceFilter;
 }
 
 /**
@@ -479,6 +487,16 @@ export function parseJobQueryParams(query: Record<string, unknown>): JobQueryPar
     if (pw === '1d' || pw === '7d' || pw === '30d') {
       params.postedWithin = pw as '1d' | '7d' | '30d';
     }
+  }
+
+  const experience = parseExperienceParam(query.experience);
+  if (experience.length > 0) {
+    params.experience = experience;
+  }
+
+  const clearance = parseClearanceParam(query.clearance);
+  if (clearance !== undefined) {
+    params.clearance = clearance;
   }
 
   return params;

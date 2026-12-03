@@ -177,6 +177,19 @@ describe('ApiTypes Runtime Validations (P7)', () => {
       expect(parseJobQueryParams({ source: 'workday' }).source).toBeUndefined();
       expect(parseJobQueryParams({ source: 'unknown' }).source).toBeUndefined();
     });
+
+    it('parses experience and clearance parameters and drops invalid values', () => {
+      expect(parseJobQueryParams({ experience: '10plus,0-2', clearance: 'Required' })).toEqual({
+        experience: ['0-2', '10plus'],
+        clearance: 'required',
+      });
+      expect(parseJobQueryParams({ experience: ['3-5', '6-9'] })).toEqual({
+        experience: ['3-5', '6-9'],
+      });
+      const invalid = parseJobQueryParams({ experience: 'junior', clearance: 'x' });
+      expect('experience' in invalid).toBe(false);
+      expect('clearance' in invalid).toBe(false);
+    });
   });
 
   describe('parseCompanyQueryParams', () => {
