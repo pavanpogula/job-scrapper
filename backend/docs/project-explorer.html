@@ -269,6 +269,12 @@
                         
                     </div>
                 </li><li>
+                    <div class="tree-item file" onclick="showFile('src_cache_detailIndex_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>detailIndex.ts</span>
+                        
+                    </div>
+                </li><li>
                     <div class="tree-item file" onclick="showFile('src_cache_Publisher_ts')">
                         <span class="material-icons-round">description</span>
                         <span>Publisher.ts</span>
@@ -639,6 +645,12 @@
                         
                     </div>
                 </li><li>
+                    <div class="tree-item file" onclick="showFile('src_lib_attrFilters_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>attrFilters.ts</span>
+                        
+                    </div>
+                </li><li>
                     <div class="tree-item file" onclick="showFile('src_lib_Concurrency_ts')">
                         <span class="material-icons-round">description</span>
                         <span>Concurrency.ts</span>
@@ -869,6 +881,12 @@
                     </div>
                 </li></ul>
                 </li><li>
+                    <div class="tree-item file" onclick="showFile('tests_integration_AttributeFilters_test_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>AttributeFilters.test.ts</span>
+                        
+                    </div>
+                </li><li>
                     <div class="tree-item file" onclick="showFile('tests_integration_Companies_test_ts')">
                         <span class="material-icons-round">description</span>
                         <span>Companies.test.ts</span>
@@ -987,6 +1005,12 @@
                     <div class="tree-item file" onclick="showFile('tests_unit_AtsUrls_test_ts')">
                         <span class="material-icons-round">description</span>
                         <span>AtsUrls.test.ts</span>
+                        
+                    </div>
+                </li><li>
+                    <div class="tree-item file" onclick="showFile('tests_unit_AttrFilters_test_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>AttrFilters.test.ts</span>
                         
                     </div>
                 </li><li>
@@ -2084,6 +2108,41 @@
       {
         "name": "runCachePurgeLegacy()",
         "desc": "Runs cache:purge-legacy scanning and removing job:*:hash keys"
+      }
+    ]
+  },
+  "src_cache_detailIndex_ts": {
+    "name": "detailIndex.ts",
+    "path": "src/cache/detailIndex.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "Computes deterministic attribute fingerprints and composite jc:v1:details:index values for Publisher diffing",
+    "tags": [
+      "cache",
+      "redis",
+      "publisher",
+      "detail-index",
+      "job-attributes",
+      "BF-028"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "2"
+      }
+    ],
+    "functions": [
+      {
+        "name": "attrsFingerprint()",
+        "desc": "Computes a 12-char sha256 fingerprint of job attribute columns, normalizing missing/undefined fields to null"
+      },
+      {
+        "name": "detailIndexValue()",
+        "desc": "Builds the composite jc:v1:details:index value combining contentHash and attribute fingerprint"
       }
     ]
   },
@@ -4456,6 +4515,52 @@
       }
     ]
   },
+  "src_lib_attrFilters_ts": {
+    "name": "attrFilters.ts",
+    "path": "src/lib/attrFilters.ts",
+    "icon": "📦",
+    "iconClass": "blue",
+    "summary": "Single source of truth for parsing, Prisma where building, and in-memory matching of experience and clearance filters",
+    "tags": [
+      "filters",
+      "experience",
+      "clearance",
+      "job-attributes",
+      "BF-028"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "5"
+      }
+    ],
+    "functions": [
+      {
+        "name": "parseExperienceParam()",
+        "desc": "Parses and canonicalizes an experience query param (string or array) into deduplicated, ordered buckets"
+      },
+      {
+        "name": "parseClearanceParam()",
+        "desc": "Parses a clearance query param ('required' | 'exclude'), ignoring invalid values"
+      },
+      {
+        "name": "experienceParamString()",
+        "desc": "Formats experience buckets into a canonical comma-separated string, or undefined if empty"
+      },
+      {
+        "name": "buildAttributeWhere()",
+        "desc": "Builds Prisma JobWhereInput AND-conditions for experience buckets and clearance filters"
+      },
+      {
+        "name": "matchesAttributes()",
+        "desc": "Evaluates in-memory whether a job row matches experience buckets and clearance filters with identical semantics to buildAttributeWhere"
+      }
+    ]
+  },
   "src_lib_cache_RedisClient_ts": {
     "name": "RedisClient.ts",
     "path": "src/lib/cache/RedisClient.ts",
@@ -5026,6 +5131,33 @@
       "Prisma",
       "Mock",
       "Factory"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "0"
+      }
+    ],
+    "functions": []
+  },
+  "tests_integration_AttributeFilters_test_ts": {
+    "name": "AttributeFilters.test.ts",
+    "path": "tests/integration/AttributeFilters.test.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "Proves experience bucket ranges, unspecified, clearance=required/exclude (IS NOT TRUE), facets, and Publisher cache parity on real Postgres (BF-028)",
+    "tags": [
+      "tests",
+      "integration",
+      "api",
+      "cache",
+      "job-attributes",
+      "postgres",
+      "BF-028"
     ],
     "info": [
       {
@@ -5776,6 +5908,32 @@
       "Unit Tests",
       "ADR-0021",
       "ADR-0022"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "0"
+      }
+    ],
+    "functions": []
+  },
+  "tests_unit_AttrFilters_test_ts": {
+    "name": "AttrFilters.test.ts",
+    "path": "tests/unit/AttrFilters.test.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "Validates parsing, Prisma where building, and in-memory matching parity for BF-028",
+    "tags": [
+      "tests",
+      "unit",
+      "api",
+      "filters",
+      "job-attributes",
+      "BF-028"
     ],
     "info": [
       {
@@ -6684,13 +6842,14 @@
     "path": "tests/unit/JobAttributesNotExposed.test.ts",
     "icon": "📝",
     "iconClass": "blue",
-    "summary": "Guards that no job attribute column reaches the API before E4 (E4 inverts this: after E4 only experienceMinYears and clearanceRequired may be exposed)",
+    "summary": "Guards that only experienceMinYears and clearanceRequired reach the API/contract and internal attrs* columns never leak (BF-028)",
     "tags": [
       "unit",
       "api",
       "contract",
       "job-attributes",
-      "BF-026"
+      "BF-026",
+      "BF-028"
     ],
     "info": [
       {

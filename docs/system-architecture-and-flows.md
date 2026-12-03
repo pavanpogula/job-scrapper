@@ -70,7 +70,7 @@ sequenceDiagram
     P->>R: SET jc:v1:lock:publish NX
     P->>PG: snapshot active+listed jobs (LIST_SELECT, no metadata) + facets + companies
     P->>P: sanity gate vs meta:lastPublish (gated → SET meta:lastScrapeAt only, stop, exit 2)
-    P->>R: HSET jc:v1:details:<crc32(id)%8> new/changed details + jc:v1:details:index
+    P->>R: HSET jc:v1:details:<crc32(id)%8> new/changed details (content or attributes) + jc:v1:details:index
     P->>R: HSET jc:v1:gen:<gen> pages/facets/companies/meta … then __manifest LAST; verify HLEN
     P->>R: MULTI: SET current, PERSIST new gen, SET meta:lastScrapeAt + meta:lastPublish, EXPIRE old gen 900 → EXEC
     P->>R: HDEL removed ids from details shards + index

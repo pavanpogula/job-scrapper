@@ -223,7 +223,9 @@ The caching layer uses Upstash Redis via `src/lib/cache/RedisClient.ts` to power
 | `jc:v1:lock:publish` | string | Mutex preventing concurrent cache publications | 600s (10 min) |
 | `jc:v1:gen:<gen>` | hash | Precomputed gzip-compressed views (`__manifest`, `meta`, `facets`, `companies`, `jobs?<query>`) | 900s on retirement |
 | `jc:v1:details:<shard>` | hash | Sharded job details (shards 0..7 partitioned via CRC32) | Persistent |
-| `jc:v1:details:index` | hash | Hash mapping `ashbyId` to `job.id` for fast routing | Persistent |
+| `jc:v1:details:index` | hash | Job id → `contentHash:attrsFingerprint` (Publisher-only diff index) | Persistent |
+
+**Attribute-aware detail rewrites (BF-028):** `Publisher.ts` computes `detailIndexValue` (`<contentHash>:<sha256(attrsVersion|experienceMinYears|clearanceRequired).slice(0,12)>`) via `src/cache/detailIndex.ts` so enriched jobs whose `contentHash` did not change still have their detail shard rewritten on the next publish after enrichment. While production Redis is unconfigured, the Publisher returns `skipped_not_configured` and this diff is inert; once Redis is enabled, the first publish encountering legacy bare-`contentHash` index entries rewrites every active detail once (same volume as a Sunday full rewrite) and subsequent publishes rewrite only content- or attribute-changed jobs.
 
 ### Legacy Key Migration
 The historical un-namespaced keys (`job:<ashbyId>:hash`) are purged using:

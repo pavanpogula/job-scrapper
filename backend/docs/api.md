@@ -23,6 +23,8 @@ Returns a paginated list of active and listed jobs matching filter criteria. Inc
   - `workplaceType` (string, optional): One of `Remote`, `Hybrid`, `OnSite`.
   - `employmentType` (string, optional): e.g. `FullTime`, `PartTime`, `Contract`.
   - `country` (string, optional): ISO-3166-1 alpha-2 code (e.g. `US`, `GB`).
+  - `experience` (string or array, optional): Comma-separated experience buckets (`0-2`, `3-5`, `6-9`, `10plus`, `unspecified`), OR-ed within the param and AND-ed with other filters (BF-028). `unspecified` matches processed rows (`attrsVersion IS NOT NULL`) with `experienceMinYears IS NULL`. Invalid values (including `10+`, which URL-decodes to `10 `) are silently dropped. Single-bucket queries are pre-rendered in Redis; multi-bucket or combined filters take the DB path.
+  - `clearance` (string, optional): `required` (`clearanceRequired = true`) or `exclude` (`clearanceRequired IS NOT TRUE`, keeping `false` and unprocessed `NULL` jobs). Invalid values are silently dropped. Single-filter `clearance=required|exclude` views are pre-rendered in Redis; combined filters take the DB path.
   - `salaryMin` (number, optional): Minimum required salary threshold.
   - `salaryInterval` (string, optional): Ignored unless `salaryMin` is present; e.g. `1 YEAR`, `1 MONTH`.
   - `sortBy` (string, default: `publishedAt`): Sort field (`publishedAt`, `salary`, `company`).
@@ -46,6 +48,9 @@ Returns a paginated list of active and listed jobs matching filter criteria. Inc
         "salaryMin": 180000,
         "salaryMax": 240000,
         "salaryCurrency": "USD",
+        "salaryInterval": "1 YEAR",
+        "experienceMinYears": 5,
+        "clearanceRequired": false,
         "publishedAt": "2026-10-20T10:00:00.000Z",
         "lastUpdatedAt": "2026-10-20T10:00:00.000Z",
         "lastUpdatedSource": "published",
@@ -69,7 +74,7 @@ Retrieves detailed information for a single job posting by UUID or fallback `ash
 - **Parameters:**
   - `id` (string, path): UUID or Ashby alphanumeric ID (also accepts `greenhouse:<id>` or `lever:<uuid>` fallback). Non-UUID strings that cannot match format return 404 immediately with 0 I/O.
 - **Response (200):**
-  Full job object including `source` (`'ashby'` | `'greenhouse'` | `'lever'`), `externalId`, `jobUrl`, `descriptionHtml`, `compensation`, and `company` with `source` and `boardUrl`. `ashbyId` is deprecated; clients should use `source` + `externalId`.
+  Full job object including `source` (`'ashby'` | `'greenhouse'` | `'lever'`), `externalId`, `jobUrl`, `descriptionHtml`, `compensation`, `experienceMinYears` (`number | null`), `clearanceRequired` (`boolean | null`), and `company` with `source` and `boardUrl`. `ashbyId` is deprecated; clients should use `source` + `externalId`. Internal enrichment columns (`attrs*`) are never exposed.
 - **Response (404):**
   `{ "error": "Job not found" }` (cached in-process for 10 minutes).
 
@@ -87,7 +92,19 @@ Retrieves aggregated facet counts for filter controls across active jobs.
     "departments": [{ "value": "Engineering", "count": 1420 }],
     "workplaceTypes": [{ "value": "Remote", "count": 2840 }],
     "employmentTypes": [{ "value": "FullTime", "count": 4900 }],
-    "countries": [{ "value": "US", "count": 3200 }]
+    "countries": [{ "value": "US", "count": 3200 }],
+    "hasSalary": { "yes": 12400, "no": 21623 },
+    "experience": {
+      "0-2": 4200,
+      "3-5": 11500,
+      "6-9": 6100,
+      "10plus": 2400,
+      "unspecified": 9823
+    },
+    "clearance": {
+      "required": 1400,
+      "exclude": 32623
+    }
   }
   ```
 
@@ -265,9 +282,9 @@ Request ──► [In-Process LRU (30s TTL)] ──(hit)──► Response (0 I/
 | `jc:v1:meta:lastScrapeAt` | `string` | ISO timestamp of the last completed scrape. |
 | `jc:v1:meta:lastPublish` | `string` | JSON record with timing and shard metrics from the last publish. |
 | `jc:v1:lock:publish` | `string` | 10-minute mutex preventing concurrent generation publishes. |
-| `jc:v1:gen:<gen>` | `hash` | Precomputed views: `__manifest`, `meta`, `facets`, `companies?page=N`, canonical `jobs?<query>`. Values are gzip compressed. |
+| `jc:v1:gen:<gen>` | `hash` | Precomputed views: `__manifest`, `meta`, `facets`, `companies?page=N`, canonical `jobs?<query>` (default, single `workplaceType`, `employmentType`, `hasSalary=true`, top-20 `country`, 5 `experience` buckets, `clearance=required` / `clearance=exclude`). Values are gzip compressed. |
 | `jc:v1:details:<shard>` | `hash` | Sharded job detail blobs (8 shards, 0..7) partitioned via `CRC32(job.id) % 8`. |
-| `jc:v1:details:index` | `hash` | Secondary index mapping `ashbyId` to `job.id` for fast detail routing. |
+| `jc:v1:details:index` | `hash` | Job id → `contentHash:attrsFingerprint`; Publisher-only diff index so detail blobs rewrite when content or attributes change. |
 
 ---
 
@@ -307,6 +324,8 @@ The database uses specialized composite btree indexes for efficient sorting and 
 - `@@index([active, isListed, employmentType, publishedAt(sort: Desc)])`
 - `@@index([active, isListed, country, publishedAt(sort: Desc)])`
 - `@@index([companySlug, active])`
+- `@@index([experienceMinYears])` (accelerates experience range queries and `BitmapOr` scans on multi-bucket filters)
+- `@@index([clearanceRequired])` (accelerates `clearance=required` queries and facet counts; `clearance=exclude` matches ~90% of rows and uses a sequential scan matching the unfiltered baseline)
 
 ---
 
