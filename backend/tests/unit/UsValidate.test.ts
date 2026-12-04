@@ -1,0 +1,482 @@
+/**
+ * @file Unit tests for US-eligibility prompt builder and verdict validator
+ * @summary Verifies prompt formatting, description trimming, verbatim evidence substring checks, verdict cue checks, downgrading, and storage mapping (L4)
+ * @tags test, unit, enrichment, us-eligibility, prompt, validation
+ */
+
+import {
+  buildUsUserPrompt,
+  trimDescriptionForUs,
+  US_DESCRIPTION_MAX_CHARS,
+  US_RESPONSE_SCHEMA,
+  US_SYSTEM_PROMPT,
+} from '../../src/enrichment/us/prompt';
+import {
+  UsModelAnswer,
+  UsValidationInput,
+  validateUsAnswer,
+} from '../../src/enrichment/us/validate';
+
+interface ValidateCase {
+  label: string;
+  input: UsValidationInput;
+  answer: UsModelAnswer;
+  expected: {
+    eligible: boolean | null;
+    confidence: 'high' | 'low';
+    evidence: string | null;
+    downgraded: boolean;
+  };
+}
+
+const VALIDATION_CASES: ValidateCase[] = [
+  {
+    label: 'valid us verdict with United States cue in description',
+    input: {
+      title: 'Backend Engineer',
+      locationName: 'Remote',
+      descriptionPlain: 'This role is open to candidates based in the United States.',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: 'open to candidates based in the United States.',
+    },
+    expected: {
+      eligible: true,
+      confidence: 'high',
+      evidence: 'open to candidates based in the United States.',
+      downgraded: false,
+    },
+  },
+  {
+    label: 'valid us verdict matching U.S. cue from locationName',
+    input: {
+      title: 'Platform Engineer',
+      locationName: 'Remote (U.S.)',
+      descriptionPlain: 'Build scalable distributed systems.',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: 'Remote (U.S.)',
+    },
+    expected: {
+      eligible: true,
+      confidence: 'high',
+      evidence: 'Remote (U.S.)',
+      downgraded: false,
+    },
+  },
+  {
+    label: 'valid us verdict confirmed by parsePlace (San Francisco, CA)',
+    input: {
+      title: 'Staff Engineer',
+      locationName: 'San Francisco, CA',
+      descriptionPlain: 'Join our core product engineering team.',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: 'San Francisco, CA',
+    },
+    expected: {
+      eligible: true,
+      confidence: 'high',
+      evidence: 'San Francisco, CA',
+      downgraded: false,
+    },
+  },
+  {
+    label: 'valid worldwide verdict with worldwide cue',
+    input: {
+      title: 'Product Designer',
+      locationName: 'Remote',
+      descriptionPlain: 'We hire team members anywhere in the world.',
+    },
+    answer: {
+      verdict: 'worldwide',
+      evidence: 'hire team members anywhere in the world.',
+    },
+    expected: {
+      eligible: true,
+      confidence: 'low',
+      evidence: 'hire team members anywhere in the world.',
+      downgraded: false,
+    },
+  },
+  {
+    label: 'valid worldwide verdict with globally cue',
+    input: {
+      title: 'Security Engineer',
+      locationName: 'Remote - Global',
+      descriptionPlain: 'Work globally from home.',
+    },
+    answer: {
+      verdict: 'worldwide',
+      evidence: 'Work globally from home.',
+    },
+    expected: {
+      eligible: true,
+      confidence: 'low',
+      evidence: 'Work globally from home.',
+      downgraded: false,
+    },
+  },
+  {
+    label: 'valid not_us verdict confirmed by non-US parsePlace country (Berlin, Germany)',
+    input: {
+      title: 'Data Engineer',
+      locationName: 'Berlin, Germany',
+      descriptionPlain: 'Join our Berlin engineering hub.',
+    },
+    answer: {
+      verdict: 'not_us',
+      evidence: 'Berlin, Germany',
+    },
+    expected: {
+      eligible: false,
+      confidence: 'high',
+      evidence: 'Berlin, Germany',
+      downgraded: false,
+    },
+  },
+  {
+    label: 'valid not_us verdict confirmed by restriction wording (Europe only)',
+    input: {
+      title: 'Frontend Engineer',
+      locationName: 'Remote',
+      descriptionPlain: 'Remote position open to applicants in Europe only.',
+    },
+    answer: {
+      verdict: 'not_us',
+      evidence: 'open to applicants in Europe only.',
+    },
+    expected: {
+      eligible: false,
+      confidence: 'high',
+      evidence: 'open to applicants in Europe only.',
+      downgraded: false,
+    },
+  },
+  {
+    label: 'valid not_us verdict with India location phrase',
+    input: {
+      title: 'QA Engineer',
+      locationName: 'Remote',
+      descriptionPlain: 'Candidates must be located in India.',
+    },
+    answer: {
+      verdict: 'not_us',
+      evidence: 'Candidates must be located in India.',
+    },
+    expected: {
+      eligible: false,
+      confidence: 'high',
+      evidence: 'Candidates must be located in India.',
+      downgraded: false,
+    },
+  },
+  {
+    label: 'valid unclear verdict with null evidence is not downgraded',
+    input: {
+      title: 'Solutions Architect',
+      locationName: 'Remote',
+      descriptionPlain: 'Work with enterprise clients.',
+    },
+    answer: {
+      verdict: 'unclear',
+      evidence: null,
+    },
+    expected: {
+      eligible: null,
+      confidence: 'low',
+      evidence: null,
+      downgraded: false,
+    },
+  },
+  {
+    label: 'valid unclear verdict with empty evidence is normalized to null without downgrade',
+    input: {
+      title: 'Solutions Architect',
+      locationName: 'Remote',
+      descriptionPlain: 'Work with enterprise clients.',
+    },
+    answer: {
+      verdict: 'unclear',
+      evidence: '   ',
+    },
+    expected: {
+      eligible: null,
+      confidence: 'low',
+      evidence: null,
+      downgraded: false,
+    },
+  },
+  {
+    label: 'hallucinated evidence not in posting downgrades to unclear',
+    input: {
+      title: 'Backend Engineer',
+      locationName: 'Remote',
+      descriptionPlain: 'Build APIs with TypeScript and Postgres.',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: 'You must reside in the United States.',
+    },
+    expected: {
+      eligible: null,
+      confidence: 'low',
+      evidence: null,
+      downgraded: true,
+    },
+  },
+  {
+    label: 'us quote containing only Eastern time downgrades to unclear',
+    input: {
+      title: 'Support Engineer',
+      locationName: 'Remote',
+      descriptionPlain: 'Remote role overlapping with Eastern time working hours.',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: 'overlapping with Eastern time working hours.',
+    },
+    expected: {
+      eligible: null,
+      confidence: 'low',
+      evidence: null,
+      downgraded: true,
+    },
+  },
+  {
+    label: 'us quote containing only EST timezone downgrades to unclear',
+    input: {
+      title: 'Support Engineer',
+      locationName: 'Remote',
+      descriptionPlain: 'Must collaborate closely during EST business hours.',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: 'collaborate closely during EST business hours.',
+    },
+    expected: {
+      eligible: null,
+      confidence: 'low',
+      evidence: null,
+      downgraded: true,
+    },
+  },
+  {
+    label: 'worldwide quote without a worldwide word downgrades to unclear',
+    input: {
+      title: 'Platform Engineer',
+      locationName: 'Distributed',
+      descriptionPlain: 'Our engineering organization works as a remote distributed team.',
+    },
+    answer: {
+      verdict: 'worldwide',
+      evidence: 'works as a remote distributed team.',
+    },
+    expected: {
+      eligible: null,
+      confidence: 'low',
+      evidence: null,
+      downgraded: true,
+    },
+  },
+  {
+    label: 'not_us quote without foreign place or restriction downgrades to unclear',
+    input: {
+      title: 'Developer Advocate',
+      locationName: 'Remote',
+      descriptionPlain: 'Supports developer ecosystems across time zones.',
+    },
+    answer: {
+      verdict: 'not_us',
+      evidence: 'Supports developer ecosystems across time zones.',
+    },
+    expected: {
+      eligible: null,
+      confidence: 'low',
+      evidence: null,
+      downgraded: true,
+    },
+  },
+  {
+    label: 'empty evidence with us verdict downgrades to unclear',
+    input: {
+      title: 'Remote US Engineer',
+      locationName: 'Remote - US',
+      descriptionPlain: 'Build software.',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: '',
+    },
+    expected: {
+      eligible: null,
+      confidence: 'low',
+      evidence: null,
+      downgraded: true,
+    },
+  },
+  {
+    label: 'null evidence with not_us verdict downgrades to unclear',
+    input: {
+      title: 'Engineer',
+      locationName: 'London, UK',
+      descriptionPlain: 'London based.',
+    },
+    answer: {
+      verdict: 'not_us',
+      evidence: null,
+    },
+    expected: {
+      eligible: null,
+      confidence: 'low',
+      evidence: null,
+      downgraded: true,
+    },
+  },
+  {
+    label: 'short evidence under 6 chars downgrades to unclear',
+    input: {
+      title: 'Engineer',
+      locationName: 'USA',
+      descriptionPlain: 'Join US',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: 'USA',
+    },
+    expected: {
+      eligible: null,
+      confidence: 'low',
+      evidence: null,
+      downgraded: true,
+    },
+  },
+  {
+    label: 'overlong evidence > 300 chars downgrades to unclear',
+    input: {
+      title: 'Engineer',
+      locationName: 'Remote - United States',
+      descriptionPlain: `Candidates in the United States ${'a'.repeat(300)} may apply.`,
+    },
+    answer: {
+      verdict: 'us',
+      evidence: `Candidates in the United States ${'a'.repeat(300)} may apply.`,
+    },
+    expected: {
+      eligible: null,
+      confidence: 'low',
+      evidence: null,
+      downgraded: true,
+    },
+  },
+  {
+    label: 'whitespace, curly quotes, and en-dash differences match via normalizeForMatch',
+    input: {
+      title: 'Staff   Engineer',
+      locationName: 'Remote \u2013 United States',
+      descriptionPlain: 'We\u2019re hiring across\n  the   United   States.',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: "We're hiring across the United States.",
+    },
+    expected: {
+      eligible: true,
+      confidence: 'high',
+      evidence: "We're hiring across the United States.",
+      downgraded: false,
+    },
+  },
+  {
+    label: 'stored evidence is trimmed to 200 characters while 250-char quote passes validation',
+    input: {
+      title: 'Principal Engineer',
+      locationName: 'Remote',
+      descriptionPlain: `Open to candidates located in the United States ${'z'.repeat(210)}.`,
+    },
+    answer: {
+      verdict: 'us',
+      evidence: `  Open to candidates located in the United States ${'z'.repeat(200)}  `,
+    },
+    expected: {
+      eligible: true,
+      confidence: 'high',
+      evidence: `Open to candidates located in the United States ${'z'.repeat(200)}`.slice(0, 200),
+      downgraded: false,
+    },
+  },
+];
+
+describe('validateUsAnswer (L4)', () => {
+  it('covers at least 20 validation table rows', () => {
+    expect(VALIDATION_CASES.length).toBeGreaterThanOrEqual(20);
+  });
+
+  it.each(VALIDATION_CASES)('$label', ({ input, answer, expected }) => {
+    const out = validateUsAnswer(input, answer);
+    expect({
+      eligible: out.eligible,
+      confidence: out.confidence,
+      evidence: out.evidence,
+      downgraded: out.downgraded,
+    }).toEqual(expected);
+  });
+});
+
+describe('US prompt helpers (L4)', () => {
+  it('exposes the strict schema with four verdicts and no additionalProperties', () => {
+    expect(US_RESPONSE_SCHEMA).toMatchObject({
+      type: 'object',
+      additionalProperties: false,
+      required: ['verdict', 'evidence'],
+    });
+    expect(US_SYSTEM_PROMPT).toContain('"us"');
+    expect(US_SYSTEM_PROMPT).toContain('"worldwide"');
+    expect(US_SYSTEM_PROMPT).toContain('"not_us"');
+    expect(US_SYSTEM_PROMPT).toContain('"unclear"');
+  });
+
+  it('returns description untouched when <= maxChars and trims keeping first 1500 chars + cue lines in order', () => {
+    const short = 'Remote (US) role with competitive pay.';
+    expect(trimDescriptionForUs(short, US_DESCRIPTION_MAX_CHARS)).toBe(short);
+
+    const head = 'Header overview. '.padEnd(1600, 'a');
+    const fillerLine = 'Daily team collaboration and product roadmap planning. '.repeat(90);
+    const cue1 = 'Location: applicants must reside in the United States.';
+    const cue2 = 'Time zone flexibility across EMEA is limited.';
+    const full = [head, fillerLine, cue1, fillerLine, cue2].join('\n');
+
+    const trimmed = trimDescriptionForUs(full, 2000);
+    expect(trimmed.length).toBeLessThanOrEqual(2000);
+    expect(trimmed.startsWith(head.slice(0, 1500))).toBe(true);
+    const idx1 = trimmed.indexOf(cue1);
+    const idx2 = trimmed.indexOf(cue2);
+    expect(idx1).toBeGreaterThan(-1);
+    expect(idx2).toBeGreaterThan(idx1);
+  });
+
+  it('formats buildUsUserPrompt with locationName or "none" and workplaceType or "unknown"', () => {
+    const withFields = buildUsUserPrompt({
+      title: 'Backend Engineer',
+      locationName: 'Remote',
+      workplaceType: 'Remote',
+      descriptionPlain: 'Apply today.',
+    });
+    expect(withFields).toContain('Job title: Backend Engineer');
+    expect(withFields).toContain('Location: Remote');
+    expect(withFields).toContain('Workplace: Remote');
+    expect(withFields).toContain('Apply today.');
+
+    const withFallbacks = buildUsUserPrompt({
+      title: 'Frontend Engineer',
+      locationName: null,
+      workplaceType: null,
+      descriptionPlain: 'Join us.',
+    });
+    expect(withFallbacks).toContain('Location: none');
+    expect(withFallbacks).toContain('Workplace: unknown');
+  });
+});
