@@ -6,8 +6,8 @@
 
 - **Execution order for this plan together with job-attributes E4–E6: `docs/plans/ROADMAP-filters.md`.** L5 and L6 below are *addenda* to E4 and E5: they extend the modules E4/E5 create and never add parallel ones.
 - Revision 3. Re-scoped to **US jobs only**, extended with US-eligibility inference from the job description, and checked by two independent verification agents against the code (findings applied; see "Verification record").
-- **Audit done twice** (`AUDIT.md`: first run 2026-12-03, audit v2 2026-12-04). Prompt files: **L1 merged** (#65), **L2 merged** (#67), **L3 implemented in the open PR**. L4 is written after L3 rolls out. L5 and L6 are written after job-attributes **E4** (merged, #64) and **E5** merge (same files; line numbers must come from that `main`).
-- Open owner decision: **D3** (below).
+- **Audit done twice** (`AUDIT.md`: first run 2026-12-03, audit v2 2026-12-04). Prompt files: **L1 merged** (#65), **L2 merged** (#67), **L3 merged** (#69, rolled out and verified by the post-L3 audit), **L4 written** (`L4-us-eligibility.md`). L5 and L6 are written after job-attributes **E4** (merged, #64) and **E5** merge (same files; line numbers must come from that `main`).
+- Owner decisions: **D3 settled 2026-12-04** (show only high-confidence US jobs).
 
 **Goal:** Picking **United States** in the country filter returns every job that genuinely belongs to the US, including remote jobs whose location text names no country, and never returns a job that is not US. A job whose country cannot be established is left out of the US filter; it is never guessed.
 
@@ -58,7 +58,7 @@ Scope: **US** = needed for a US-only filter; **Defer** = only helps to say "not 
 
 - **D1 (settled):** no list-of-countries column. Any US location means US.
 - **D2 (settled):** jobs with no country are inferred from the description; if nothing is found they are excluded from the US filter.
-- **D3 (open, owner):** low-confidence inference (model says "probably US" without a clear quote): hidden from the US filter (plan default) or shown? Confidence is stored, so this can change without a re-run.
+- **D3 (settled 2026-12-04, owner):** only high-confidence US verdicts are shown under the US filter; `worldwide`, `unclear` and low-confidence answers stay out and count as `unknownCountry`. Verdicts are stored in four states (`L4-us-eligibility.md`), so this can change later without a re-run.
 - **D4 (settled by verification):** no new DTO field. The list/detail mapper emits `country = job.country ?? (usEligible === true && usConfidence === 'high' ? 'US' : null)`. Both selects (`LIST_SELECT`, `DETAIL_SELECT`) gain `usEligible` and `usConfidence`, so the Publisher snapshot and the DB path map identically and `matchesFilter` stays unchanged. Known limit (documented in L6): text search (BF-020) matches location text, so searching "United States" does not find inferred-US jobs.
 - **D5 (settled by verification):** no place backfill script. L3 bumps the Greenhouse and Lever `_normVersion` (1 → 2) so the regular scrape rewrites every changed row from fresh source data with the scraper's own inputs, and rule 6 keeps `lastUpdated*`. Ashby rows keep Ashby's date under rules 2 and 5. Trade-off: a row whose hash did not change keeps `_normVersion: 1` in `metadata`; its next genuine content change is treated as a version bump once (freshness not advanced that one time). Accepted as the repo's designed mechanism (ADR-0021 rule 6). Inactive rows are not rewritten (they are never shown).
 - **D6:** G16 cost is accepted: rows whose country changes are re-picked by the attribute pass; rules answers are deterministic (unchanged); only low-confidence rows among them spend model calls again. L1's `suspectUs` count sizes it before L3 merges.
@@ -81,7 +81,7 @@ Scope: **US** = needed for a US-only filter; **Defer** = only helps to say "not 
 | — | owner | — | Dispatch `location_audit`, paste the step summary into `AUDIT.md` | No | L1 merged |
 | L2 | `L2-golden-scope.md` (to write) | `test/loc-2-golden-scope` | Golden set + `parsePlace` `scope` (remote / region group) | No (`scope` not stored) | `AUDIT.md` committed |
 | L3 | `L3-us-first-places.md` (to write) | `fix/loc-3-us-first-places` | Ambiguity guard, `resolveJobPlace` ("US wins"), G4/G8/G9, `_normVersion` bump | **Yes**, at the next scrape (`country`, `contentHash`) | L2 merged |
-| L4 | `L4-us-eligibility.md` (to write) | `feat/loc-4-us-eligibility` | Columns, `enrich:us` pass, workflow step + dispatch | Yes (new columns only) | L3 rolled out |
+| L4 | `L4-us-eligibility.md` | `feat/loc-4-us-eligibility` | Columns, `enrich:us` pass, workflow step + dispatch | Yes (new columns only) | L3 rolled out |
 | L5 | `L5-us-filter-api.md` (to write) | `fix/loc-5-us-filter-api` | Selects, mapper, filter, facets, detail fingerprint, contract sync | No (read path) | L4 backfilled; job-attributes **E4** merged |
 | L6 | `L6-ui-and-docs.md` (to write) | `docs/loc-6-ui-and-docs` | UI count of unknown country, docs, BF-030, ADR-0024 | No | L5 deployed; job-attributes **E5** merged |
 
@@ -106,10 +106,10 @@ Scope was cut to what the audit measured. Three tasks, one PR, one `_normVersion
 - **Sizing:** about 1,300 null-country jobs are recoverable by these rules (`AUDIT.md`), about 25 false-US jobs change to their real country, none to null.
 
 
-### L4 — US-eligibility pass (prompt to write after L3 rollout)
+### L4 — US-eligibility pass (prompt: `L4-us-eligibility.md`)
 
 - Schema (additive, nullable, no `@@unique`, outside `contentHash`, per `docs/agents/rules/prisma-schema.md`): `usEligible Boolean?`, `usConfidence String?` (`high|low`), `usSource String?` (`rules|model`), `usEvidence String?`, `usDescHash String?`, index `(active, usEligible)`.
-- `usDescHash = md5(coalesce(title,'') || E'\n' || coalesce("descriptionPlain",''))` computed in SQL and stored; picker: `active AND "isListed" AND country IS NULL AND "usDescHash" IS DISTINCT FROM <that md5>`; a job that later gains a country is simply never picked again (the mapper prefers `country`).
+- `usDescHash = contentHash` (there is no `descriptionPlain` column; the text lives in `Job.metadata`, and `contentHash` already covers description, location and country); picker: `active AND "isListed" AND country IS NULL AND "usDescHash" IS DISTINCT FROM "contentHash"`; a job that later gains a country is simply never picked again (the mapper prefers `country`).
 - Pure `extractUsEligibility({title, location, descriptionPlain})` → `{eligible, confidence, evidence}`; model step reuses the E3 Gemini client, call cap and deadline; a model answer is accepted only if its evidence quote appears verbatim in the description; writer is one raw `UPDATE … FROM unnest` touching only the five `us*` columns. Put the code under `backend/src/enrichment/us/` (`enrichment-raw-sql.test.mjs` already scans `backend/src/enrichment/**`). Rule 9 (canonical `docs/agents/rules/scraper-invariants.md` + sync) gains one line for the `us*` writer.
 - Workflow: post-scrape step `Enrich US eligibility` gated by new variable `US_ENRICH_ENABLED` (default off, `continue-on-error: true`, after `Enrich job attributes`), and dispatch input `us_enrich_backfill` (runs it alone, like `enrich_backfill`). Update `toggles.test.mjs`, `docs/agents/rules/ci-and-workflows.md` (+ sync), `docs/deployment-and-operations.md`, `backend/docs/cli-commands.md`, `backend/docs/database-and-cache.md`.
 

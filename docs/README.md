@@ -174,6 +174,7 @@ All decisions are recorded under [`docs/decisions/`](./decisions/README.md):
   - L1 Audit (Antigravity prompt): [`docs/plans/location-country/L1-audit.md`](./plans/location-country/L1-audit.md)
   - Audit results and findings (2026-12-03): [`docs/plans/location-country/AUDIT.md`](./plans/location-country/AUDIT.md)
   - L2 Golden set, `scope`, audit v2 (Antigravity prompt): [`docs/plans/location-country/L2-golden-scope.md`](./plans/location-country/L2-golden-scope.md)
+  - L4 US-eligibility pass (Antigravity prompt; tested rule prototype `L4-us-rules-reference.mjs.txt`): [`docs/plans/location-country/L4-us-eligibility.md`](./plans/location-country/L4-us-eligibility.md)
   - L3 US-first places (Antigravity prompt; reference implementation `L3-place-reference.ts.txt`, new rows `L3-new-golden-rows.json`): [`docs/plans/location-country/L3-us-first-places.md`](./plans/location-country/L3-us-first-places.md)
 - **Greenhouse Multi-Source Implementation Plans (`docs/plans/greenhouse/`):**
   - Overview Plan: [`docs/plans/greenhouse/00-PLAN.md`](./plans/greenhouse/00-PLAN.md)

@@ -1,0 +1,41 @@
+const US = String.raw`(?:U\.?S\.?A?\.?|United States(?: of America)?)`;
+const NEG = /\b(?:not|cannot|can't|unable|outside|excluding|except|ineligible|no longer)\b/i;
+const PATTERNS = [
+  ['must-reside', new RegExp(String.raw`\b(?:must|need to|required to|should)\s+(?:currently\s+)?(?:be\s+)?(?:located|based|reside|residing|live|living)\s+(?:in|within)\s+(?:the\s+)?(?:continental\s+)?${US}(?![\w-])`, 'i')],
+  ['remote-us', new RegExp(String.raw`\bremote\s*(?:\(\s*${US}\s*\)|[-–—,:]\s*${US}(?=\s*(?:$|[).,;:|/]|\s(?:only|or|and|based|candidates|residents)\b)))`, 'i')],
+  ['remote-within', new RegExp(String.raw`\b(?:remote|work(?:ing)?\s+remotely|work\s+from\s+home)\s+(?:from\s+)?(?:anywhere\s+)?(?:in|within|across)\s+(?:the\s+)?(?:continental\s+)?${US}(?![\w-])`, 'i')],
+  ['open-to', new RegExp(String.raw`\b(?:open|available)\s+to\s+(?:candidates|applicants|residents)\s+(?:located\s+)?(?:in|across|throughout)\s+(?:the\s+)?${US}(?![\w-])`, 'i')],
+];
+function sentences(t){return t.split(/(?<=[.!?])\s+|\n+/).map(s=>s.trim()).filter(Boolean)}
+export function rules({title='',location='',text=''}){
+  for (const s of sentences(`${title}\n${location}\n${text}`)) {
+    if (NEG.test(s)) continue;
+    for (const [id,re] of PATTERNS) if (re.test(s)) return {id, evidence:s.slice(0,200)};
+  }
+  return null;
+}
+const pos = [
+ 'You must be located in the United States to be considered.',
+ 'Candidates must reside in the U.S.',
+ 'This is a remote position (US).',
+ 'Remote - US',
+ 'Location: Remote, USA',
+ 'We are open to candidates located in the United States.',
+ 'Work remotely from anywhere in the continental US.',
+ 'Applicants should be based in the US or Canada.',
+ 'Remote (United States)',
+];
+const neg = [
+ 'Our US-based customers love us.',
+ 'You must be located in Canada.',
+ 'This role is not open to candidates located in the United States.',
+ 'We have offices in the US and Europe.',
+ 'Remote work is supported across the UK.',
+ 'Must be authorized to work in the US.',
+ 'Remote. Support US customers during Eastern hours.',
+ 'Remote - Europe',
+ 'Applicants must live in Europe (not the US).',
+ 'Remote, US Pacific time zone overlap required for APAC team',
+];
+for (const p of pos) console.log('POS', !!rules({text:p}), p);
+for (const n of neg) console.log('NEG', !rules({text:n}), n);

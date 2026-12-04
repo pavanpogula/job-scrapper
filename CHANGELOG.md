@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **docs(plan)**: L4 US-eligibility prompt, post-L3 audit results and plan corrections.
+  - Root cause: after L3 rolled out the post-L3 audit (9,320 null-country jobs, `Darmstadt, DE` still US) showed the remaining gap needs the job description; the plan's `usDescHash` used a `descriptionPlain` column that does not exist.
+  - Changes: added `docs/plans/location-country/L4-us-eligibility.md` and the tested rule prototype `L4-us-rules-reference.mjs.txt`; `00-PLAN.md` (D3 settled: show only high-confidence US jobs; `usDescHash = contentHash`); `AUDIT.md` post-L3 section; `ROADMAP-filters.md` (E4 deployed and verified, L3 done, L4 prompt).
+  - Tests: none (docs only); the four rule patterns were run against 19 sample sentences and 6 location strings.
+  - Docs: this entry, `docs/README.md`.
+
 - **feat(location)**: US-first place parser rules, shared `resolveJobPlace`, pair-keyed non-US city deny-list, and `_normVersion: 2` (`L3`).
   - Root cause: City-only strings, ATS prefixes/qualifiers, and pattern locations left ~12,573 jobs without a country, ~25 homonym cities were misclassified as US, and Ashby/Greenhouse/Lever resolved places inconsistently across free text, structured postal fields, offices, and secondary locations.
   - Changes: Replaced `NON_US_CITY_SEED` with pair-keyed `NON_US_CITY_BY_CODE` (`foldCityName`, `foreignCountryForCity`) in `backend/src/lib/ats/nonUsCities.ts` and switched `LocationAudit` table 2 to it; updated `backend/src/lib/ats/place.ts` (`normalise`, foreign pair deny-list, `US_CITY_LIST`, `PREFIX_BLOCKED`, US-wins multi-location scan, `amer`/`distributed` in `placeScope`, `secondaryTexts`, `resolveJobPlace`); wired `resolveJobPlace` into `AshbyAtsClient.ts`, `Scraper.ts`, `GreenhouseClient.ts`, and `LeverClient.ts`; bumped Greenhouse and Lever `_normVersion` from `1` to `2` without altering `ResolveLastUpdated.ts`, `contentHash` field definitions, `isRemote`, or `workplaceType`.
