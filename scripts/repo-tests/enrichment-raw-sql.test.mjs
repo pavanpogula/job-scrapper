@@ -51,4 +51,10 @@ test('enrichment writes Job only through the raw SQL writer', () => {
   const writerSrc = fs.readFileSync(writerPath, 'utf-8');
   assert.ok(writerSrc.includes('$executeRaw'), 'writer.ts must use prisma.$executeRaw');
   assert.ok(writerSrc.includes('FROM unnest('), 'writer.ts must update rows via FROM unnest(');
+
+  const usWriterPath = path.join(enrichDir, 'us/writer.ts');
+  assert.ok(fs.existsSync(usWriterPath), 'backend/src/enrichment/us/writer.ts must exist');
+  const usWriterSrc = fs.readFileSync(usWriterPath, 'utf-8');
+  assert.ok(usWriterSrc.includes('$executeRaw'), 'us/writer.ts must use prisma.$executeRaw');
+  assert.ok(usWriterSrc.includes('FROM unnest('), 'us/writer.ts must update rows via FROM unnest(');
 });
