@@ -9,6 +9,7 @@ import app from '../../src/api/Server';
 import { readThroughService } from '../../src/api/cache/ReadThrough';
 import { buildSearchWhere } from '../../src/lib/search';
 import { mockJob, mockCompany, mockDepartment, mockLocation } from '../../__mocks__/@prisma/client';
+import { EXPERIENCE_BUCKETS } from '../../src/enrichment/buckets';
 import sampleJob from '../fixtures/api/sample-job.json';
 import sampleCompany from '../fixtures/api/sample-company.json';
 
@@ -411,6 +412,82 @@ describe('API Server Contract & Snapshot Tests', () => {
         hasPrev: false,
       });
     });
+
+    it('experience OR within, AND across', async () => {
+      mockJob.findMany.mockResolvedValueOnce([]);
+      mockJob.count.mockResolvedValueOnce(0);
+
+      const res = await request(app)
+        .get('/v1/jobs?experience=0-2,10plus&workplaceType=Remote')
+        .set('X-Forwarded-For', getNextIp());
+
+      expect(res.status).toBe(200);
+      expect(res.headers['x-cache-reason']).toBe('view_not_cached');
+      expect(mockJob.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            workplaceType: 'Remote',
+            AND: expect.arrayContaining([
+              {
+                OR: [
+                  { experienceMinYears: { gte: 0, lte: 2 } },
+                  { experienceMinYears: { gte: 10 } },
+                ],
+              },
+            ]),
+          }),
+        })
+      );
+    });
+
+    it('clearance=required and clearance=exclude build the right where', async () => {
+      mockJob.findMany.mockResolvedValueOnce([]);
+      mockJob.count.mockResolvedValueOnce(0);
+
+      await request(app)
+        .get('/v1/jobs?clearance=required')
+        .set('X-Forwarded-For', getNextIp());
+
+      expect(mockJob.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            AND: expect.arrayContaining([{ clearanceRequired: true }]),
+          }),
+        })
+      );
+
+      mockJob.findMany.mockResolvedValueOnce([]);
+      mockJob.count.mockResolvedValueOnce(0);
+
+      await request(app)
+        .get('/v1/jobs?clearance=exclude')
+        .set('X-Forwarded-For', getNextIp());
+
+      expect(mockJob.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            AND: expect.arrayContaining([
+              { OR: [{ clearanceRequired: false }, { clearanceRequired: null }] },
+            ]),
+          }),
+        })
+      );
+    });
+
+    it('invalid experience value ignored', async () => {
+      mockJob.findMany.mockResolvedValueOnce([]);
+      mockJob.count.mockResolvedValueOnce(0);
+
+      const res = await request(app)
+        .get('/v1/jobs?experience=junior&clearance=maybe')
+        .set('X-Forwarded-For', getNextIp());
+
+      expect(res.status).toBe(200);
+      const findManyCalls = mockJob.findMany.mock.calls;
+      const lastCallWhere = JSON.stringify(findManyCalls[findManyCalls.length - 1]?.[0]?.where);
+      expect(lastCallWhere).not.toContain('experienceMinYears');
+      expect(lastCallWhere).not.toContain('clearanceRequired');
+    });
   });
 
   describe('GET /v1/jobs/:id', () => {
@@ -477,7 +554,13 @@ describe('API Server Contract & Snapshot Tests', () => {
         .mockResolvedValueOnce([{ source: 'ASHBY', _count: { _all: 20 } }])
         .mockResolvedValueOnce([{ workplaceType: 'Remote', _count: { _all: 10 } }])
         .mockResolvedValueOnce([{ employmentType: 'FullTime', _count: { _all: 8 } }])
-        .mockResolvedValueOnce([{ country: 'US', _count: { _all: 15 } }]);
+        .mockResolvedValueOnce([{ country: 'US', _count: { _all: 15 } }])
+        .mockResolvedValueOnce([
+          { experienceMinYears: 1, _count: { _all: 4 } },
+          { experienceMinYears: 4, _count: { _all: 3 } },
+          { experienceMinYears: 12, _count: { _all: 2 } },
+          { experienceMinYears: null, _count: { _all: 5 } },
+        ]);
 
       mockDepartment.findMany.mockResolvedValueOnce([
         { name: 'Engineering', _count: { jobs: 25 } },
@@ -486,7 +569,8 @@ describe('API Server Contract & Snapshot Tests', () => {
 
       mockJob.count
         .mockResolvedValueOnce(12)
-        .mockResolvedValueOnce(15);
+        .mockResolvedValueOnce(15)
+        .mockResolvedValueOnce(6);
 
       const res = await request(app)
         .get('/v1/facets')
@@ -502,6 +586,15 @@ describe('API Server Contract & Snapshot Tests', () => {
         { value: 'Design', count: 10 },
       ]);
       expect(res.body.hasSalary).toEqual({ yes: 12, no: 3 });
+      expect(res.body.experience).toEqual({
+        '0-2': 4,
+        '3-5': 3,
+        '6-9': 0,
+        '10plus': 2,
+        unspecified: 5,
+      });
+      expect(Object.keys(res.body.experience)).toEqual([...EXPERIENCE_BUCKETS]);
+      expect(res.body.clearance).toEqual({ required: 6, exclude: 9 });
       expect(res.body).toMatchSnapshot();
     });
   });

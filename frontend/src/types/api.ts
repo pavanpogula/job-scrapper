@@ -7,6 +7,7 @@ export type WorkplaceType = 'Remote' | 'OnSite' | 'Hybrid';
 export type EmploymentType = 'FullTime' | 'PartTime' | 'Contract' | 'Intern' | 'Temporary';
 export type SalaryInterval = '1 YEAR' | '1 HOUR' | '1 MONTH' | '1 WEEK' | '1 DAY';
 export type LastUpdatedSource = 'ashby' | 'detected' | 'published' | 'firstSeen';
+export type ExperienceBucket = '0-2' | '3-5' | '6-9' | '10plus' | 'unspecified';
 export const JOB_SOURCES = ['ashby', 'greenhouse', 'lever'] as const;
 export type JobSource = (typeof JOB_SOURCES)[number];
 export const FILTER_SOURCES: readonly JobSource[] = ['ashby', 'greenhouse', 'lever'];
@@ -94,6 +95,8 @@ export interface JobListItem {
   salaryMax: number | null;
   salaryCurrency: string | null;
   salaryInterval: SalaryInterval | string | null;
+  experienceMinYears: number | null;
+  clearanceRequired: boolean | null;
   applyUrl: string;
   isListed: boolean;
   createdAt: string | null;
@@ -125,6 +128,8 @@ export interface FacetsData {
   countries: FacetCount[];
   departments: FacetCount[];
   hasSalary: { yes: number; no: number };
+  experience?: Record<ExperienceBucket, number>;
+  clearance?: { required: number; exclude: number };
 }
 
 export interface PaginationMeta {

@@ -11,6 +11,78 @@ export interface StatefulPrismaData {
     locations?: any[];
 }
 
+function isAttrClause(clause: unknown): boolean {
+    if (!clause || typeof clause !== 'object' || Array.isArray(clause)) return false;
+    const obj = clause as Record<string, unknown>;
+    const keys = Object.keys(obj);
+    if (keys.length === 0) return false;
+    for (const key of keys) {
+        if (key === 'experienceMinYears' || key === 'clearanceRequired' || key === 'attrsVersion') {
+            continue;
+        }
+        if ((key === 'OR' || key === 'AND') && Array.isArray(obj[key])) {
+            const arr = obj[key] as unknown[];
+            if (arr.length > 0 && arr.every((c) => isAttrClause(c))) {
+                continue;
+            }
+        }
+        return false;
+    }
+    return true;
+}
+
+function matchesAttrClause(jobRow: Record<string, unknown>, clause: Record<string, unknown>): boolean {
+    for (const [key, val] of Object.entries(clause)) {
+        if (key === 'OR' && Array.isArray(val)) {
+            if (!val.some((sub) => sub && typeof sub === 'object' && matchesAttrClause(jobRow, sub as Record<string, unknown>))) {
+                return false;
+            }
+            continue;
+        }
+        if (key === 'AND' && Array.isArray(val)) {
+            if (!val.every((sub) => sub && typeof sub === 'object' && matchesAttrClause(jobRow, sub as Record<string, unknown>))) {
+                return false;
+            }
+            continue;
+        }
+        if (key === 'clearanceRequired') {
+            const actual = jobRow.clearanceRequired ?? null;
+            if (actual !== val) return false;
+            continue;
+        }
+        if (key === 'attrsVersion') {
+            const actual = jobRow.attrsVersion ?? null;
+            if (val === null) {
+                if (actual !== null) return false;
+            } else if (typeof val === 'object' && val !== null && 'not' in val && (val as { not: unknown }).not === null) {
+                if (actual === null) return false;
+            } else if (actual !== val) {
+                return false;
+            }
+            continue;
+        }
+        if (key === 'experienceMinYears') {
+            const actual = (jobRow.experienceMinYears ?? null) as number | null;
+            if (val === null) {
+                if (actual !== null) return false;
+            } else if (typeof val === 'object' && val !== null) {
+                const range = val as { gte?: number; lte?: number; not?: unknown };
+                if ('not' in range && range.not === null) {
+                    if (actual === null) return false;
+                } else {
+                    if (actual === null || typeof actual !== 'number') return false;
+                    if (range.gte !== undefined && actual < range.gte) return false;
+                    if (range.lte !== undefined && actual > range.lte) return false;
+                }
+            } else if (actual !== val) {
+                return false;
+            }
+            continue;
+        }
+    }
+    return true;
+}
+
 export function createStatefulPrisma(initialData: StatefulPrismaData = {}) {
     const companies = new Map<string, any>();
     const jobs = new Map<string, any>();
@@ -65,6 +137,19 @@ export function createStatefulPrisma(initialData: StatefulPrismaData = {}) {
                 }
                 if (w.source !== undefined) {
                     result = result.filter(j => (j.source || 'ASHBY') === w.source);
+                }
+                if (w.clearanceRequired !== undefined) {
+                    result = result.filter(j => (j.clearanceRequired ?? null) === w.clearanceRequired);
+                }
+                if (w.attrsVersion?.not === null) {
+                    result = result.filter(j => j.attrsVersion !== null && j.attrsVersion !== undefined);
+                }
+                if (Array.isArray(w.AND)) {
+                    for (const andEntry of w.AND) {
+                        if (isAttrClause(andEntry)) {
+                            result = result.filter(j => matchesAttrClause(j as Record<string, unknown>, andEntry as Record<string, unknown>));
+                        }
+                    }
                 }
                 if (w.publishedAt?.not === null) {
                     result = result.filter(j => j.publishedAt !== null && j.publishedAt !== undefined);
@@ -222,17 +307,19 @@ export function createStatefulPrisma(initialData: StatefulPrismaData = {}) {
         groupBy: jest.fn(async (args: any) => {
             jobCalls.groupBy.push(args);
             const field = args.by[0];
-            const counts = new Map<string, number>();
+            const counts = new Map<unknown, number>();
             for (const j of jobs.values()) {
                 if (args.where?.active !== undefined && j.active !== args.where.active) continue;
                 if (args.where?.isListed !== undefined && j.isListed !== args.where.isListed) continue;
                 if (args.where?.companySlug !== undefined && j.companySlug !== args.where.companySlug) continue;
                 if (args.where?.source !== undefined && (j.source || 'ASHBY') !== args.where.source) continue;
+                if (args.where?.attrsVersion?.not === null && (j.attrsVersion === null || j.attrsVersion === undefined)) continue;
+                if (args.where?.clearanceRequired !== undefined && (j.clearanceRequired ?? null) !== args.where.clearanceRequired) continue;
                 if (args.where?.[field]?.not === null && (j[field] === null || j[field] === undefined)) continue;
-                const val = field === 'source' ? (j.source || 'ASHBY') : j[field];
-                if (val !== null && val !== undefined) {
-                    counts.set(val, (counts.get(val) || 0) + 1);
-                }
+                const rawVal = field === 'source' ? (j.source || 'ASHBY') : j[field];
+                if (rawVal === undefined) continue;
+                if (rawVal === null && args.where?.[field]?.not === null) continue;
+                counts.set(rawVal, (counts.get(rawVal) || 0) + 1);
             }
             return Array.from(counts.entries()).map(([k, c]) => ({
                 [field]: k,

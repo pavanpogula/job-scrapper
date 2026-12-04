@@ -8,8 +8,8 @@ import zlib from 'zlib';
 import { FakeRedis } from '../helpers/fakeRedis';
 import { createStatefulPrisma } from '../helpers/prismaFactory';
 import { publishCacheGeneration } from '../../src/cache/Publisher';
-import { KEY_CURRENT, genKey } from '../../src/lib/cache/keys';
-import { queryJobs, computeFacets, queryCompanies, queryCompanyProfile } from '../../src/api/db/queries';
+import { KEY_CURRENT, genKey, detailsShardKey } from '../../src/lib/cache/keys';
+import { queryJobs, queryJobDetail, computeFacets, queryCompanies, queryCompanyProfile } from '../../src/api/db/queries';
 import { ReadThroughService } from '../../src/api/cache/ReadThrough';
 
 const jobBase = {
@@ -40,6 +40,9 @@ function makeJob(n: number) {
     workplaceType: n % 3 ? 'Remote' : 'OnSite',
     employmentType: 'FullTime',
     country: n % 2 ? 'US' : 'CA',
+    attrsVersion: n % 4 ? 1 : null,
+    experienceMinYears: n % 4 ? n % 13 : null,
+    clearanceRequired: n % 4 ? n % 5 === 0 : null,
     contentHash: `hash-${n}`,
     publishedAt: date,
     createdAt: date,
@@ -260,5 +263,31 @@ describe('Cache and DB response parity (BF-019)', () => {
     expect(resMiss.setHeader).toHaveBeenCalledWith('X-Cache', 'MISS');
     expect(resMiss.setHeader).toHaveBeenCalledWith('X-Cache-Reason', 'view_not_cached');
     expect(asWire(servedProfile)).toEqual(expectedProfile);
+  });
+
+  it('cache body equals DB body with new fields', async () => {
+    const gen = await publish();
+    const cachedList = await readBody(redis, gen, 'jobs?page=1');
+    const dbList = asWire(await queryJobs(prisma, { page: 1, pageSize: 25 }));
+    expect(cachedList.data).toHaveLength(25);
+    expect(cachedList.data).toEqual(dbList.data.slice(0, 25));
+
+    for (const item of cachedList.data) {
+      expect('experienceMinYears' in item).toBe(true);
+      expect('clearanceRequired' in item).toBe(true);
+    }
+
+    // Check one processed job (n=1) and one unprocessed job (n=4) detail shard against DB path
+    for (const n of [1, 4]) {
+      const id = `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+      const shardRaw = await redis.hgetBuffer(detailsShardKey(id), id);
+      expect(shardRaw).not.toBeNull();
+      const cachedDetail = JSON.parse(zlib.gunzipSync(shardRaw as Buffer).toString('utf8'));
+      const dbDetail = asWire({ data: await queryJobDetail(prisma, id) });
+      expect(cachedDetail).toEqual(dbDetail);
+    }
+
+    const cachedFacets = await readBody(redis, gen, 'facets');
+    expect(cachedFacets).toEqual(asWire(await computeFacets(prisma)));
   });
 });

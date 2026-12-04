@@ -47,6 +47,8 @@ const mockJob: JobListItem = {
   salaryMax: 180000,
   salaryCurrency: '$',
   salaryInterval: '1 YEAR',
+  experienceMinYears: null,
+  clearanceRequired: null,
   applyUrl: 'https://jobs.ashbyhq.com/acme-corp/1/apply',
   isListed: true,
   createdAt: null,

@@ -13,6 +13,8 @@ import {
   isValidId,
 } from '../contract';
 import { buildSearchWhere, tokenizeSearch } from '../../lib/search';
+import { buildAttributeWhere } from '../../lib/attrFilters';
+import { EXPERIENCE_BUCKETS, type ExperienceBucket, bucketOf } from '../../enrichment/buckets';
 import { boardUrl } from '../../lib/ats/urls';
 import { AtsSource, toAtsSource, toDbAts, tokenFromSlug, API_SOURCES } from '../../lib/ats/source';
 import type {
@@ -115,6 +117,8 @@ export async function queryJobs(
     });
   }
 
+  andConditions.push(...buildAttributeWhere(params.experience ?? [], params.clearance));
+
   if (andConditions.length > 0) {
     where.AND = andConditions;
   }
@@ -188,7 +192,17 @@ export async function queryJobDetail(
  * @summary Computes faceted counts for filters with deterministic ordering
  */
 export async function computeFacets(prisma: PrismaClient): Promise<FacetsResponseDTO> {
-  const [sourceGroups, workplaceGroups, employmentGroups, countryGroups, deptRows, withSalaryCount, totalActive] =
+  const [
+    sourceGroups,
+    workplaceGroups,
+    employmentGroups,
+    countryGroups,
+    deptRows,
+    withSalaryCount,
+    totalActive,
+    experienceGroups,
+    clearanceRequiredCount,
+  ] =
     await Promise.all([
       prisma.job.groupBy({
         by: ['source'],
@@ -228,6 +242,14 @@ export async function computeFacets(prisma: PrismaClient): Promise<FacetsRespons
         },
       }),
       prisma.job.count({ where: { active: true, isListed: true } }),
+      prisma.job.groupBy({
+        by: ['experienceMinYears'],
+        where: { active: true, isListed: true, attrsVersion: { not: null } },
+        _count: { _all: true },
+      }),
+      prisma.job.count({
+        where: { active: true, isListed: true, clearanceRequired: true },
+      }),
     ]);
 
   const sources = sourceGroups
@@ -244,6 +266,14 @@ export async function computeFacets(prisma: PrismaClient): Promise<FacetsRespons
     .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value))
     .slice(0, 30);
 
+  const experience = Object.fromEntries(
+    EXPERIENCE_BUCKETS.map((b) => [b, 0])
+  ) as Record<ExperienceBucket, number>;
+  for (const g of experienceGroups) {
+    const bucket = bucketOf(g.experienceMinYears ?? null);
+    experience[bucket] += g._count._all;
+  }
+
   return {
     sources,
     workplaceTypes: workplaceGroups.map((g) => ({ value: g.workplaceType!, count: g._count._all })),
@@ -253,6 +283,11 @@ export async function computeFacets(prisma: PrismaClient): Promise<FacetsRespons
     hasSalary: {
       yes: withSalaryCount,
       no: Math.max(0, totalActive - withSalaryCount),
+    },
+    experience,
+    clearance: {
+      required: clearanceRequiredCount,
+      exclude: Math.max(0, totalActive - clearanceRequiredCount),
     },
   };
 }

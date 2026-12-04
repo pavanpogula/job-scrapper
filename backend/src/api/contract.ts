@@ -6,6 +6,8 @@
 
 import type { Prisma } from '@prisma/client';
 import type { JobListItemDTO, JobDetailDTO } from './types';
+import type { ExperienceBucket } from '../enrichment/buckets';
+import type { ClearanceFilter } from '../lib/attrFilters';
 import { jobUrl as buildJobUrl, boardUrl } from '../lib/ats/urls';
 import { toAtsSource, tokenFromSlug } from '../lib/ats/source';
 
@@ -35,6 +37,8 @@ export const LIST_SELECT = {
   salaryMax: true,
   salaryCurrency: true,
   salaryInterval: true,
+  experienceMinYears: true,
+  clearanceRequired: true,
   isRemote: true,
   workplaceType: true,
   employmentType: true,
@@ -82,6 +86,8 @@ export const DETAIL_SELECT = {
   salaryMax: true,
   salaryCurrency: true,
   salaryInterval: true,
+  experienceMinYears: true,
+  clearanceRequired: true,
   isRemote: true,
   workplaceType: true,
   employmentType: true,
@@ -164,6 +170,8 @@ export function toJobListItem(job: JobWithListRelations): JobListItemDTO {
     salaryMax: job.salaryMax ?? null,
     salaryCurrency: job.salaryCurrency ?? null,
     salaryInterval: job.salaryInterval ?? null,
+    experienceMinYears: job.experienceMinYears ?? null,
+    clearanceRequired: job.clearanceRequired ?? null,
     applyUrl: job.applyUrl,
     isListed: job.isListed !== false,
     createdAt: job.createdAt ? (job.createdAt instanceof Date ? job.createdAt.toISOString() : String(job.createdAt)) : null,
@@ -246,6 +254,8 @@ export function toJobDetail(job: JobWithDetailRelations): JobDetailDTO {
     salaryMax: job.salaryMax ?? null,
     salaryCurrency: job.salaryCurrency ?? null,
     salaryInterval: job.salaryInterval ?? null,
+    experienceMinYears: job.experienceMinYears ?? null,
+    clearanceRequired: job.clearanceRequired ?? null,
     isListed: job.isListed !== false,
     active: Boolean(job.active),
     descriptionHtml,
@@ -271,6 +281,8 @@ export interface SingleFilter {
   country?: string;
   hasSalary?: boolean | string;
   source?: string;
+  experience?: ExperienceBucket;
+  clearance?: ClearanceFilter;
 }
 
 /**

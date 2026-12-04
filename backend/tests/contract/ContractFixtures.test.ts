@@ -44,6 +44,9 @@ function createSampleJob(n: number) {
     salaryCurrency: 'USD',
     salaryInterval: '1 YEAR',
     compensationTierSummary: `$${n * 50}k - $${n * 60}k`,
+    attrsVersion: n === 1 || n === 2 ? 1 : null,
+    experienceMinYears: n === 1 ? 5 : null,
+    clearanceRequired: n === 1 ? false : n === 2 ? true : null,
     descriptionHtml: `<p>Job description for role ${n}</p>`,
     applyUrl: `https://jobs.ashbyhq.com/example/job-${n}`,
     contentHash: `hash-${n}`,
@@ -102,6 +105,9 @@ function createGreenhouseJob() {
     salaryCurrency: 'USD',
     salaryInterval: '1 YEAR',
     compensationTierSummary: '$180k - $240k',
+    attrsVersion: null,
+    experienceMinYears: null,
+    clearanceRequired: null,
     descriptionHtml: '<p>Job description for Staff Infrastructure Engineer at Stripe</p>',
     applyUrl: 'https://job-boards.greenhouse.io/stripe/jobs/5678901',
     contentHash: 'hash-gh-42',
@@ -160,6 +166,9 @@ function createLeverJob() {
     salaryCurrency: 'USD',
     salaryInterval: '1 YEAR',
     compensationTierSummary: '$190k - $250k',
+    attrsVersion: null,
+    experienceMinYears: null,
+    clearanceRequired: null,
     descriptionHtml: '<p>Job description for Principal Systems Engineer at Acme</p>',
     applyUrl: 'https://jobs.lever.co/acme/77777777-7777-4777-8777-777777777777/apply',
     contentHash: 'hash-lv-77',
@@ -322,6 +331,21 @@ describe('ContractFixtures API Integration Suite (P8a)', () => {
       expect(res.body.data[0].source).toBe('lever');
       expect(res.body.data[0].externalId).toBe('77777777-7777-4777-8777-777777777777');
       assertOrUpdateFixture('jobs.source-lever', res.body);
+    });
+
+    it('verifies GET /v1/jobs?experience=3-5&clearance=exclude', async () => {
+      const matching = [createSampleJob(1)];
+      mockJob.findMany.mockResolvedValueOnce(matching);
+      mockJob.count.mockResolvedValueOnce(matching.length);
+
+      const res = await request(app)
+        .get('/v1/jobs?experience=3-5&clearance=exclude')
+        .set('X-Forwarded-For', '10.0.0.17');
+      expect(res.status).toBe(200);
+      expect(res.body.data).toHaveLength(1);
+      expect(res.body.data[0].experienceMinYears).toBe(5);
+      expect(res.body.data[0].clearanceRequired).toBe(false);
+      assertOrUpdateFixture('jobs.attributes', res.body);
     });
 
     it('verifies GET /v1/jobs (empty page)', async () => {

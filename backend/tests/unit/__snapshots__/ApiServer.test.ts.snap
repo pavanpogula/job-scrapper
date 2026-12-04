@@ -47,6 +47,10 @@ exports[`API Server Contract & Snapshot Tests GET /v1/companies returns 200 with
 
 exports[`API Server Contract & Snapshot Tests GET /v1/facets returns 200 with facet groups and matches snapshot 1`] = `
 {
+  "clearance": {
+    "exclude": 9,
+    "required": 6,
+  },
   "countries": [
     {
       "count": 15,
@@ -69,6 +73,13 @@ exports[`API Server Contract & Snapshot Tests GET /v1/facets returns 200 with fa
       "value": "FullTime",
     },
   ],
+  "experience": {
+    "0-2": 4,
+    "10plus": 2,
+    "3-5": 3,
+    "6-9": 0,
+    "unspecified": 5,
+  },
   "hasSalary": {
     "no": 3,
     "yes": 12,
@@ -95,6 +106,7 @@ exports[`API Server Contract & Snapshot Tests GET /v1/jobs returns 200 with pagi
       "applyUrl": "https://jobs.ashbyhq.com/acme-corp/ashby-job-123/application",
       "ashbyId": "c7a1e2f3-4b5c-6d7e-8f9a-0b1c2d3e4f5a",
       "city": "San Francisco",
+      "clearanceRequired": null,
       "companyLogoUrl": "https://logo.com/acme.png",
       "companyName": "Acme Corp",
       "companySlug": "acme-corp",
@@ -102,6 +114,7 @@ exports[`API Server Contract & Snapshot Tests GET /v1/jobs returns 200 with pagi
       "createdAt": "2026-03-01T00:00:00.000Z",
       "department": "Engineering",
       "employmentType": "FullTime",
+      "experienceMinYears": null,
       "externalId": "c7a1e2f3-4b5c-6d7e-8f9a-0b1c2d3e4f5a",
       "id": "e4b52cb5-3d8a-4d2a-89a1-cb9cf540192a",
       "isListed": true,
@@ -138,6 +151,7 @@ exports[`API Server Contract & Snapshot Tests GET /v1/jobs/:id returns 200 with 
   "applyUrl": "https://jobs.ashbyhq.com/acme-corp/ashby-job-123/application",
   "ashbyId": "c7a1e2f3-4b5c-6d7e-8f9a-0b1c2d3e4f5a",
   "city": "San Francisco",
+  "clearanceRequired": null,
   "company": {
     "boardUrl": "https://jobs.ashbyhq.com/acme-corp",
     "logoUrl": "https://logo.com/acme.png",
@@ -154,6 +168,7 @@ exports[`API Server Contract & Snapshot Tests GET /v1/jobs/:id returns 200 with 
   "descriptionHtml": "<p>Build scalable backend systems</p>",
   "descriptionPlain": "Build scalable backend systems",
   "employmentType": "FullTime",
+  "experienceMinYears": null,
   "externalId": "c7a1e2f3-4b5c-6d7e-8f9a-0b1c2d3e4f5a",
   "id": "e4b52cb5-3d8a-4d2a-89a1-cb9cf540192a",
   "isListed": true,

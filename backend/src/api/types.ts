@@ -5,6 +5,12 @@
  */
 
 import { AtsSource, API_SOURCES } from '../lib/ats/source';
+import type { ExperienceBucket } from '../enrichment/buckets';
+import {
+  type ClearanceFilter,
+  parseExperienceParam,
+  parseClearanceParam,
+} from '../lib/attrFilters';
 
 /**
  * Single job item in paginated job listings (/v1/jobs)
@@ -58,6 +64,10 @@ export interface JobListItemDTO {
   salaryCurrency: string | null;
   /** Salary payment frequency interval (e.g. '1 YEAR', '1 MONTH', '1 HOUR'), or null */
   salaryInterval: string | null;
+  /** Minimum required years; null = not stated or not processed yet */
+  experienceMinYears: number | null;
+  /** true = clearance required; false = none found; null = not processed yet */
+  clearanceRequired: boolean | null;
   /** Direct apply URL linking to candidate application form */
   applyUrl: string;
   /** True if posting is publicly listed; false if unlisted or private */
@@ -140,6 +150,10 @@ export interface JobDetailDTO {
   salaryCurrency: string | null;
   /** Salary payment frequency interval (e.g. '1 YEAR'), or null */
   salaryInterval: string | null;
+  /** Minimum required years; null = not stated or not processed yet */
+  experienceMinYears: number | null;
+  /** true = clearance required; false = none found; null = not processed yet */
+  clearanceRequired: boolean | null;
   /** True if posting is publicly listed */
   isListed: boolean;
   /** True if job posting is active; false if archived or closed */
@@ -281,6 +295,15 @@ export interface FacetsResponseDTO {
     /** Number of active jobs without salary data */
     no: number;
   };
+  /** Counts of processed active jobs per experience bucket (EXPERIENCE_BUCKETS order) */
+  experience: Record<ExperienceBucket, number>;
+  /** Counts of active jobs requiring clearance vs not requiring/unprocessed */
+  clearance: {
+    /** Active jobs with clearanceRequired = true */
+    required: number;
+    /** Active jobs where clearanceRequired IS NOT TRUE (false or null) */
+    exclude: number;
+  };
 }
 
 /**
@@ -379,6 +402,8 @@ export interface JobQueryParams {
   pageSize?: string | number;
   company?: string;
   postedWithin?: '1d' | '7d' | '30d' | string;
+  experience?: ExperienceBucket[];
+  clearance?: ClearanceFilter;
 }
 
 /**
@@ -479,6 +504,16 @@ export function parseJobQueryParams(query: Record<string, unknown>): JobQueryPar
     if (pw === '1d' || pw === '7d' || pw === '30d') {
       params.postedWithin = pw as '1d' | '7d' | '30d';
     }
+  }
+
+  const experience = parseExperienceParam(query.experience);
+  if (experience.length > 0) {
+    params.experience = experience;
+  }
+
+  const clearance = parseClearanceParam(query.clearance);
+  if (clearance !== undefined) {
+    params.clearance = clearance;
   }
 
   return params;

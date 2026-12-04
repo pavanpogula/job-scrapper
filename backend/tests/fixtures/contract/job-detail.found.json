@@ -24,6 +24,8 @@
   "salaryMax": 60000,
   "salaryCurrency": "USD",
   "salaryInterval": "1 YEAR",
+  "experienceMinYears": 5,
+  "clearanceRequired": false,
   "isListed": true,
   "active": true,
   "descriptionHtml": "<p>Job description for role 1</p>",

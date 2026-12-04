@@ -6,6 +6,12 @@
 
 import { canonicalSearch } from '../search';
 import { API_SOURCES } from '../ats/source';
+import { EXPERIENCE_BUCKETS } from '../../enrichment/buckets';
+import {
+  parseExperienceParam,
+  parseClearanceParam,
+  experienceParamString,
+} from '../attrFilters';
 
 export const KEY_PREFIX = 'jc:v1:';
 export const KEY_CURRENT = 'jc:v1:current';
@@ -80,6 +86,8 @@ export const KNOWN_PARAMS = new Set([
   'sortOrder',
   'company',
   'postedWithin',
+  'experience',
+  'clearance',
 ]);
 
 const ALLOWED_WORKPLACE_TYPES = new Set(['Remote', 'Hybrid', 'OnSite']);
@@ -193,6 +201,18 @@ export function parseJobsQuery(query: Record<string, any>) {
     }
   }
 
+  // 14. experience (comma list or array of EXPERIENCE_BUCKETS; canonical sorted order; invalid dropped)
+  const expStr = experienceParamString(parseExperienceParam(query.experience));
+  if (expStr) {
+    normalized.experience = expStr;
+  }
+
+  // 15. clearance ('required' | 'exclude'; invalid dropped)
+  const clr = parseClearanceParam(query.clearance);
+  if (clr) {
+    normalized.clearance = clr;
+  }
+
   return normalized;
 }
 
@@ -262,6 +282,12 @@ export function isCacheableView(query: Record<string, any> | string): boolean {
   }
   if (singleFilter === 'hasSalary') {
     return value === 'true';
+  }
+  if (singleFilter === 'experience') {
+    return (EXPERIENCE_BUCKETS as readonly string[]).includes(value);
+  }
+  if (singleFilter === 'clearance') {
+    return value === 'required' || value === 'exclude';
   }
 
   return false;

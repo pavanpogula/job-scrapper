@@ -9,6 +9,7 @@ import {
   isCacheableView,
   detailsShard,
   crc32,
+  KNOWN_PARAMS,
   KEY_CURRENT,
   KEY_DETAILS_INDEX,
   KEY_LAST_SCRAPE_AT,
@@ -232,6 +233,48 @@ describe('canonicalJobsKey and isCacheableView (20-case test table)', () => {
       expectedKey: 'jobs?page=1',
       isCacheable: true,
     },
+    // 26. Clearance required
+    {
+      name: 'Clearance required',
+      query: { clearance: 'required' },
+      expectedKey: 'jobs?clearance=required&page=1',
+      isCacheable: true,
+    },
+    // 27. Clearance exclude, page 2
+    {
+      name: 'Clearance exclude, page 2',
+      query: { clearance: 'EXCLUDE', page: 2 },
+      expectedKey: 'jobs?clearance=exclude&page=2',
+      isCacheable: true,
+    },
+    // 28. Experience single bucket
+    {
+      name: 'Experience single bucket',
+      query: { experience: '10plus' },
+      expectedKey: 'jobs?experience=10plus&page=1',
+      isCacheable: true,
+    },
+    // 29. Experience list is canonical and not pre-rendered
+    {
+      name: 'Experience list is canonical and not pre-rendered',
+      query: { experience: '3-5,0-2,3-5' },
+      expectedKey: 'jobs?experience=0-2%2C3-5&page=1',
+      isCacheable: false,
+    },
+    // 30. Experience + clearance combined
+    {
+      name: 'Experience + clearance combined',
+      query: { experience: '3-5', clearance: 'exclude' },
+      expectedKey: 'jobs?clearance=exclude&experience=3-5&page=1',
+      isCacheable: false,
+    },
+    // 31. Invalid attribute values dropped
+    {
+      name: 'Invalid attribute values dropped',
+      query: { experience: 'junior', clearance: 'maybe' },
+      expectedKey: 'jobs?page=1',
+      isCacheable: true,
+    },
   ];
 
   cases.forEach(({ name, query, expectedKey, isCacheable }, idx) => {
@@ -239,5 +282,11 @@ describe('canonicalJobsKey and isCacheableView (20-case test table)', () => {
       expect(canonicalJobsKey(query)).toBe(expectedKey);
       expect(isCacheableView(query)).toBe(isCacheable);
     });
+  });
+
+  it('clearance and experience get their own canonical keys', () => {
+    expect(canonicalJobsKey({ clearance: 'required' })).not.toBe('jobs?page=1');
+    expect(canonicalJobsKey({ experience: '3-5' })).not.toBe('jobs?page=1');
+    expect(KNOWN_PARAMS.has('experience') && KNOWN_PARAMS.has('clearance')).toBe(true);
   });
 });

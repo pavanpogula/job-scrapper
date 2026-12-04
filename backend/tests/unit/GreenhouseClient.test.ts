@@ -108,6 +108,8 @@ describe('GreenhouseClient & normalizeGreenhouseJob (BF-023)', () => {
         salaryMax: norm.salary?.max ?? null,
         salaryCurrency: norm.salary?.currency ?? null,
         salaryInterval: norm.salary?.interval ?? null,
+        experienceMinYears: null,
+        clearanceRequired: null,
         isRemote: norm.isRemote,
         workplaceType: norm.workplaceType ?? null,
         employmentType: norm.employmentType ?? null,
