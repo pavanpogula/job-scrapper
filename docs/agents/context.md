@@ -1,6 +1,6 @@
 # Agent Context
 
-Authoritative quick context for AI coding agents. Last updated: 2026-12-03 (L2, BF-028, BF-029).
+Authoritative quick context for AI coding agents. Last updated: 2026-12-03 (L3, BF-028, BF-029).
 
 ## Components & Entry Points
 - **Scraper:** `backend/src/core/Scraper.ts` (single process / IPC worker), `backend/src/core/ClusterScraper.ts` (parallel OS worker coordinator), `backend/src/core/ScraperCSV.ts` (streaming CSV exporter).
@@ -41,7 +41,7 @@ Authoritative quick context for AI coding agents. Last updated: 2026-12-03 (L2, 
 - **BF-027:** Enrichment pass (raw-SQL writes never touch updatedAt/contentHash/lastUpdated*; picker re-picks on contentHash change; guarded: `EnrichPass.test.ts`).
 - **BF-028:** experience/clearance filters + facets; exclude = IS NOT TRUE; detail index = contentHash:attrs (see testing §6).
 - **BF-029:** Enrichment evidence is well-formed UTF-16 before jsonb (lone surrogates stripped in `writer.ts`; guarded: `EnrichEvidenceSurrogate.test.ts`).
-- **Place golden (L2):** `backend/tests/fixtures/place-golden.json` pins `parsePlace` + additive `placeScope` (`PlaceGolden.test.ts`); `nonUsCities.ts` + `LocationAudit.ts` power audit v2.
+- **Place golden (L3):** `place-golden.json` (0 L3, 2 deferred) + `resolveJobPlace` merges text/structured/offices/secondary; `(city, code)` deny-list, namesake-free US city list.
 
 ## Top Gotchas
 1. **Modules executing on import:** `DbMenu.ts`, `DbInspect.ts`, `GenerateDocs.ts` run on import—never import them into other modules.
