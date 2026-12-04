@@ -589,6 +589,12 @@
                         
                     </div>
                 </li><li>
+                    <div class="tree-item file" onclick="showFile('src_lib_ats_nonUsCities_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>nonUsCities.ts</span>
+                        
+                    </div>
+                </li><li>
                     <div class="tree-item file" onclick="showFile('src_lib_ats_place_ts')">
                         <span class="material-icons-round">description</span>
                         <span>place.ts</span>
@@ -1317,6 +1323,12 @@
                     <div class="tree-item file" onclick="showFile('tests_unit_PerSourceLimiter_test_ts')">
                         <span class="material-icons-round">description</span>
                         <span>PerSourceLimiter.test.ts</span>
+                        
+                    </div>
+                </li><li>
+                    <div class="tree-item file" onclick="showFile('tests_unit_PlaceGolden_test_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>PlaceGolden.test.ts</span>
                         
                     </div>
                 </li><li>
@@ -4338,6 +4350,31 @@
       }
     ]
   },
+  "src_lib_ats_nonUsCities_ts": {
+    "name": "nonUsCities.ts",
+    "path": "src/lib/ats/nonUsCities.ts",
+    "icon": "📦",
+    "iconClass": "blue",
+    "summary": "Seed for the L3 non-US deny-list (G7); contains only names whose (city, state code) pairing is overwhelmingly foreign",
+    "tags": [
+      "Location",
+      "Country",
+      "DenyList",
+      "Audit",
+      "L2"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "0"
+      }
+    ],
+    "functions": []
+  },
   "src_lib_ats_place_ts": {
     "name": "place.ts",
     "path": "src/lib/ats/place.ts",
@@ -4360,13 +4397,17 @@
       },
       {
         "label": "Functions",
-        "value": "3"
+        "value": "4"
       }
     ],
     "functions": [
       {
         "name": "isUsState()",
         "desc": "True when a place part is a US state: an upper-case 2-letter code (\"CA\", \"IL\") or a full state name"
+      },
+      {
+        "name": "placeScope()",
+        "desc": "How wide a place string is: a country, a region group (EMEA), global (Remote), or unknown"
       },
       {
         "name": "parsePlace()",
@@ -4801,13 +4842,17 @@
       },
       {
         "label": "Functions",
-        "value": "6"
+        "value": "7"
       }
     ],
     "functions": [
       {
-        "name": "isSuspectUsRow()",
-        "desc": "Checks whether a grouped row looks like a non-US location misclassified as US due to an ambiguous suffix"
+        "name": "getSuspectUsCode()",
+        "desc": "Returns the trailing ambiguous US state code (or 'Georgia') for suspect US rows, or null otherwise"
+      },
+      {
+        "name": "normalizeCityPart()",
+        "desc": "Normalizes the city portion before the last comma to lower-case, diacritic-free text for deny-list lookup"
       },
       {
         "name": "summarizeLocationGroups()",
@@ -7291,6 +7336,31 @@
       "Multi-Source",
       "AtsClient",
       "ADR-0021"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "0"
+      }
+    ],
+    "functions": []
+  },
+  "tests_unit_PlaceGolden_test_ts": {
+    "name": "PlaceGolden.test.ts",
+    "path": "tests/unit/PlaceGolden.test.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "Pins parsePlace outputs, scope classification, fixture invariants, precision gate, and normalizer hash neutrality",
+    "tags": [
+      "Unit Test",
+      "Location",
+      "Place",
+      "Golden",
+      "L2"
     ],
     "info": [
       {

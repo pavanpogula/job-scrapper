@@ -10,6 +10,7 @@ import {
   LocationGroupRow,
   summarizeLocationGroups,
 } from '../../src/utils/LocationAudit';
+import { NON_US_CITY_SEED } from '../../src/lib/ats/nonUsCities';
 
 describe('LocationAudit', () => {
   const sampleRows: LocationGroupRow[] = [
@@ -114,5 +115,150 @@ describe('LocationAudit', () => {
     expect(md.startsWith('### Location audit')).toBe(true);
     expect(md).toContain('Anywhere \\| EMEA');
     expect(md).not.toMatch(/http/i);
+  });
+
+  describe('NON_US_CITY_SEED', () => {
+    const EXCLUDED_US_COLLISIONS = [
+      'dublin',
+      'paris',
+      'london',
+      'lima',
+      'athens',
+      'rome',
+      'berlin',
+      'cambridge',
+      'birmingham',
+      'manchester',
+      'portland',
+      'vancouver',
+      'richmond',
+      'hamilton',
+      'columbia',
+      'salem',
+      'madrid',
+    ];
+
+    it('is non-empty, lower-case, diacritic-free, and excludes US-shared city names', () => {
+      expect(NON_US_CITY_SEED.size).toBeGreaterThan(0);
+
+      for (const city of NON_US_CITY_SEED) {
+        expect(city).toBe(city.toLowerCase());
+        expect(city.normalize('NFD').replace(/[\u0300-\u036f]/g, '')).toBe(city);
+      }
+
+      for (const excluded of EXCLUDED_US_COLLISIONS) {
+        expect(NON_US_CITY_SEED.has(excluded)).toBe(false);
+      }
+    });
+  });
+
+  describe('Audit v2 sections', () => {
+    it('builds suspect-by-code, known-non-US-city, foreign-dominant, and remote-mismatch breakdowns', () => {
+      const rows: LocationGroupRow[] = [
+        { country: 'US', isRemote: false, workplaceType: 'OnSite', source: 'GREENHOUSE', location: 'Tel Aviv, IL', n: 5 },
+        { country: 'US', isRemote: false, workplaceType: 'OnSite', source: 'ASHBY', location: 'Munich, DE', n: 4 },
+        { country: 'US', isRemote: false, workplaceType: 'OnSite', source: 'LEVER', location: 'Bogotá, CO', n: 3 },
+        { country: 'US', isRemote: false, workplaceType: 'OnSite', source: 'ASHBY', location: 'Tbilisi, Georgia', n: 2 },
+        { country: 'US', isRemote: false, workplaceType: 'OnSite', source: 'ASHBY', location: 'Chicago, IL 60601', n: 9 },
+        { country: 'US', isRemote: false, workplaceType: 'OnSite', source: 'ASHBY', location: 'Evanston, IL', n: 1 },
+        { country: 'US', isRemote: false, workplaceType: 'Remote', source: 'GREENHOUSE', location: 'Anywhere | EMEA', n: 6 },
+        { country: null, isRemote: true, workplaceType: null, source: 'LEVER', location: null, n: 3 },
+      ];
+
+      const report = summarizeLocationGroups(rows);
+
+      expect(report.suspectUsByCode).toEqual([
+        { code: 'IL', count: 6, distinctLocations: 2 },
+        { code: 'DE', count: 4, distinctLocations: 1 },
+        { code: 'CO', count: 3, distinctLocations: 1 },
+        { code: 'Georgia', count: 2, distinctLocations: 1 },
+      ]);
+
+      expect(report.suspectUsKnownNonUsCity).toEqual({
+        total: 14,
+        top: [
+          { location: 'Tel Aviv, IL', source: 'GREENHOUSE', count: 5 },
+          { location: 'Munich, DE', source: 'ASHBY', count: 4 },
+          { location: 'Bogotá, CO', source: 'LEVER', count: 3 },
+          { location: 'Tbilisi, Georgia', source: 'ASHBY', count: 2 },
+        ],
+      });
+
+      const ilSection = report.suspectUsForeignDominant.find((s) => s.code === 'IL');
+      const deSection = report.suspectUsForeignDominant.find((s) => s.code === 'DE');
+      const gaSection = report.suspectUsForeignDominant.find((s) => s.code === 'Georgia');
+      expect(ilSection?.rows).toEqual([
+        { location: 'Tel Aviv, IL', count: 5 },
+        { location: 'Evanston, IL', count: 1 },
+      ]);
+      expect(deSection?.rows).toEqual([{ location: 'Munich, DE', count: 4 }]);
+      expect(gaSection?.rows).toEqual([{ location: 'Tbilisi, Georgia', count: 2 }]);
+      expect(report.suspectUsForeignDominant.map((s) => s.code)).toEqual(['CO', 'DE', 'IL', 'IN', 'Georgia']);
+
+      expect(report.remoteFlagMismatchBySource).toEqual([
+        { source: 'GREENHOUSE', isRemote: false, workplaceType: 'Remote', count: 6 },
+        { source: 'LEVER', isRemote: true, workplaceType: null, count: 3 },
+      ]);
+
+      expect(report.remoteFlagMismatchLocations).toEqual([
+        { location: 'Anywhere | EMEA', source: 'GREENHOUSE', workplaceType: 'Remote', count: 6 },
+        { location: '(null)', source: 'LEVER', workplaceType: null, count: 3 },
+      ]);
+
+      const md = formatLocationAudit(report);
+      for (const heading of [
+        '### Location audit',
+        '#### By country (top 25 + null)',
+        '#### Null country by source',
+        '#### Top null-country locations',
+        '#### Suspect US (ambiguous state/country token, no US text or ZIP)',
+        '#### Remote flag vs workplaceType mismatch',
+        '#### Suspect US by code',
+        '#### Suspect US with a known non-US city',
+        'Total jobs: 14',
+        '#### Suspect US, foreign-dominant codes',
+        '##### IL',
+        '##### DE',
+        '##### Georgia',
+        '#### Remote mismatch by source',
+        '#### Remote mismatch locations',
+      ]) {
+        expect(md).toContain(heading);
+      }
+      expect(md).not.toContain('Chicago, IL 60601');
+      expect(md).not.toMatch(/http/i);
+    });
+
+    it('caps topNullCountryLocations at 120 and foreign-dominant sections at 150 with an omitted count row', () => {
+      const rows: LocationGroupRow[] = [
+        ...Array.from({ length: 130 }, (_, idx) => ({
+          country: null,
+          isRemote: false,
+          workplaceType: 'OnSite',
+          source: 'ASHBY',
+          location: `NullCity-${String(idx).padStart(3, '0')}`,
+          n: 200 - idx,
+        })),
+        ...Array.from({ length: 160 }, (_, idx) => ({
+          country: 'US',
+          isRemote: false,
+          workplaceType: 'OnSite',
+          source: 'ASHBY',
+          location: `Town-${String(idx).padStart(3, '0')}, CO`,
+          n: 300 - idx,
+        })),
+      ];
+
+      const report = summarizeLocationGroups(rows);
+      expect(report.topNullCountryLocations).toHaveLength(120);
+
+      const coSection = report.suspectUsForeignDominant.find((s) => s.code === 'CO');
+      expect(coSection?.rows).toHaveLength(150);
+      expect(coSection?.omitted).toBe(10);
+
+      const md = formatLocationAudit(report);
+      expect(md).toContain('| … 10 more | |');
+      expect(md).not.toMatch(/http/i);
+    });
   });
 });
