@@ -15,8 +15,10 @@ import {
   CompaniesResponse,
   CompanyProfile,
   CompanyQueryParams,
-  ApiMeta
+  ApiMeta,
+  ExperienceBucket
 } from '../../types/api';
+import { serializeExperience } from '../../lib/labels';
 
 const apiHost = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
 const baseUrl = apiHost ? (apiHost.endsWith('/v1') ? apiHost : `${apiHost}/v1`) : '/v1';
@@ -35,6 +37,16 @@ export function buildJobsQueryParams(params: JobsQueryParams): string {
     .sort(([a], [b]) => a.localeCompare(b))
     .forEach(([key, value]) => {
       if (value !== undefined && value !== null && (value as unknown) !== '' && (value as unknown) !== false) {
+        if (Array.isArray(value)) {
+          if (value.length === 0) return;
+          if (key === 'experience') {
+            const serialized = serializeExperience(value as ExperienceBucket[]);
+            if (serialized) queryParams.append(key, serialized);
+            return;
+          }
+          queryParams.append(key, value.join(','));
+          return;
+        }
         if (key === 'salaryInterval' && (params.salaryMin === undefined || params.salaryMin === null || isNaN(Number(params.salaryMin)))) {
           return;
         }

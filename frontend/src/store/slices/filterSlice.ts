@@ -6,6 +6,8 @@ const initialState: JobsQueryParams = {
   search: '',
   workplaceType: '',
   employmentType: '',
+  experience: [],
+  clearance: '',
   country: '',
   company: '',
   postedWithin: undefined,
