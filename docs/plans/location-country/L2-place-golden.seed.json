@@ -1,0 +1,1362 @@
+[
+  {
+    "group": "audit-null-non-us",
+    "text": "London",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "non-US, country not resolved today; deferred (G3)"
+  },
+  {
+    "group": "audit-null-non-us",
+    "text": "Amsterdam",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "non-US, country not resolved today; deferred (G3)"
+  },
+  {
+    "group": "audit-null-non-us",
+    "text": "Bengaluru",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "non-US, country not resolved today; deferred (G3)"
+  },
+  {
+    "group": "audit-null-non-us",
+    "text": "Hong Kong",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "non-US, country not resolved today; deferred (G3)"
+  },
+  {
+    "group": "audit-null-non-us",
+    "text": "Seoul",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "non-US, country not resolved today; deferred (G3)"
+  },
+  {
+    "group": "audit-null-non-us",
+    "text": "Tokyo",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "non-US, country not resolved today; deferred (G3)"
+  },
+  {
+    "group": "audit-null-non-us",
+    "text": "Berlin",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "non-US, country not resolved today; deferred (G3)"
+  },
+  {
+    "group": "audit-null-non-us",
+    "text": "Toronto",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "non-US, country not resolved today; deferred (G3)"
+  },
+  {
+    "group": "audit-null-non-us",
+    "text": "São Paulo",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "non-US, country not resolved today; deferred (G3)"
+  },
+  {
+    "group": "audit-null-non-us",
+    "text": "Shanghai",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "non-US, country not resolved today; deferred (G3)"
+  },
+  {
+    "group": "audit-null-non-us",
+    "text": "Hong Kong, Hong Kong SAR",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "non-US, country not resolved today; deferred (G3)"
+  },
+  {
+    "group": "audit-null-non-us",
+    "text": "Bangalore, IND",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "non-US, country not resolved today; deferred (G3)"
+  },
+  {
+    "group": "audit-null-non-us",
+    "text": "Abu Dhabi, UAE",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "non-US, country not resolved today; deferred (G3)"
+  },
+  {
+    "group": "audit-null-non-us",
+    "text": "Prague, Czech Republic",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "non-US, country not resolved today; deferred (G3)"
+  },
+  {
+    "group": "audit-null-non-us",
+    "text": "King Abdullah Economic City, 02",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "non-US, country not resolved today; deferred (G3)"
+  },
+  {
+    "group": "audit-null-non-us",
+    "text": "Cardiff, London",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "non-US, country not resolved today; deferred (G3)"
+  },
+  {
+    "group": "audit-null-non-us",
+    "text": "東京都中央区",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "non-US, country not resolved today; deferred (G3)"
+  },
+  {
+    "group": "audit-null-no-place",
+    "text": "Hybrid",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "no usable place in the text"
+  },
+  {
+    "group": "audit-null-no-place",
+    "text": "Atwell",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "no usable place in the text"
+  },
+  {
+    "group": "audit-null-no-place",
+    "text": "Show Unit/Traveling Show",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "no usable place in the text"
+  },
+  {
+    "group": "remote-global",
+    "text": "Remote",
+    "expect": {
+      "country": null
+    },
+    "scope": "global"
+  },
+  {
+    "group": "remote-global",
+    "text": "Remote, Global",
+    "expect": {
+      "country": null
+    },
+    "scope": "global"
+  },
+  {
+    "group": "remote-global",
+    "text": "World Wide - Remote",
+    "expect": {
+      "country": null
+    },
+    "scope": "global"
+  },
+  {
+    "group": "remote-global",
+    "text": "Home based - Worldwide",
+    "expect": {
+      "country": null
+    },
+    "scope": "global"
+  },
+  {
+    "group": "remote-global",
+    "text": "Worldwide",
+    "expect": {
+      "country": null
+    },
+    "scope": "global"
+  },
+  {
+    "group": "remote-global",
+    "text": "Anywhere",
+    "expect": {
+      "country": null
+    },
+    "scope": "global"
+  },
+  {
+    "group": "remote-global",
+    "text": "Remote, Anywhere",
+    "expect": {
+      "country": null
+    },
+    "scope": "global"
+  },
+  {
+    "group": "remote-region-group",
+    "text": "Home based - EMEA",
+    "expect": {
+      "country": null
+    },
+    "scope": "region-group"
+  },
+  {
+    "group": "remote-region-group",
+    "text": "Home Based - Americas",
+    "expect": {
+      "country": null
+    },
+    "scope": "region-group",
+    "note": "Americas includes the US; L4 decides from the description"
+  },
+  {
+    "group": "remote-region-group",
+    "text": "Remote - Americas",
+    "expect": {
+      "country": null
+    },
+    "scope": "region-group",
+    "note": "Americas includes the US; L4 decides from the description"
+  },
+  {
+    "group": "remote-region-group",
+    "text": "Remote (EMEA)",
+    "expect": {
+      "country": null
+    },
+    "scope": "region-group"
+  },
+  {
+    "group": "remote-region-group",
+    "text": "Remote, EMEA",
+    "expect": {
+      "country": null
+    },
+    "scope": "region-group"
+  },
+  {
+    "group": "remote-region-group",
+    "text": "Remote - EMEA",
+    "expect": {
+      "country": null
+    },
+    "scope": "region-group"
+  },
+  {
+    "group": "remote-region-group",
+    "text": "EMEA",
+    "expect": {
+      "country": null
+    },
+    "scope": "region-group"
+  },
+  {
+    "group": "remote-region-group",
+    "text": "APAC",
+    "expect": {
+      "country": null
+    },
+    "scope": "region-group"
+  },
+  {
+    "group": "remote-region-group",
+    "text": "LATAM",
+    "expect": {
+      "country": null
+    },
+    "scope": "region-group"
+  },
+  {
+    "group": "remote-region-group",
+    "text": "Remote - LATAM",
+    "expect": {
+      "country": null
+    },
+    "scope": "region-group"
+  },
+  {
+    "group": "remote-region-group",
+    "text": "Remote (APAC)",
+    "expect": {
+      "country": null
+    },
+    "scope": "region-group"
+  },
+  {
+    "group": "us-marker",
+    "text": "Remote - US",
+    "expect": {
+      "country": "US"
+    },
+    "scope": "country"
+  },
+  {
+    "group": "us-marker",
+    "text": "Remote, US",
+    "expect": {
+      "country": "US"
+    },
+    "scope": "country"
+  },
+  {
+    "group": "us-marker",
+    "text": "US, Remote Zone 1",
+    "expect": {
+      "country": "US"
+    },
+    "scope": "country"
+  },
+  {
+    "group": "us-marker",
+    "text": "Remote (U.S.)",
+    "expect": {
+      "country": "US"
+    },
+    "scope": "country"
+  },
+  {
+    "group": "us-marker",
+    "text": "Remote - United States",
+    "expect": {
+      "country": "US"
+    },
+    "scope": "country"
+  },
+  {
+    "group": "us-marker",
+    "text": "Remote, United States",
+    "expect": {
+      "country": "US"
+    },
+    "scope": "country"
+  },
+  {
+    "group": "us-marker",
+    "text": "United States",
+    "expect": {
+      "country": "US"
+    },
+    "scope": "country"
+  },
+  {
+    "group": "country-ok",
+    "text": "Remote, Canada",
+    "expect": {
+      "country": "CA"
+    },
+    "scope": "country",
+    "notUs": true
+  },
+  {
+    "group": "country-ok",
+    "text": "Remote - Canada",
+    "expect": {
+      "country": "CA"
+    },
+    "scope": "country",
+    "notUs": true
+  },
+  {
+    "group": "country-ok",
+    "text": "Remote, India",
+    "expect": {
+      "country": "IN"
+    },
+    "scope": "country",
+    "notUs": true
+  },
+  {
+    "group": "country-ok",
+    "text": "Paris, FR",
+    "expect": {
+      "country": "FR",
+      "city": "Paris"
+    },
+    "scope": "country",
+    "notUs": true
+  },
+  {
+    "group": "country-ok",
+    "text": "London, UK",
+    "expect": {
+      "country": "GB",
+      "city": "London"
+    },
+    "scope": "country",
+    "notUs": true
+  },
+  {
+    "group": "country-ok",
+    "text": "London, GB",
+    "expect": {
+      "country": "GB",
+      "city": "London"
+    },
+    "scope": "country",
+    "notUs": true
+  },
+  {
+    "group": "country-ok",
+    "text": "Dublin, IE",
+    "expect": {
+      "country": "IE",
+      "city": "Dublin"
+    },
+    "scope": "country",
+    "notUs": true
+  },
+  {
+    "group": "country-ok",
+    "text": "Dublin, Ireland",
+    "expect": {
+      "country": "IE",
+      "city": "Dublin"
+    },
+    "scope": "country",
+    "notUs": true
+  },
+  {
+    "group": "country-ok",
+    "text": "Sydney, NSW, Australia",
+    "expect": {
+      "country": "AU",
+      "region": "NSW",
+      "city": "Sydney"
+    },
+    "scope": "country",
+    "notUs": true
+  },
+  {
+    "group": "country-ok",
+    "text": "Tel Aviv, Israel",
+    "expect": {
+      "country": "IL",
+      "city": "Tel Aviv"
+    },
+    "scope": "country",
+    "notUs": true
+  },
+  {
+    "group": "country-ok",
+    "text": "Berlin, Germany",
+    "expect": {
+      "country": "DE",
+      "city": "Berlin"
+    },
+    "scope": "country",
+    "notUs": true
+  },
+  {
+    "group": "country-ok",
+    "text": "Toronto, ON",
+    "expect": {
+      "country": "CA",
+      "region": "ON",
+      "city": "Toronto"
+    },
+    "scope": "country",
+    "notUs": true
+  },
+  {
+    "group": "country-ok",
+    "text": "Vancouver, BC",
+    "expect": {
+      "country": "CA",
+      "region": "BC",
+      "city": "Vancouver"
+    },
+    "scope": "country",
+    "notUs": true
+  },
+  {
+    "group": "country-ok",
+    "text": "Tbilisi, Tbilisi, Georgia",
+    "expect": {
+      "country": "GE",
+      "city": "Tbilisi"
+    },
+    "scope": "country",
+    "notUs": true
+  },
+  {
+    "group": "us-zip-or-name",
+    "text": "New York, NY 10036",
+    "expect": {
+      "country": "US",
+      "region": "NY",
+      "city": "New York"
+    },
+    "scope": "country"
+  },
+  {
+    "group": "us-zip-or-name",
+    "text": "Austin, TX 78701",
+    "expect": {
+      "country": "US",
+      "region": "TX",
+      "city": "Austin"
+    },
+    "scope": "country"
+  },
+  {
+    "group": "us-zip-or-name",
+    "text": "Remote - California",
+    "expect": {
+      "country": "US",
+      "region": "California"
+    },
+    "scope": "country"
+  },
+  {
+    "group": "us-zip-or-name",
+    "text": "Atlanta, Georgia",
+    "expect": {
+      "country": "US",
+      "region": "Georgia",
+      "city": "Atlanta"
+    },
+    "scope": "country",
+    "note": "must stay US after the Georgia fix"
+  },
+  {
+    "group": "us-zip-or-name",
+    "text": "Denver, Colorado",
+    "expect": {
+      "country": "US",
+      "region": "Colorado",
+      "city": "Denver"
+    },
+    "scope": "country"
+  },
+  {
+    "group": "us-zip-or-name",
+    "text": "Washington, DC",
+    "expect": {
+      "country": "US",
+      "region": "DC",
+      "city": "Washington"
+    },
+    "scope": "country"
+  },
+  {
+    "group": "us-zip-or-name",
+    "text": "New York",
+    "expect": {
+      "country": "US"
+    },
+    "scope": "country",
+    "note": "city is null today; only the country is locked so L3 may add city"
+  },
+  {
+    "group": "us-zip-or-name",
+    "text": "NYC, NY",
+    "expect": {
+      "country": "US",
+      "region": "NY",
+      "city": "NYC"
+    },
+    "scope": "country"
+  },
+  {
+    "group": "us-zip-or-name",
+    "text": "San Francisco, CA | New York, NY",
+    "expect": {
+      "country": "US"
+    },
+    "scope": "country",
+    "note": "pipe list; region and city are garbled today and not locked"
+  },
+  {
+    "group": "us-city-state",
+    "text": "San Francisco, CA",
+    "expect": {
+      "country": "US",
+      "region": "CA",
+      "city": "San Francisco"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Los Angeles, CA",
+    "expect": {
+      "country": "US",
+      "region": "CA",
+      "city": "Los Angeles"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Boston, MA",
+    "expect": {
+      "country": "US",
+      "region": "MA",
+      "city": "Boston"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Hawthorne, CA",
+    "expect": {
+      "country": "US",
+      "region": "CA",
+      "city": "Hawthorne"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Chicago, IL",
+    "expect": {
+      "country": "US",
+      "region": "IL",
+      "city": "Chicago"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Denver, CO",
+    "expect": {
+      "country": "US",
+      "region": "CO",
+      "city": "Denver"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Palo Alto, CA",
+    "expect": {
+      "country": "US",
+      "region": "CA",
+      "city": "Palo Alto"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Atlanta, GA",
+    "expect": {
+      "country": "US",
+      "region": "GA",
+      "city": "Atlanta"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Arlington, VA",
+    "expect": {
+      "country": "US",
+      "region": "VA",
+      "city": "Arlington"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Long Beach, CA",
+    "expect": {
+      "country": "US",
+      "region": "CA",
+      "city": "Long Beach"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "San Jose, CA",
+    "expect": {
+      "country": "US",
+      "region": "CA",
+      "city": "San Jose"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Mountain View, CA",
+    "expect": {
+      "country": "US",
+      "region": "CA",
+      "city": "Mountain View"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Chantilly, VA",
+    "expect": {
+      "country": "US",
+      "region": "VA",
+      "city": "Chantilly"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Irvine, CA",
+    "expect": {
+      "country": "US",
+      "region": "CA",
+      "city": "Irvine"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Foster City, CA",
+    "expect": {
+      "country": "US",
+      "region": "CA",
+      "city": "Foster City"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "El Segundo, CA",
+    "expect": {
+      "country": "US",
+      "region": "CA",
+      "city": "El Segundo"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Nashville, TN",
+    "expect": {
+      "country": "US",
+      "region": "TN",
+      "city": "Nashville"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Philadelphia, PA",
+    "expect": {
+      "country": "US",
+      "region": "PA",
+      "city": "Philadelphia"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Phoenix, AZ",
+    "expect": {
+      "country": "US",
+      "region": "AZ",
+      "city": "Phoenix"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Menlo Park, CA",
+    "expect": {
+      "country": "US",
+      "region": "CA",
+      "city": "Menlo Park"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Baltimore, MD",
+    "expect": {
+      "country": "US",
+      "region": "MD",
+      "city": "Baltimore"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Memphis, TN",
+    "expect": {
+      "country": "US",
+      "region": "TN",
+      "city": "Memphis"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "San Diego, CA",
+    "expect": {
+      "country": "US",
+      "region": "CA",
+      "city": "San Diego"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Raleigh, NC",
+    "expect": {
+      "country": "US",
+      "region": "NC",
+      "city": "Raleigh"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Charlotte, NC",
+    "expect": {
+      "country": "US",
+      "region": "NC",
+      "city": "Charlotte"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Pittsburgh, PA",
+    "expect": {
+      "country": "US",
+      "region": "PA",
+      "city": "Pittsburgh"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Santa Clara, CA",
+    "expect": {
+      "country": "US",
+      "region": "CA",
+      "city": "Santa Clara"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Redlands, CA",
+    "expect": {
+      "country": "US",
+      "region": "CA",
+      "city": "Redlands"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Cambridge, MA",
+    "expect": {
+      "country": "US",
+      "region": "MA",
+      "city": "Cambridge"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Westminster, CO",
+    "expect": {
+      "country": "US",
+      "region": "CO",
+      "city": "Westminster"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Portland, OR",
+    "expect": {
+      "country": "US",
+      "region": "OR",
+      "city": "Portland"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Portland, ME",
+    "expect": {
+      "country": "US",
+      "region": "ME",
+      "city": "Portland"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Springfield, IL",
+    "expect": {
+      "country": "US",
+      "region": "IL",
+      "city": "Springfield"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Seattle, WA",
+    "expect": {
+      "country": "US",
+      "region": "WA",
+      "city": "Seattle"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "New York, NY",
+    "expect": {
+      "country": "US",
+      "region": "NY",
+      "city": "New York"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-only",
+    "text": "San Francisco",
+    "expect": {
+      "country": "US"
+    },
+    "scope": "country",
+    "note": "US-only city list (audit: 400+ jobs)",
+    "pending": "L3",
+    "current": {
+      "country": null,
+      "region": null,
+      "city": null,
+      "scope": null
+    }
+  },
+  {
+    "group": "us-city-only",
+    "text": "Chicago",
+    "expect": {
+      "country": "US"
+    },
+    "scope": "country",
+    "note": "US-only city list (audit: 400+ jobs)",
+    "pending": "L3",
+    "current": {
+      "country": null,
+      "region": null,
+      "city": null,
+      "scope": null
+    }
+  },
+  {
+    "group": "us-city-only",
+    "text": "New York City",
+    "expect": {
+      "country": "US"
+    },
+    "scope": "country",
+    "note": "US-only city list (audit: 400+ jobs)",
+    "pending": "L3",
+    "current": {
+      "country": null,
+      "region": null,
+      "city": null,
+      "scope": null
+    }
+  },
+  {
+    "group": "us-city-only",
+    "text": "Austin",
+    "expect": {
+      "country": "US"
+    },
+    "scope": "country",
+    "note": "US-only city list (audit: 400+ jobs)",
+    "pending": "L3",
+    "current": {
+      "country": null,
+      "region": null,
+      "city": null,
+      "scope": null
+    }
+  },
+  {
+    "group": "us-city-only",
+    "text": "Los Angeles",
+    "expect": {
+      "country": "US"
+    },
+    "scope": "country",
+    "note": "US-only city list (audit: 400+ jobs)",
+    "pending": "L3",
+    "current": {
+      "country": null,
+      "region": null,
+      "city": null,
+      "scope": null
+    }
+  },
+  {
+    "group": "us-multi",
+    "text": "Columbia, MO (Headquarters)",
+    "expect": {
+      "country": "US",
+      "region": "MO",
+      "city": "Columbia"
+    },
+    "scope": "country",
+    "note": "parenthesis hides the state",
+    "pending": "L3",
+    "current": {
+      "country": null,
+      "region": null,
+      "city": null,
+      "scope": null
+    }
+  },
+  {
+    "group": "us-multi",
+    "text": "San Francisco, CA, New York, NY, Portland",
+    "expect": {
+      "country": "US"
+    },
+    "scope": "country",
+    "note": "\"US wins\" for multi-location strings",
+    "pending": "L3",
+    "current": {
+      "country": null,
+      "region": null,
+      "city": null,
+      "scope": null
+    }
+  },
+  {
+    "group": "us-multi",
+    "text": "Remote (United States | Canada)",
+    "expect": {
+      "country": "US"
+    },
+    "scope": "country",
+    "note": "\"US wins\"",
+    "pending": "L3",
+    "current": {
+      "country": null,
+      "region": null,
+      "city": null,
+      "scope": null
+    }
+  },
+  {
+    "group": "remote-country",
+    "text": "Remote Canada",
+    "expect": {
+      "country": "CA"
+    },
+    "scope": "country",
+    "notUs": true,
+    "note": "\"Remote\" prefix without a separator",
+    "pending": "L3",
+    "current": {
+      "country": null,
+      "region": null,
+      "city": null,
+      "scope": null
+    }
+  },
+  {
+    "group": "false-us",
+    "text": "Tel Aviv, IL",
+    "expect": {
+      "country": "IL",
+      "city": "Tel Aviv"
+    },
+    "scope": "country",
+    "notUs": true,
+    "note": "false US: bare country code read as a US state",
+    "pending": "L3",
+    "current": {
+      "country": "US",
+      "region": "IL",
+      "city": "Tel Aviv",
+      "scope": "country"
+    }
+  },
+  {
+    "group": "false-us",
+    "text": "Munich, DE",
+    "expect": {
+      "country": "DE",
+      "city": "Munich"
+    },
+    "scope": "country",
+    "notUs": true,
+    "note": "false US: bare country code read as a US state",
+    "pending": "L3",
+    "current": {
+      "country": "US",
+      "region": "DE",
+      "city": "Munich",
+      "scope": "country"
+    }
+  },
+  {
+    "group": "false-us",
+    "text": "Berlin, DE",
+    "expect": {
+      "country": "DE",
+      "city": "Berlin"
+    },
+    "scope": "country",
+    "notUs": true,
+    "note": "false US: bare country code read as a US state",
+    "pending": "L3",
+    "current": {
+      "country": "US",
+      "region": "DE",
+      "city": "Berlin",
+      "scope": "country"
+    }
+  },
+  {
+    "group": "false-us",
+    "text": "Bogota, CO",
+    "expect": {
+      "country": "CO",
+      "city": "Bogota"
+    },
+    "scope": "country",
+    "notUs": true,
+    "note": "false US: bare country code read as a US state",
+    "pending": "L3",
+    "current": {
+      "country": "US",
+      "region": "CO",
+      "city": "Bogota",
+      "scope": "country"
+    }
+  },
+  {
+    "group": "false-us",
+    "text": "Bogotá, CO",
+    "expect": {
+      "country": "CO",
+      "city": "Bogotá"
+    },
+    "scope": "country",
+    "notUs": true,
+    "note": "false US: bare country code read as a US state",
+    "pending": "L3",
+    "current": {
+      "country": "US",
+      "region": "CO",
+      "city": "Bogotá",
+      "scope": "country"
+    }
+  },
+  {
+    "group": "false-us",
+    "text": "Medellin, CO",
+    "expect": {
+      "country": "CO",
+      "city": "Medellin"
+    },
+    "scope": "country",
+    "notUs": true,
+    "note": "false US: bare country code read as a US state",
+    "pending": "L3",
+    "current": {
+      "country": "US",
+      "region": "CO",
+      "city": "Medellin",
+      "scope": "country"
+    }
+  },
+  {
+    "group": "false-us",
+    "text": "Mumbai, IN",
+    "expect": {
+      "country": "IN",
+      "city": "Mumbai"
+    },
+    "scope": "country",
+    "notUs": true,
+    "note": "false US: bare country code read as a US state",
+    "pending": "L3",
+    "current": {
+      "country": "US",
+      "region": "IN",
+      "city": "Mumbai",
+      "scope": "country"
+    }
+  },
+  {
+    "group": "false-us",
+    "text": "Hyderabad, IN",
+    "expect": {
+      "country": "IN",
+      "city": "Hyderabad"
+    },
+    "scope": "country",
+    "notUs": true,
+    "note": "false US: bare country code read as a US state",
+    "pending": "L3",
+    "current": {
+      "country": "US",
+      "region": "IN",
+      "city": "Hyderabad",
+      "scope": "country"
+    }
+  },
+  {
+    "group": "false-us",
+    "text": "Tbilisi, Georgia",
+    "expect": {
+      "country": "GE",
+      "city": "Tbilisi"
+    },
+    "scope": "country",
+    "notUs": true,
+    "note": "false US: the country Georgia read as the state",
+    "pending": "L3",
+    "current": {
+      "country": "US",
+      "region": "Georgia",
+      "city": "Tbilisi",
+      "scope": "country"
+    }
+  },
+  {
+    "group": "wrong-country",
+    "text": "Lima, PE",
+    "expect": {
+      "country": "PE",
+      "city": "Lima"
+    },
+    "scope": "country",
+    "notUs": true,
+    "note": "resolves to Canada (province code PE); not a false US, recorded only",
+    "pending": "deferred",
+    "current": {
+      "country": "CA",
+      "region": "PE",
+      "city": "Lima",
+      "scope": "country"
+    }
+  },
+  {
+    "group": "wrong-country",
+    "text": "Amsterdam, NL",
+    "expect": {
+      "country": "NL",
+      "city": "Amsterdam"
+    },
+    "scope": "country",
+    "notUs": true,
+    "note": "resolves to Canada (province code NL); not a false US, recorded only",
+    "pending": "deferred",
+    "current": {
+      "country": "CA",
+      "region": "NL",
+      "city": "Amsterdam",
+      "scope": "country"
+    }
+  }
+]
