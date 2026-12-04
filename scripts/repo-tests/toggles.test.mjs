@@ -306,10 +306,9 @@ test('scrape-daily.yml wires job attribute enrichment behind ENRICH_ENABLED and 
     'GEMINI_MAX_CALLS_VAR must come from vars.GEMINI_MAX_CALLS in Enrich job attributes'
   );
 
-  assert.equal(
-    String(backfillStep.if),
-    'inputs.enrich_backfill == true',
-    'Backfill job attributes if condition must be inputs.enrich_backfill == true'
+  assert.ok(
+    String(backfillStep.if).includes('inputs.enrich_backfill == true'),
+    'Backfill job attributes if condition must include inputs.enrich_backfill == true'
   );
   assert.equal(
     backfillStep['continue-on-error'],
@@ -390,4 +389,49 @@ test('scrape-daily.yml passes Gemini settings only to the job attribute steps', 
   }
 
   assert.equal(foundSteps.size, geminiSteps.size, 'Both job attribute steps must exist in scrape-daily.yml');
+});
+
+test('scrape-daily.yml has a read-only location_audit dispatch', () => {
+  const root = getRepoRoot();
+  const content = fs.readFileSync(path.join(root, '.github/workflows/scrape-daily.yml'), 'utf-8');
+  const parsed = parseYaml(content);
+
+  const inputs = parsed.on?.workflow_dispatch?.inputs || {};
+  assert.ok(inputs.location_audit, 'location_audit dispatch input must exist');
+  assert.equal(inputs.location_audit.type, 'boolean', 'location_audit type must be boolean');
+  assert.equal(inputs.location_audit.default, false, 'location_audit default must be false');
+  assert.ok(Object.keys(inputs).length <= 25, 'workflow_dispatch inputs must not exceed GitHub limit of 25');
+
+  const steps = parsed.jobs?.scrape?.steps || [];
+  const auditStep = steps.find((/** @type {any} */ s) => s.name === 'Location audit');
+  const backfillStep = steps.find((/** @type {any} */ s) => s.name === 'Backfill job attributes');
+  const uploadStep = steps.find((/** @type {any} */ s) => s.name === 'Upload scrape report artifact');
+
+  assert.ok(auditStep, 'Location audit step must exist');
+  assert.ok(backfillStep, 'Backfill job attributes step must exist');
+  assert.ok(uploadStep, 'Upload scrape report artifact step must exist');
+  assert.ok(
+    steps.indexOf(backfillStep) < steps.indexOf(auditStep) && steps.indexOf(auditStep) < steps.indexOf(uploadStep),
+    'Location audit must run after Backfill job attributes and before Upload scrape report artifact'
+  );
+  assert.equal(String(auditStep.if), 'inputs.location_audit == true', 'Location audit if must be inputs.location_audit == true');
+  assert.ok(Number(auditStep['timeout-minutes']) <= 15, 'Location audit timeout-minutes must be <= 15');
+  assert.equal(String(auditStep.run).trim(), 'npm run audit:location', 'Location audit must run npm run audit:location');
+  assert.ok(!JSON.stringify(auditStep).includes('GEMINI_'), 'Location audit must not reference any GEMINI_ setting');
+
+  const skippedStepNames = [
+    'Enrich active companies metadata',
+    'Run scrape or fixture',
+    'Classify scrape telemetry',
+    'Enrich job attributes',
+    'Backfill job attributes',
+  ];
+  for (const name of skippedStepNames) {
+    const step = steps.find((/** @type {any} */ s) => s.name === name);
+    assert.ok(step, `${name} step must exist`);
+    assert.ok(
+      String(step.if || '').includes('inputs.location_audit != true'),
+      `${name} step must skip when inputs.location_audit == true`
+    );
+  }
 });

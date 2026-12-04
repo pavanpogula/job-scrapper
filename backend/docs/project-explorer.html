@@ -91,7 +91,7 @@
     <header class="header">
         <h1><span class="material-icons-round">folder_special</span> Job Scraper Project Explorer</h1>
         <p>Click any file to see details and functions</p>
-        <div class="generated">Auto-generated on 2026-12-03</div>
+        <div class="generated">Auto-generated on 2026-12-04</div>
     </header>
     <div class="main">
         <aside class="sidebar">
@@ -724,6 +724,18 @@
                         
                     </div>
                 </li><li>
+                    <div class="tree-item file" onclick="showFile('src_utils_LocationAudit_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>LocationAudit.ts</span>
+                        
+                    </div>
+                </li><li>
+                    <div class="tree-item file" onclick="showFile('src_utils_LocationAuditCli_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>LocationAuditCli.ts</span>
+                        
+                    </div>
+                </li><li>
                     <div class="tree-item file" onclick="showFile('src_utils_ProcessCdxData_ts')">
                         <span class="material-icons-round">description</span>
                         <span>ProcessCdxData.ts</span>
@@ -926,6 +938,12 @@
                     <div class="tree-item file" onclick="showFile('tests_integration_LeverL1Schema_test_ts')">
                         <span class="material-icons-round">description</span>
                         <span>LeverL1Schema.test.ts</span>
+                        
+                    </div>
+                </li><li>
+                    <div class="tree-item file" onclick="showFile('tests_integration_LocationAudit_test_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>LocationAudit.test.ts</span>
                         
                     </div>
                 </li><li>
@@ -1257,6 +1275,12 @@
                     <div class="tree-item file" onclick="showFile('tests_unit_LeverDiscovery_test_ts')">
                         <span class="material-icons-round">description</span>
                         <span>LeverDiscovery.test.ts</span>
+                        
+                    </div>
+                </li><li>
+                    <div class="tree-item file" onclick="showFile('tests_unit_LocationAudit_test_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>LocationAudit.test.ts</span>
                         
                     </div>
                 </li><li>
@@ -4758,6 +4782,89 @@
       }
     ]
   },
+  "src_utils_LocationAudit_ts": {
+    "name": "LocationAudit.ts",
+    "path": "src/utils/LocationAudit.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "Aggregates active, listed job location/country groupings into structured audit metrics and Markdown tables",
+    "tags": [
+      "Location",
+      "Country",
+      "Audit",
+      "ReadOnly"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "6"
+      }
+    ],
+    "functions": [
+      {
+        "name": "isSuspectUsRow()",
+        "desc": "Checks whether a grouped row looks like a non-US location misclassified as US due to an ambiguous suffix"
+      },
+      {
+        "name": "summarizeLocationGroups()",
+        "desc": "Summarizes grouped active listed job rows into structured country, null-country, suspect-US, and remote-mismatch audit metrics"
+      },
+      {
+        "name": "escapeCell()",
+        "desc": "Escapes pipe characters and collapses newlines for safe GFM Markdown table cells"
+      },
+      {
+        "name": "formatShare()",
+        "desc": "Formats a percentage share of totalActiveListed without dividing by zero"
+      },
+      {
+        "name": "formatLocationAudit()",
+        "desc": "Formats a LocationAuditReport as aggregate-only Markdown tables for stdout and GitHub step summaries"
+      },
+      {
+        "name": "fetchLocationGroups()",
+        "desc": "Queries grouped active listed job location/country counts using a strictly read-only aggregate SQL query"
+      }
+    ]
+  },
+  "src_utils_LocationAuditCli_ts": {
+    "name": "LocationAuditCli.ts",
+    "path": "src/utils/LocationAuditCli.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "Runs the aggregate location/country audit query, prints Markdown tables to stdout, and appends them to GITHUB_STEP_SUMMARY",
+    "tags": [
+      "Location",
+      "Country",
+      "Audit",
+      "CLI",
+      "ReadOnly"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "2"
+      }
+    ],
+    "functions": [
+      {
+        "name": "sanitizeAuditError()",
+        "desc": "Redacts Postgres connection URLs before logging CLI error messages"
+      },
+      {
+        "name": "runLocationAuditCli()",
+        "desc": "Runs the read-only location audit against Prisma, printing Markdown and appending GITHUB_STEP_SUMMARY when configured"
+      }
+    ]
+  },
   "src_utils_ProcessCdxData_ts": {
     "name": "ProcessCdxData.ts",
     "path": "src/utils/ProcessCdxData.ts",
@@ -5317,6 +5424,31 @@
       "ATS",
       "Migration",
       "ADR-0022"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "0"
+      }
+    ],
+    "functions": []
+  },
+  "tests_integration_LocationAudit_test_ts": {
+    "name": "LocationAudit.test.ts",
+    "path": "tests/integration/LocationAudit.test.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "Verifies fetchLocationGroups filters active+listed jobs, joins Location, and pairs with summarizeLocationGroups and formatLocationAudit",
+    "tags": [
+      "Location",
+      "Country",
+      "Audit",
+      "IntegrationTest",
+      "Postgres"
     ],
     "info": [
       {
@@ -6981,6 +7113,30 @@
       "Validation",
       "Fixtures",
       "ADR-0022"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "0"
+      }
+    ],
+    "functions": []
+  },
+  "tests_unit_LocationAudit_test_ts": {
+    "name": "LocationAudit.test.ts",
+    "path": "tests/unit/LocationAudit.test.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "Verifies AMBIGUOUS_STATE_CODES, country/source rollups, suspect-US heuristics, remote flag mismatches, and Markdown formatting",
+    "tags": [
+      "Location",
+      "Country",
+      "Audit",
+      "UnitTest"
     ],
     "info": [
       {

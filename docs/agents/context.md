@@ -19,6 +19,7 @@ Authoritative quick context for AI coding agents. Last updated: 2026-12-03 (BF-0
 - `npm run cache:purge-legacy`: Clean up un-namespaced historical keys.
 - `npm run report:classify`: Classify scrape report into actionable vs noise.
 - `npm run enrich:jobs [-- --all --budget-min=M --dry-run]`: Time-boxed job attribute enrichment pass (raw SQL; writes `output/latest-enrich.json`).
+- `npm run audit:location`: Read-only aggregate audit of active job countries, remote flags, and location strings.
 - `npm --prefix frontend run check`: Run UI typecheck, lint, tests, and build.
 
 ## Data & Cache Facts
