@@ -254,9 +254,13 @@ Interactive `readline` loop (`Select an option [1-8]`). Runs on import (no `requ
   * Summary counts & shares (`Active listed jobs`, `Country = US`, `Country = null`, `Remote with null country`, `Suspect US`).
   * `By country (top 25 + null)`: top 25 non-null ISO country counts followed by `(null)`.
   * `Null country by source`: null-country job counts grouped by ATS `source`.
-  * `Top null-country locations`: top 40 `(location, source, isRemote)` combinations where `country` is `NULL`.
+  * `Top null-country locations`: top 120 `(location, source, isRemote)` combinations where `country` is `NULL`.
   * `Suspect US`: top 30 `country = 'US'` location strings that lack a US text marker (`US_TEXT_REGEX`) and 5-digit ZIP code, and end in an ISO-colliding state code (`AMBIGUOUS_STATE_CODES`, e.g. `IL`, `DE`, `CO`, `IN`, `CA`, `GA`) or `Georgia`.
   * `Remote flag vs workplaceType mismatch`: counts grouped by `(isRemote, workplaceType)` where `isRemote` and `workplaceType === 'Remote'` disagree.
+  * `Suspect US by code`: suspect US job counts and distinct location counts grouped by trailing ambiguous state code / `Georgia`.
+  * `Suspect US with a known non-US city`: suspect US rows whose normalized city part matches `NON_US_CITY_SEED` (`Total jobs` + top 60 `(Location, Source, Jobs)`).
+  * `Suspect US, foreign-dominant codes`: full distinct suspect location lists for `CO`, `DE`, `IL`, `IN`, and `Georgia` (capped at 150 per code with an omitted count row).
+  * `Remote mismatch by source` and `Remote mismatch locations`: mismatch totals grouped by `(source, isRemote, workplaceType)` and top 40 `(location, source, workplaceType)` rows.
 - **Production vs local:** In production, run **Actions → Daily scrape → Run workflow → `location_audit` = true** (all scrape, classify, and enrichment steps are skipped). For local testing, export and guard a localhost DB URL in the same shell:
   ```bash
   export DATABASE_URL='postgresql://test:test@localhost:5432/loc_test?schema=public'

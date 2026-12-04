@@ -1358,5 +1358,170 @@
       "city": "Amsterdam",
       "scope": "country"
     }
+  },
+  {
+    "group": "us-city-state",
+    "text": "Indianapolis, IN",
+    "expect": {
+      "country": "US",
+      "region": "IN",
+      "city": "Indianapolis"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Boulder, CO",
+    "expect": {
+      "country": "US",
+      "region": "CO",
+      "city": "Boulder"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Wilmington, DE",
+    "expect": {
+      "country": "US",
+      "region": "DE",
+      "city": "Wilmington"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Savannah, GA",
+    "expect": {
+      "country": "US",
+      "region": "GA",
+      "city": "Savannah"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Evanston, IL",
+    "expect": {
+      "country": "US",
+      "region": "IL",
+      "city": "Evanston"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Miami, FL",
+    "expect": {
+      "country": "US",
+      "region": "FL",
+      "city": "Miami"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Houston, TX",
+    "expect": {
+      "country": "US",
+      "region": "TX",
+      "city": "Houston"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Dallas, TX",
+    "expect": {
+      "country": "US",
+      "region": "TX",
+      "city": "Dallas"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Minneapolis, MN",
+    "expect": {
+      "country": "US",
+      "region": "MN",
+      "city": "Minneapolis"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Detroit, MI",
+    "expect": {
+      "country": "US",
+      "region": "MI",
+      "city": "Detroit"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Columbus, OH",
+    "expect": {
+      "country": "US",
+      "region": "OH",
+      "city": "Columbus"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Salt Lake City, UT",
+    "expect": {
+      "country": "US",
+      "region": "UT",
+      "city": "Salt Lake City"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Tampa, FL",
+    "expect": {
+      "country": "US",
+      "region": "FL",
+      "city": "Tampa"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "Kansas City, MO",
+    "expect": {
+      "country": "US",
+      "region": "MO",
+      "city": "Kansas City"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
+  },
+  {
+    "group": "us-city-state",
+    "text": "New Orleans, LA",
+    "expect": {
+      "country": "US",
+      "region": "LA",
+      "city": "New Orleans"
+    },
+    "scope": "country",
+    "note": "bare ambiguous or plain state code; must stay US"
   }
 ]

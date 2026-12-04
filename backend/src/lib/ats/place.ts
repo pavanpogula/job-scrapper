@@ -36,6 +36,20 @@ function isUsState(part: string, allowName: boolean): boolean {
   return allowName && US_STATE_NAME_SET.has(part.toLowerCase());
 }
 
+export type PlaceScope = 'country' | 'region-group' | 'global' | null;
+
+/**
+ * @summary How wide a place string is: a country, a region group (EMEA), global (Remote), or unknown
+ */
+export function placeScope(text: string | null | undefined, country: string | null): PlaceScope {
+  if (country) return 'country';
+  if (typeof text !== 'string') return null;
+  const t = sanitizeText(text).toLowerCase();
+  if (/\b(emea|apac|latam|americas|north america|south america|europe|asia pacific)\b/.test(t)) return 'region-group';
+  if (/\b(worldwide|world wide|global|globally|anywhere)\b/.test(t) || /^remote$/.test(t)) return 'global';
+  return null;
+}
+
 /**
  * @summary Parses a "City, Region, Country" style place string from the right into country, region and city.
  * A trailing US state ("Chicago, IL", "Atlanta, Georgia", "Alabama") maps to US — never to Canada, Israel or
@@ -46,8 +60,9 @@ export function parsePlace(text: string | null | undefined): {
   country: string | null;
   region: string | null;
   city: string | null;
+  scope: PlaceScope;
 } {
-  const empty = { postal: null, country: null, region: null, city: null };
+  const empty = { postal: null, country: null, region: null, city: null, scope: placeScope(text, null) };
   if (typeof text !== 'string') return empty;
 
   const parts = text
@@ -121,7 +136,7 @@ export function parsePlace(text: string | null | undefined): {
   if (country) postal.addressCountry = country;
   if (region) postal.addressRegion = region;
   if (city) postal.addressLocality = city;
-  return { postal, country, region, city };
+  return { postal, country, region, city, scope: placeScope(text, country) };
 }
 
 /**

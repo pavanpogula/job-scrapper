@@ -6,6 +6,7 @@
 
 import { PrismaClient } from '@prisma/client';
 import { toIsoCountry } from '../lib/Country';
+import { NON_US_CITY_SEED } from '../lib/ats/nonUsCities';
 import { US_STATE_CODE_SET, US_TEXT_REGEX } from '../lib/ats/place';
 
 export interface LocationGroupRow {
@@ -30,6 +31,28 @@ export interface LocationAuditReport {
     top: Array<{ location: string; count: number }>;
   };
   remoteFlagMismatch: Array<{ isRemote: boolean; workplaceType: string | null; count: number }>;
+  suspectUsByCode: Array<{ code: string; count: number; distinctLocations: number }>;
+  suspectUsKnownNonUsCity: {
+    total: number;
+    top: Array<{ location: string; source: string; count: number }>;
+  };
+  suspectUsForeignDominant: Array<{
+    code: string;
+    rows: Array<{ location: string; count: number }>;
+    omitted: number;
+  }>;
+  remoteFlagMismatchBySource: Array<{
+    source: string;
+    isRemote: boolean;
+    workplaceType: string | null;
+    count: number;
+  }>;
+  remoteFlagMismatchLocations: Array<{
+    location: string;
+    source: string;
+    workplaceType: string | null;
+    count: number;
+  }>;
 }
 
 export const AMBIGUOUS_STATE_CODES: ReadonlySet<string> = new Set(
@@ -38,19 +61,39 @@ export const AMBIGUOUS_STATE_CODES: ReadonlySet<string> = new Set(
 
 const US_ZIP_REGEX = /\b\d{5}(?:-\d{4})?\b/;
 const GEORGIA_NAME_REGEX = /^georgia$/i;
+const FOREIGN_DOMINANT_CODES = ['CO', 'DE', 'IL', 'IN', 'Georgia'] as const;
+const FOREIGN_DOMINANT_CAP = 150;
 
 /**
- * @summary Checks whether a grouped row looks like a non-US location misclassified as US due to an ambiguous suffix
+ * @summary Returns the trailing ambiguous US state code (or 'Georgia') for suspect US rows, or null otherwise
  */
-function isSuspectUsRow(row: LocationGroupRow): boolean {
-  if (row.country !== 'US' || row.location === null) return false;
+function getSuspectUsCode(row: LocationGroupRow): string | null {
+  if (row.country !== 'US' || row.location === null) return null;
   const trimmed = row.location.trim();
-  if (trimmed.length === 0) return false;
-  if (US_TEXT_REGEX.test(trimmed) || US_ZIP_REGEX.test(trimmed)) return false;
+  if (trimmed.length === 0) return null;
+  if (US_TEXT_REGEX.test(trimmed) || US_ZIP_REGEX.test(trimmed)) return null;
 
   const segments = trimmed.split(',');
   const lastPart = segments[segments.length - 1].trim();
-  return AMBIGUOUS_STATE_CODES.has(lastPart) || GEORGIA_NAME_REGEX.test(lastPart);
+  if (AMBIGUOUS_STATE_CODES.has(lastPart)) return lastPart;
+  if (GEORGIA_NAME_REGEX.test(lastPart)) return 'Georgia';
+  return null;
+}
+
+/**
+ * @summary Normalizes the city portion before the last comma to lower-case, diacritic-free text for deny-list lookup
+ */
+function normalizeCityPart(location: string): string {
+  const commaIdx = location.lastIndexOf(',');
+  if (commaIdx === -1) return '';
+  return location
+    .slice(0, commaIdx)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\./g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 /**
@@ -67,7 +110,18 @@ export function summarizeLocationGroups(rows: LocationGroupRow[]): LocationAudit
   const noCountrySourceCounts = new Map<string, number>();
   const nullLocationMap = new Map<string, { location: string; source: string; isRemote: boolean; count: number }>();
   const suspectLocationCounts = new Map<string, number>();
+  const suspectCodeCounts = new Map<string, { count: number; locations: Map<string, number> }>();
+  let suspectKnownNonUsTotal = 0;
+  const suspectKnownNonUsMap = new Map<string, { location: string; source: string; count: number }>();
   const mismatchMap = new Map<string, { isRemote: boolean; workplaceType: string | null; count: number }>();
+  const mismatchBySourceMap = new Map<
+    string,
+    { source: string; isRemote: boolean; workplaceType: string | null; count: number }
+  >();
+  const mismatchLocationMap = new Map<
+    string,
+    { location: string; source: string; workplaceType: string | null; count: number }
+  >();
 
   for (const row of rows) {
     const count = Number(row.n);
@@ -97,9 +151,30 @@ export function summarizeLocationGroups(rows: LocationGroupRow[]): LocationAudit
       countryCounts.set(row.country, (countryCounts.get(row.country) ?? 0) + count);
     }
 
-    if (isSuspectUsRow(row) && row.location !== null) {
+    const suspectCode = getSuspectUsCode(row);
+    if (suspectCode !== null && row.location !== null) {
       suspectUsTotal += count;
       suspectLocationCounts.set(row.location, (suspectLocationCounts.get(row.location) ?? 0) + count);
+
+      const codeEntry = suspectCodeCounts.get(suspectCode) ?? {
+        count: 0,
+        locations: new Map<string, number>(),
+      };
+      codeEntry.count += count;
+      codeEntry.locations.set(row.location, (codeEntry.locations.get(row.location) ?? 0) + count);
+      suspectCodeCounts.set(suspectCode, codeEntry);
+
+      const cityKey = normalizeCityPart(row.location);
+      if (cityKey && NON_US_CITY_SEED.has(cityKey)) {
+        suspectKnownNonUsTotal += count;
+        const knownKey = `${row.location}\u0000${row.source}`;
+        const existingKnown = suspectKnownNonUsMap.get(knownKey);
+        if (existingKnown) {
+          existingKnown.count += count;
+        } else {
+          suspectKnownNonUsMap.set(knownKey, { location: row.location, source: row.source, count });
+        }
+      }
     }
 
     const isMismatch =
@@ -112,6 +187,33 @@ export function summarizeLocationGroups(rows: LocationGroupRow[]): LocationAudit
         existingMismatch.count += count;
       } else {
         mismatchMap.set(mismatchKey, { isRemote: row.isRemote, workplaceType: row.workplaceType, count });
+      }
+
+      const sourceKey = `${row.source}\u0000${mismatchKey}`;
+      const existingBySource = mismatchBySourceMap.get(sourceKey);
+      if (existingBySource) {
+        existingBySource.count += count;
+      } else {
+        mismatchBySourceMap.set(sourceKey, {
+          source: row.source,
+          isRemote: row.isRemote,
+          workplaceType: row.workplaceType,
+          count,
+        });
+      }
+
+      const mismatchLocLabel = row.location ?? '(null)';
+      const mismatchLocKey = `${mismatchLocLabel}\u0000${row.source}\u0000${row.workplaceType ?? '__NULL__'}`;
+      const existingMismatchLoc = mismatchLocationMap.get(mismatchLocKey);
+      if (existingMismatchLoc) {
+        existingMismatchLoc.count += count;
+      } else {
+        mismatchLocationMap.set(mismatchLocKey, {
+          location: mismatchLocLabel,
+          source: row.source,
+          workplaceType: row.workplaceType,
+          count,
+        });
       }
     }
   }
@@ -138,7 +240,7 @@ export function summarizeLocationGroups(rows: LocationGroupRow[]): LocationAudit
         a.source.localeCompare(b.source) ||
         Number(a.isRemote) - Number(b.isRemote),
     )
-    .slice(0, 40);
+    .slice(0, 120);
 
   const suspectUsTop = Array.from(suspectLocationCounts.entries())
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
@@ -151,6 +253,51 @@ export function summarizeLocationGroups(rows: LocationGroupRow[]): LocationAudit
       (a.workplaceType ?? '\uffff').localeCompare(b.workplaceType ?? '\uffff') ||
       Number(a.isRemote) - Number(b.isRemote),
   );
+
+  const suspectUsByCode = Array.from(suspectCodeCounts.entries())
+    .sort((a, b) => b[1].count - a[1].count || a[0].localeCompare(b[0]))
+    .map(([code, entry]) => ({
+      code,
+      count: entry.count,
+      distinctLocations: entry.locations.size,
+    }));
+
+  const suspectUsKnownNonUsTop = Array.from(suspectKnownNonUsMap.values())
+    .sort((a, b) => b.count - a.count || a.location.localeCompare(b.location) || a.source.localeCompare(b.source))
+    .slice(0, 60);
+
+  const suspectUsForeignDominant = FOREIGN_DOMINANT_CODES.map((code) => {
+    const entry = suspectCodeCounts.get(code);
+    if (!entry) {
+      return { code, rows: [], omitted: 0 };
+    }
+    const sorted = Array.from(entry.locations.entries())
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+      .map(([location, count]) => ({ location, count }));
+    return {
+      code,
+      rows: sorted.slice(0, FOREIGN_DOMINANT_CAP),
+      omitted: Math.max(0, sorted.length - FOREIGN_DOMINANT_CAP),
+    };
+  });
+
+  const remoteFlagMismatchBySource = Array.from(mismatchBySourceMap.values()).sort(
+    (a, b) =>
+      b.count - a.count ||
+      a.source.localeCompare(b.source) ||
+      (a.workplaceType ?? '\uffff').localeCompare(b.workplaceType ?? '\uffff') ||
+      Number(a.isRemote) - Number(b.isRemote),
+  );
+
+  const remoteFlagMismatchLocations = Array.from(mismatchLocationMap.values())
+    .sort(
+      (a, b) =>
+        b.count - a.count ||
+        a.location.localeCompare(b.location) ||
+        a.source.localeCompare(b.source) ||
+        (a.workplaceType ?? '\uffff').localeCompare(b.workplaceType ?? '\uffff'),
+    )
+    .slice(0, 40);
 
   return {
     totalActiveListed,
@@ -165,6 +312,14 @@ export function summarizeLocationGroups(rows: LocationGroupRow[]): LocationAudit
       top: suspectUsTop,
     },
     remoteFlagMismatch,
+    suspectUsByCode,
+    suspectUsKnownNonUsCity: {
+      total: suspectKnownNonUsTotal,
+      top: suspectUsKnownNonUsTop,
+    },
+    suspectUsForeignDominant,
+    remoteFlagMismatchBySource,
+    remoteFlagMismatchLocations,
   };
 }
 
@@ -239,6 +394,63 @@ export function formatLocationAudit(report: LocationAuditReport): string {
           (row) => `| ${row.isRemote} | ${row.workplaceType === null ? '(null)' : escapeCell(row.workplaceType)} | ${row.count} |`,
         )
       : ['| (none) | - | 0 |']),
+    '',
+    '#### Suspect US by code',
+    '',
+    '| Code | Jobs | Distinct locations |',
+    '| --- | ---: | ---: |',
+    ...(report.suspectUsByCode.length > 0
+      ? report.suspectUsByCode.map((row) => `| ${escapeCell(row.code)} | ${row.count} | ${row.distinctLocations} |`)
+      : ['| (none) | 0 | 0 |']),
+    '',
+    '#### Suspect US with a known non-US city',
+    '',
+    `Total jobs: ${report.suspectUsKnownNonUsCity.total}`,
+    '',
+    '| Location | Source | Jobs |',
+    '| --- | --- | ---: |',
+    ...(report.suspectUsKnownNonUsCity.top.length > 0
+      ? report.suspectUsKnownNonUsCity.top.map(
+          (row) => `| ${escapeCell(row.location)} | ${escapeCell(row.source)} | ${row.count} |`,
+        )
+      : ['| (none) | - | 0 |']),
+    '',
+    '#### Suspect US, foreign-dominant codes',
+    ...report.suspectUsForeignDominant.flatMap((section) => [
+      '',
+      `##### ${section.code}`,
+      '',
+      '| Location | Jobs |',
+      '| --- | ---: |',
+      ...(section.rows.length > 0
+        ? [
+            ...section.rows.map((row) => `| ${escapeCell(row.location)} | ${row.count} |`),
+            ...(section.omitted > 0 ? [`| … ${section.omitted} more | |`] : []),
+          ]
+        : ['| (none) | 0 |']),
+    ]),
+    '',
+    '#### Remote mismatch by source',
+    '',
+    '| Source | isRemote | workplaceType | Jobs |',
+    '| --- | --- | --- | ---: |',
+    ...(report.remoteFlagMismatchBySource.length > 0
+      ? report.remoteFlagMismatchBySource.map(
+          (row) =>
+            `| ${escapeCell(row.source)} | ${row.isRemote} | ${row.workplaceType === null ? '(null)' : escapeCell(row.workplaceType)} | ${row.count} |`,
+        )
+      : ['| (none) | - | - | 0 |']),
+    '',
+    '#### Remote mismatch locations',
+    '',
+    '| Location | Source | workplaceType | Jobs |',
+    '| --- | --- | --- | ---: |',
+    ...(report.remoteFlagMismatchLocations.length > 0
+      ? report.remoteFlagMismatchLocations.map(
+          (row) =>
+            `| ${escapeCell(row.location)} | ${escapeCell(row.source)} | ${row.workplaceType === null ? '(null)' : escapeCell(row.workplaceType)} | ${row.count} |`,
+        )
+      : ['| (none) | - | - | 0 |']),
   ];
 
   return lines.join('\n');
