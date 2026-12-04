@@ -24,7 +24,13 @@ import { JobDetail } from '../../types/api';
 import { useGetJobByIdQuery } from '../../store/api/jobsApi';
 import { sanitizeHtml } from '../../lib/sanitize';
 import { formatDetailFreshness } from '../../lib/formatJobFreshness';
-import { formatWorkplace, formatEmployment, formatSalary } from '../../lib/labels';
+import {
+  formatWorkplace,
+  formatEmployment,
+  formatSalary,
+  formatExperienceChip,
+  CLEARANCE_BADGE_TEXT,
+} from '../../lib/labels';
 import { CompanyAvatar } from '../common/CompanyAvatar';
 import { SourceBadge } from '../common/SourceBadge';
 
@@ -231,6 +237,22 @@ export const JobDetailPanel: React.FC<JobDetailPanelProps> = ({
         {job.employmentType && (
           <Chip
             label={formatEmployment(job.employmentType)}
+            size="small"
+            variant="outlined"
+          />
+        )}
+        {formatExperienceChip(job.experienceMinYears) && (
+          <Chip
+            data-testid="experience-chip"
+            label={formatExperienceChip(job.experienceMinYears)}
+            size="small"
+            variant="outlined"
+          />
+        )}
+        {job.clearanceRequired === true && (
+          <Chip
+            data-testid="clearance-badge"
+            label={CLEARANCE_BADGE_TEXT}
             size="small"
             variant="outlined"
           />

@@ -8,6 +8,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useAppDispatch, useAppSelector } from '../store';
 import { syncFromUrl, resetFilters } from '../store/slices/filterSlice';
 import { JobsQueryParams, WorkplaceType, EmploymentType, FILTER_SOURCES } from '../types/api';
+import { parseClearanceParam, parseExperienceParam, serializeExperience } from '../lib/labels';
 
 type SortBy = NonNullable<JobsQueryParams['sortBy']>;
 type SortOrder = NonNullable<JobsQueryParams['sortOrder']>;
@@ -46,6 +47,8 @@ export function useJobFilters() {
     const company = searchParams.get('company') || '';
     const rawPosted = searchParams.get('postedWithin');
     const postedWithin = rawPosted === '1d' || rawPosted === '7d' || rawPosted === '30d' ? rawPosted : undefined;
+    const experience = parseExperienceParam(searchParams.get('experience'));
+    const clearance = parseClearanceParam(searchParams.get('clearance'));
     const remote = searchParams.get('remote') === '1' || searchParams.get('remote') === 'true' || searchParams.get('isRemote') === 'true';
     const salary = searchParams.get('salary') === '1' || searchParams.get('salary') === 'true';
     const sort = parseSortParam(searchParams.get('sort'));
@@ -58,6 +61,8 @@ export function useJobFilters() {
         search: q,
         workplaceType: workplace,
         employmentType: employment,
+        experience,
+        clearance,
         country,
         company,
         postedWithin,
@@ -103,6 +108,9 @@ export function useJobFilters() {
       if (merged.country) params.set('country', merged.country);
       if (merged.company && merged.company.trim()) params.set('company', merged.company.trim());
       if (merged.postedWithin) params.set('postedWithin', merged.postedWithin);
+      const serializedExperience = serializeExperience(merged.experience ?? []);
+      if (serializedExperience) params.set('experience', serializedExperience);
+      if (merged.clearance) params.set('clearance', merged.clearance);
       if (merged.isRemote) params.set('remote', '1');
       if (merged.hasSalary) params.set('salary', '1');
       if (merged.sortBy && merged.sortBy !== 'publishedAt') params.set('sort', merged.sortBy);

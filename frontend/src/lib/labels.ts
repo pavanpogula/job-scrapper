@@ -3,7 +3,12 @@
  * @summary Human-readable labels and formatting for ATS enums, workplace types, employment types, salary, and countries
  */
 
-import type { JobSource } from '../types/api';
+import {
+  EXPERIENCE_BUCKETS,
+  type ClearanceFilter,
+  type ExperienceBucket,
+  type JobSource,
+} from '../types/api';
 
 /**
  * Single source of truth for human-readable ATS provider names.
@@ -13,6 +18,31 @@ export const SOURCE_LABELS: Record<JobSource, string> = {
   greenhouse: 'Greenhouse',
   lever: 'Lever',
 };
+
+/**
+ * Single source of truth for human-readable experience bucket labels.
+ */
+export const EXPERIENCE_LABELS: Record<ExperienceBucket, string> = {
+  '0-2': '0–2 yrs',
+  '3-5': '3–5 yrs',
+  '6-9': '6–9 yrs',
+  '10plus': '10+ yrs',
+  unspecified: 'Not specified',
+};
+
+/**
+ * Single source of truth for human-readable security clearance filter labels.
+ */
+export const CLEARANCE_LABELS: Record<ClearanceFilter | '', string> = {
+  '': 'Any',
+  required: 'Required',
+  exclude: 'Exclude',
+};
+
+/**
+ * Exact badge copy rendered when a job requires security clearance.
+ */
+export const CLEARANCE_BADGE_TEXT = 'Clearance required';
 
 /**
  * Resolves a raw source string safely via own-property lookup (falling back to null if unknown).
@@ -134,4 +164,50 @@ export function formatLocationCount(listed: number, options: { bare?: boolean } 
   const value = listed >= PROFILE_TOP_N ? `${PROFILE_TOP_N}+` : String(listed);
   if (options.bare) return value;
   return listed === 1 ? '1 location' : `${value} locations`;
+}
+
+/**
+ * @summary Formats an integer years-of-experience requirement as "<N>+ yrs", returning null when unset or non-finite
+ */
+export function formatExperienceChip(years: number | null | undefined): string | null {
+  if (typeof years !== 'number' || !Number.isFinite(years)) return null;
+  return `${years}+ yrs`;
+}
+
+/**
+ * @summary Parses a comma-separated `experience` URL param into deduplicated canonical-order buckets, ignoring unknown tokens
+ */
+export function parseExperienceParam(raw: string | null): ExperienceBucket[] {
+  if (!raw) return [];
+  const seen = new Set<ExperienceBucket>();
+  for (const part of raw.split(',')) {
+    const token = part.trim().toLowerCase();
+    if (Object.prototype.hasOwnProperty.call(EXPERIENCE_LABELS, token)) {
+      seen.add(token as ExperienceBucket);
+    }
+  }
+  return EXPERIENCE_BUCKETS.filter((bucket) => seen.has(bucket));
+}
+
+/**
+ * @summary Parses a `clearance` URL param into 'required', 'exclude', or '' for unknown values
+ */
+export function parseClearanceParam(raw: string | null): ClearanceFilter | '' {
+  if (!raw) return '';
+  const token = raw.trim().toLowerCase();
+  if (token === 'required' || token === 'exclude') return token;
+  return '';
+}
+
+/**
+ * @summary Serializes experience buckets into a canonical-order comma-separated URL/API string
+ */
+export function serializeExperience(buckets: readonly ExperienceBucket[]): string {
+  const seen = new Set<ExperienceBucket>();
+  for (const bucket of buckets) {
+    if (Object.prototype.hasOwnProperty.call(EXPERIENCE_LABELS, bucket)) {
+      seen.add(bucket);
+    }
+  }
+  return EXPERIENCE_BUCKETS.filter((bucket) => seen.has(bucket)).join(',');
 }

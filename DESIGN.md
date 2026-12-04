@@ -81,8 +81,10 @@ B.O.O.L.E.A.N is an "Operate" surface mode directory for job seekers scanning di
 - **Filter Pills**: Pill chips (`rounded.xl`) with solid filled state when active and outlined state when idle.
 
 ## Components
-- **JobCard**: High-density posting summary displaying 48px company logo, job title, company link, location/workplace line, salary badge, and freshness tag (`<time>`). Free of bulky apply buttons or monospace URLs on list rows.
-- **JobDetailPanel**: Full posting viewport including direct apply CTA, original post link, human-readable chips, compensation box, sanitized HTML overview, and "About <company>" profile summary card.
+- **JobCard**: High-density posting summary displaying 48px company logo, job title, company link, location/workplace line, salary badge, freshness tag (`<time>`), `JobAttributeBadges`, and `SourceBadge`. Free of bulky apply buttons or monospace URLs on list rows.
+- **JobAttributeBadges**: Quiet inline `<N>+ yrs` and `Clearance required` badges sharing `quietBadgeSx` with `SourceBadge` (4px radius, `divider` border, subtle light/dark tint, suppressed when null/false).
+- **Multi-Select & Scoped Filter Pills**: Outlined/filled MUI pills opening keyboard-accessible menus with `menuitemcheckbox` items and right-aligned tabular-nums facet counts (`Experience`, `Security clearance`).
+- **JobDetailPanel**: Full posting viewport including direct apply CTA, original post link, human-readable chips (`<N>+ yrs`, `Clearance required`), compensation box, sanitized HTML overview, and "About <company>" profile summary card.
 - **BrandMark**: `B.O.O.L.E.A.N` wordmark with prominent "B" badge and monospace tracking.
 
 ## Do's and Don'ts
