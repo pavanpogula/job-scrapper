@@ -9,6 +9,7 @@ import {
   PrevJobState,
   NextJobInput,
 } from '../../src/core/ResolveLastUpdated';
+import { computeJobContentHash } from '../../src/core/Scraper';
 
 describe('resolveLastUpdated', () => {
   const baseNow = new Date('2026-10-26T12:00:00.000Z');
@@ -325,6 +326,44 @@ describe('resolveLastUpdated', () => {
       );
       expect(updated.lastUpdatedSource).toBe('detected');
       expect(updated.lastUpdatedSource).not.toBe('ashby');
+    });
+
+    it('preserves stored lastUpdated* with real computeJobContentHash when country changes alongside _normVersion 1 -> 2', () => {
+      const storedDate = new Date('2026-10-18T08:00:00.000Z');
+      const baseFields = {
+        title: 'Software Engineer',
+        location: 'San Francisco',
+        department: 'Engineering',
+        salary: null,
+        isListed: true,
+        applyUrl: 'https://boards.greenhouse.io/acme/jobs/1',
+        descriptionHtml: '<p>Build things</p>',
+        descriptionPlain: 'Build things',
+        team: null,
+        secondaryLocations: [],
+      };
+      const v1Hash = computeJobContentHash({ ...baseFields, country: null, region: null, city: null });
+      const v2Hash = computeJobContentHash({ ...baseFields, country: 'US', region: 'CA', city: 'San Francisco' });
+      expect(v2Hash).not.toBe(v1Hash);
+
+      const prev: PrevJobState = {
+        active: true,
+        contentHash: v1Hash,
+        lastUpdatedAt: storedDate,
+        lastUpdatedSource: 'published',
+        metadata: { _ats: 'greenhouse', _normVersion: 1 },
+      };
+      const next: NextJobInput = {
+        active: true,
+        contentHash: v2Hash,
+        publishedAt: storedDate,
+        updatedAt: null,
+        metadata: { _ats: 'greenhouse', _normVersion: 2 },
+      };
+
+      const result = resolveLastUpdated(prev, next, baseNow);
+      expect(result.lastUpdatedAt).toEqual(storedDate);
+      expect(result.lastUpdatedSource).toBe('published');
     });
   });
 });

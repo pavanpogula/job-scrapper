@@ -98,7 +98,7 @@ describe('LeverClient & normalizeLeverJob (BF-024)', () => {
       // Metadata drops raw narrative blocks and matches normalized values
       expect(norm.raw._source).toBe('rest');
       expect(norm.raw._ats).toBe('lever');
-      expect(norm.raw._normVersion).toBe(1);
+      expect(norm.raw._normVersion).toBe(2);
       expect(norm.raw.team).toEqual(norm.team);
       expect(norm.raw.secondaryLocations).toEqual(norm.secondaryLocations);
       expect(norm.raw.descriptionHtml).toBe(norm.descriptionHtml);

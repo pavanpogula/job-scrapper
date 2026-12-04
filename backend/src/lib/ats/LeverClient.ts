@@ -374,7 +374,7 @@ export function normalizeLeverJob(
     secondaryLocations,
     _source: 'rest',
     _ats: 'lever',
-    _normVersion: 1,
+    _normVersion: 2,
     categories: raw.categories ?? null,
     country: raw.country ?? null,
     workplaceType: raw.workplaceType ?? null,

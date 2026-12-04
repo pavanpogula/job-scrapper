@@ -87,7 +87,7 @@ describe('GreenhouseClient & normalizeGreenhouseJob (BF-023)', () => {
       expect(norm.raw.secondaryLocations).toEqual([]);
       expect(norm.raw._source).toBe('rest');
       expect(norm.raw._ats).toBe('greenhouse');
-      expect(norm.raw._normVersion).toBe(1);
+      expect(norm.raw._normVersion).toBe(2);
       expect(norm.raw.updated_at).toBe('2026-10-20T20:27:20-04:00');
       expect(Array.isArray(norm.raw.departments)).toBe(true);
       expect(Array.isArray(norm.raw.offices)).toBe(true);
