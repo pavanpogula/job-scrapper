@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **docs(plan)**: Location audit results (`docs/plans/location-country/AUDIT.md`), plan amendments and the L2 prompt.
+  - Root cause: the first location run measured 181,103 active jobs: 12,573 (6.9%) have no country (81% Greenhouse), 9,105 (5.0%) have `isRemote` disagreeing with `workplaceType`, and the "suspect US" head is genuine US cities, so the planned "ambiguous code needs US evidence" guard would have nulled about 29,000 real US rows.
+  - Changes: `00-PLAN.md` replaces that guard with a non-US city deny-list (G7), brings the US-only city list (G3) and `isRemote` (G10) back into scope and re-words the false-US principle; added `L2-golden-scope.md` (123-row golden fixture seed `L2-place-golden.seed.json`, additive `scope`, audit v2); `ROADMAP-filters.md` marks E4, L1 and the audit done.
+  - Tests: none (docs only); the seed rows were generated from the live `parsePlace` and every non-pending row passes today.
+  - Docs: this entry, `AUDIT.md`, `00-PLAN.md`, `ROADMAP-filters.md`.
+
 - **feat(audit)**: Read-only `npm run audit:location` CLI and `location_audit` GitHub Actions dispatch.
   - Root cause: Location and country gaps outlined in `docs/plans/location-country/00-PLAN.md` (null-country remote postings, ISO-colliding US state codes such as `IL`/`DE`/`CO`/`IN`/`CA`/`GA` and `Georgia`, and `isRemote` vs `workplaceType` mismatches) were unmeasured in production. (`BF-030` and `ADR-0024` remain reserved for L6.)
   - Changes: Exported `US_STATE_CODE_SET` in `backend/src/lib/ats/place.ts`; added read-only `backend/src/utils/LocationAudit.ts` (`AMBIGUOUS_STATE_CODES`, `fetchLocationGroups`, `summarizeLocationGroups`, `formatLocationAudit`) and `backend/src/utils/LocationAuditCli.ts` (`npm run audit:location`); added `location_audit` boolean dispatch input and `Location audit` step in `.github/workflows/scrape-daily.yml` (skipping company enrichment, scrape, classify, and job attribute enrichment/backfill).

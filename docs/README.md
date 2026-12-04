@@ -172,6 +172,8 @@ All decisions are recorded under [`docs/decisions/`](./decisions/README.md):
 - **Location & Country Correctness Plan (`docs/plans/location-country/`):**
   - Plan (US-first): [`docs/plans/location-country/00-PLAN.md`](./plans/location-country/00-PLAN.md)
   - L1 Audit (Antigravity prompt): [`docs/plans/location-country/L1-audit.md`](./plans/location-country/L1-audit.md)
+  - Audit results and findings (2026-12-03): [`docs/plans/location-country/AUDIT.md`](./plans/location-country/AUDIT.md)
+  - L2 Golden set, `scope`, audit v2 (Antigravity prompt): [`docs/plans/location-country/L2-golden-scope.md`](./plans/location-country/L2-golden-scope.md)
 - **Greenhouse Multi-Source Implementation Plans (`docs/plans/greenhouse/`):**
   - Overview Plan: [`docs/plans/greenhouse/00-PLAN.md`](./plans/greenhouse/00-PLAN.md)
   - G1 Schema Expand & Backfill: [`docs/plans/greenhouse/G1-schema-expand-and-backfill.md`](./plans/greenhouse/G1-schema-expand-and-backfill.md)
