@@ -24,7 +24,6 @@ import {
   CanonicalUrls,
   CompanyMetadataResult,
   NormalizedJob,
-  NormalizedPostal,
   NormalizedSalary,
 } from './AtsClient';
 import {
