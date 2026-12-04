@@ -35,7 +35,7 @@ import {
   parseRetryAfterSeconds,
 } from './http';
 import { applyUrl, boardUrl, jobUrl } from './urls';
-import { inferEmploymentTypeFromTitle, parsePlace, US_TEXT_REGEX } from './place';
+import { inferEmploymentTypeFromTitle, parsePlace, resolveJobPlace, secondaryTexts, US_TEXT_REGEX } from './place';
 
 export { parsePlace as parseGreenhousePlace, inferEmploymentTypeFromTitle };
 
@@ -167,13 +167,12 @@ function parseGreenhouseLocations(rawLocationName: unknown): {
 }
 
 /**
- * @summary Resolves country/region/city for a job. The job's own location text wins when it names a country
- * ("Dublin, Ireland" stays Ireland even if the office list says Berlin). Otherwise the office list is used,
- * preferring the office whose city equals the job's city ("Berlin" picks Berlin over Dublin), then the first one.
+ * @summary Resolves country/region/city for a Greenhouse job using resolveJobPlace across primary location, secondaryLocations, and offices, preserving same-city office matching and fuller-office region enrichment.
  */
 function parseGreenhouseOfficePostal(
   offices: GreenhouseOffice[] | null | undefined,
-  locationText?: string | null
+  locationText?: string | null,
+  secondaryLocations?: ReadonlyArray<{ location?: string | null } | string> | null
 ): {
   postal: NormalizedPostal | null;
   country: string | null;
@@ -184,25 +183,47 @@ function parseGreenhouseOfficePostal(
   const parsedOffices = Array.isArray(offices)
     ? offices.map((o) => parsePlace(o?.location)).filter((p) => p.country)
     : [];
+  const place = resolveJobPlace({
+    primary: locationText,
+    secondary: [
+      ...secondaryTexts(secondaryLocations),
+      ...(Array.isArray(offices) ? offices.map((o) => o?.location) : []),
+    ],
+  });
 
-  if (fromLocation.country) {
+  if (place.country) {
+    if (!fromLocation.country && place.country !== 'US' && parsedOffices.length > 0) {
+      const wanted =
+        typeof locationText === 'string' ? sanitizeText(locationText).split(',')[0].trim().toLowerCase() : '';
+      const sameCity = wanted ? parsedOffices.find((p) => p.city && p.city.toLowerCase() === wanted) : undefined;
+      if (sameCity) {
+        return {
+          postal: sameCity.postal,
+          country: sameCity.country,
+          region: sameCity.region,
+          city: sameCity.city,
+        };
+      }
+    }
+
     // Same country and same city in an office: use the office's fuller data (full region name)
     const fuller = parsedOffices.find(
       (p) =>
-        p.country === fromLocation.country &&
+        p.country === place.country &&
         p.region &&
         p.city &&
-        fromLocation.city &&
-        p.city.toLowerCase() === fromLocation.city.toLowerCase()
+        place.city &&
+        p.city.toLowerCase() === place.city.toLowerCase()
     );
-    return fuller ?? fromLocation;
+    const chosen = fuller ?? place;
+    return {
+      postal: chosen.postal,
+      country: chosen.country,
+      region: chosen.region,
+      city: chosen.city,
+    };
   }
 
-  if (parsedOffices.length > 0) {
-    const wanted = typeof locationText === 'string' ? sanitizeText(locationText).split(',')[0].trim().toLowerCase() : '';
-    const sameCity = wanted ? parsedOffices.find((p) => p.city && p.city.toLowerCase() === wanted) : undefined;
-    return sameCity ?? parsedOffices[0];
-  }
   if (typeof locationText === 'string' && US_TEXT_REGEX.test(locationText)) {
     return { postal: { addressCountry: 'US' }, country: 'US', region: null, city: null };
   }
@@ -336,7 +357,7 @@ export function normalizeGreenhouseJob(
   const legacyKey = `greenhouse:${externalId}`;
   const department = sanitizeText(raw.departments?.[0]?.name ?? '');
   const { location, secondaryLocations } = parseGreenhouseLocations(raw.location?.name);
-  const { postal, country, region, city } = parseGreenhouseOfficePostal(raw.offices, location);
+  const { postal, country, region, city } = parseGreenhouseOfficePostal(raw.offices, location, secondaryLocations);
 
   const metaWorkplace = extractMetadataWorkplaceType(raw.metadata);
   const rawLocationString = typeof raw.location?.name === 'string' ? raw.location.name : '';

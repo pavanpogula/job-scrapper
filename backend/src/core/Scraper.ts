@@ -22,6 +22,7 @@ import { resolveLastUpdated, PrevJobState } from './ResolveLastUpdated';
 import { AtsClient, BoardRef, NormalizedJob } from '../lib/ats/AtsClient';
 import { AtsSource, DbAts, parseAtsSources, toAtsSource, ATS_SOURCES } from '../lib/ats/source';
 import { DEFAULT_CLIENT_SOURCES, createAtsClient } from '../lib/ats/registry';
+import { resolveJobPlace, secondaryTexts } from '../lib/ats/place';
 import { parseLeverMaxBoards, selectCompanies } from './selectCompanies';
 
 const prisma = new PrismaClient();
@@ -249,6 +250,20 @@ export class AshbyScraper {
         const ashbyJob = job as AshbyJob;
         const salary = extractSalary(ashbyJob);
         const postal = ashbyJob.address?.postalAddress;
+        const secondaryLocations = ashbyJob.secondaryLocations || (ashbyJob as any).metadata?.secondaryLocations || [];
+        const structuredCountry = toIsoCountry(postal?.addressCountry);
+        const resolvedPlace = resolveJobPlace({
+            primary: sanitizeText(ashbyJob.location),
+            secondary: secondaryTexts(secondaryLocations),
+            structured:
+                postal && structuredCountry
+                    ? {
+                        country: structuredCountry,
+                        region: postal.addressRegion ? sanitizeText(postal.addressRegion) : null,
+                        city: postal.addressLocality ? sanitizeText(postal.addressLocality) : null,
+                    }
+                    : null,
+        });
         return computeJobContentHash({
             title: sanitizeText(ashbyJob.title),
             location: sanitizeText(ashbyJob.location) || null,
@@ -265,13 +280,13 @@ export class AshbyScraper {
             publishedAt: ashbyJob.publishedAt ? new Date(ashbyJob.publishedAt).toISOString() : null,
             applyUrl: ashbyJob.applyUrl || '',
             isListed: ashbyJob.isListed !== false,
-            country: toIsoCountry(postal?.addressCountry),
-            region: postal?.addressRegion ? sanitizeText(postal.addressRegion) : null,
-            city: postal?.addressLocality ? sanitizeText(postal.addressLocality) : null,
+            country: resolvedPlace.country,
+            region: resolvedPlace.region,
+            city: resolvedPlace.city,
             descriptionHtml: ashbyJob.descriptionHtml || (ashbyJob as any).metadata?.descriptionHtml || '',
             descriptionPlain: ashbyJob.descriptionPlain || (ashbyJob as any).metadata?.descriptionPlain || '',
             team: ashbyJob.team || (ashbyJob as any).metadata?.team || null,
-            secondaryLocations: ashbyJob.secondaryLocations || (ashbyJob as any).metadata?.secondaryLocations || []
+            secondaryLocations
         });
     }
 

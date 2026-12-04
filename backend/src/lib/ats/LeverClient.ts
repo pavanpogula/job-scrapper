@@ -35,7 +35,7 @@ import {
   isRetryableError,
   parseRetryAfterSeconds,
 } from './http';
-import { inferEmploymentTypeFromTitle, parsePlace } from './place';
+import { inferEmploymentTypeFromTitle, resolveJobPlace, secondaryTexts } from './place';
 import { applyUrl, boardUrl, jobUrl } from './urls';
 
 export interface LeverCategories {
@@ -302,18 +302,12 @@ export function normalizeLeverJob(
     }
   }
 
-  const parsedPlace = parsePlace(location);
   const explicitCountry = typeof raw.country === 'string' ? toIsoCountry(raw.country) : null;
-  const country = explicitCountry ?? parsedPlace.country;
-  const region = parsedPlace.region;
-  const city = parsedPlace.city;
-  let postal: NormalizedPostal | null = null;
-  if (country || region || city) {
-    postal = {};
-    if (country) postal.addressCountry = country;
-    if (region) postal.addressRegion = region;
-    if (city) postal.addressLocality = city;
-  }
+  const { country, region, city, postal } = resolveJobPlace({
+    primary: location,
+    secondary: secondaryTexts(secondaryLocations),
+    explicitCountry,
+  });
 
   const rawCommitment = sanitizeText(raw.categories?.commitment ?? '');
   const { workplaceType, isRemote } = resolveLeverWorkplace(raw.workplaceType, location, rawCommitment);

@@ -575,4 +575,19 @@ describe('normalizeGreenhouseJob country precedence (real Greenhouse data)', () 
     expect(job('Brookefield - 2400 Cluette Dr - Raleigh, NC - 27615', [])?.country).toBe('US');
     expect(job('Village at Midtown - 320 Stanton Rd - Mobile, AL - 36617', [])?.country).toBe('US');
   });
+
+  it('uses resolveJobPlace US-wins semantics across semicolon secondary locations and offices', () => {
+    const secUs = job('London, UK; New York, NY', []);
+    expect(secUs?.country).toBe('US');
+    expect(secUs?.region).toBe('NY');
+    expect(secUs?.city).toBe('New York');
+
+    const foreignPair = job('London, UK; Paris, France', []);
+    expect(foreignPair?.country).toBe('GB');
+
+    const remoteWithUsOffice = job('Remote', ['Toronto, Canada', 'New York, NY']);
+    expect(remoteWithUsOffice?.country).toBe('US');
+    expect(remoteWithUsOffice?.region).toBe('NY');
+    expect(remoteWithUsOffice?.city).toBe('New York');
+  });
 });

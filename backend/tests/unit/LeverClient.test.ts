@@ -128,7 +128,9 @@ describe('LeverClient & normalizeLeverJob (BF-024)', () => {
         { location: 'London, United Kingdom' },
       ]);
       expect(norm.raw.secondaryLocations).toEqual(norm.secondaryLocations);
-      expect(norm.country).toBe('SE');
+      expect(norm.country).toBe('US');
+      expect(norm.region).toBe('NY');
+      expect(norm.city).toBe('New York');
       expect(norm.workplaceType).toBe('Remote');
       expect(norm.isRemote).toBe(true);
       expect(norm.employmentType).toBe('FullTime');
@@ -298,6 +300,52 @@ describe('LeverClient & normalizeLeverJob (BF-024)', () => {
       )!;
       expect(norm.jobUrl).toBe('https://jobs.lever.co/1840%26Company/job-99');
       expect(norm.applyUrl).toBe('https://jobs.lever.co/1840%26Company/job-99/apply');
+    });
+
+    it('applies resolveJobPlace across primary, allLocations, and explicit country (L3)', () => {
+      const usSecondary = normalizeLeverJob(
+        {
+          id: 'loc-1',
+          text: 'Engineer',
+          categories: { location: 'London, UK', allLocations: ['London, UK', 'New York, NY'] },
+        },
+        matchRef
+      );
+      expect(usSecondary?.country).toBe('US');
+      expect(usSecondary?.region).toBe('NY');
+      expect(usSecondary?.city).toBe('New York');
+
+      const nonUsSecondary = normalizeLeverJob(
+        {
+          id: 'loc-2',
+          text: 'Engineer',
+          categories: { location: 'London, UK', allLocations: ['London, UK', 'Paris, France'] },
+        },
+        matchRef
+      );
+      expect(nonUsSecondary?.country).toBe('GB');
+
+      const textContradictsExplicit = normalizeLeverJob(
+        {
+          id: 'loc-3',
+          text: 'Engineer',
+          country: 'US',
+          categories: { location: 'Toronto, ON', allLocations: ['Toronto, ON'] },
+        },
+        matchRef
+      );
+      expect(textContradictsExplicit?.country).toBe('CA');
+
+      const explicitFillsRemote = normalizeLeverJob(
+        {
+          id: 'loc-4',
+          text: 'Engineer',
+          country: 'US',
+          categories: { location: 'Remote', allLocations: ['Remote'] },
+        },
+        matchRef
+      );
+      expect(explicitFillsRemote?.country).toBe('US');
     });
   });
 

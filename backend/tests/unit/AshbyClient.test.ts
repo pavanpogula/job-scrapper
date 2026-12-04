@@ -6,11 +6,13 @@
 
 import axios from 'axios';
 import {
+    AshbyJob,
     extractSalary,
     fetchAshbyBoardWithFallback,
     fetchFromAshbyGraphQL,
     isRetryableError
 } from '../../src/lib/AshbyClient';
+import { normalizeAshbyJob } from '../../src/lib/ats/AshbyAtsClient';
 
 jest.mock('axios');
 const mockedAxios = axios as jest.Mocked<typeof axios>;
@@ -385,6 +387,66 @@ describe('AshbyClient Unit Tests', () => {
             expect(result.rateLimited).toBe(true);
 
             jest.useRealTimers();
+        });
+    });
+
+    describe('normalizeAshbyJob resolveJobPlace integration (L3)', () => {
+        const baseAshbyJob = (id: string, overrides: Partial<AshbyJob>): AshbyJob => ({
+            id,
+            title: 'Engineer',
+            department: 'Engineering',
+            location: '',
+            employmentType: 'FullTime',
+            isRemote: false,
+            jobUrl: `https://jobs.ashbyhq.com/co/${id}`,
+            applyUrl: `https://jobs.ashbyhq.com/co/${id}/application`,
+            ...overrides,
+        });
+
+        it('resolves free-text locations when postalAddress is absent', () => {
+            const deJob = normalizeAshbyJob(baseAshbyJob('a1', { location: 'Berlin, Germany' }), 'co');
+            expect(deJob?.country).toBe('DE');
+            expect(deJob?.city).toBe('Berlin');
+
+            const usJob = normalizeAshbyJob(baseAshbyJob('a2', { location: 'United States' }), 'co');
+            expect(usJob?.country).toBe('US');
+        });
+
+        it('lets US secondaryLocations override non-US postalAddress while keeping US postal region and city', () => {
+            const caWithUsSecondary = normalizeAshbyJob(
+                baseAshbyJob('a3', {
+                    location: 'Toronto, ON',
+                    secondaryLocations: [{ location: 'New York, NY' }],
+                    address: {
+                        postalAddress: {
+                            addressCountry: 'CA',
+                            addressRegion: 'ON',
+                            addressLocality: 'Toronto',
+                        },
+                    },
+                }),
+                'co'
+            );
+            expect(caWithUsSecondary?.country).toBe('US');
+            expect(caWithUsSecondary?.region).toBe('NY');
+            expect(caWithUsSecondary?.city).toBe('New York');
+
+            const usPostal = normalizeAshbyJob(
+                baseAshbyJob('a4', {
+                    location: 'Remote',
+                    address: {
+                        postalAddress: {
+                            addressCountry: 'US',
+                            addressRegion: 'California',
+                            addressLocality: 'San Francisco',
+                        },
+                    },
+                }),
+                'co'
+            );
+            expect(usPostal?.country).toBe('US');
+            expect(usPostal?.region).toBe('California');
+            expect(usPostal?.city).toBe('San Francisco');
         });
     });
 });
