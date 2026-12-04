@@ -46,6 +46,9 @@ All frontend test commands are executed from the repository root with `npm --pre
 - `src/test/companyJobsTab.test.tsx`: Company Jobs tab reaches every job: real total and "Showing x–y of N", API paging to the last page, in-company search sent to the API (`company` + `search`, page reset), and "10+ locations" for a capped list (ADR-0020).
 - `src/test/companyPage.test.tsx`: Integration tests for `CompanyPage` Overview and Jobs tabs, department grouping, and 404 state (ADR-0020).
 - `src/test/companiesDirectory.test.tsx`: Integration tests for `CompaniesPage` directory, uncropped logos, "Most hiring / A–Z" sort toggle, and `B.O.O.L.E.A.N` header brand mark (ADR-0020).
+- `src/test/jobAttributes.test.ts`: Unit tests for `EXPERIENCE_BUCKETS`, `EXPERIENCE_LABELS`, `CLEARANCE_LABELS`, `CLEARANCE_BADGE_TEXT`, `formatExperienceChip`, `parseExperienceParam`, `parseClearanceParam`, and `serializeExperience` (BF-028).
+- `src/test/attributeFilters.test.tsx`: MSW integration tests for URL synchronization, invalid param ignoring, Experience multi-select pill + facet counts + canonical serialization, Security clearance pill + chip delete, Clear all, empty-facets fallback, keyboard accessibility, and mobile drawer selects (BF-028).
+- `src/test/jobAttributeBadges.test.tsx`: Component/MSW tests for `<N>+ yrs` and `Clearance required` badges on `JobCard` and `JobDetailPanel` (omitting `null`/`false`) and `SourceBadge` styling parity via `quietBadgeSx` (BF-028).
 
 ### Contract Fixture Parity
 Frontend contract fixtures in `src/test/fixtures/contract/` are mirrored byte-for-byte from backend contract fixtures:

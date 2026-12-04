@@ -36,3 +36,8 @@ This document tracks known issues, technical debt, and pending alignments specif
 - **Location:** `frontend/src/components/`
 - **Impact:** Core components are tested with Vitest + MSW (14 tests in 5 suites), but offline and edge error state handling relies on fallback UI without dedicated unit test cases.
 - **Status:** Planned for post-migration UI test hardening.
+
+### #FE-06: Global facet counts on filter options
+- **Location:** `frontend/src/store/api/jobsApi.ts` (`getFacets`), `frontend/src/components/jobs/JobFiltersBar.tsx`
+- **Impact:** `/v1/facets` takes no query arguments (`getFacets()`), so Experience and Security clearance facet counts reflect global active counts and do not narrow dynamically with other active filters.
+- **Status:** Known limitation (by design per E4 D3).
