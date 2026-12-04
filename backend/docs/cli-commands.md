@@ -27,6 +27,7 @@ parser, so unknown flags are silently ignored and typos (e.g. `--excute`) fall b
 | `npm run enrich:companies [-- --concurrency=N] [-- --limit=N] [-- --force] [-- --sources=s1,s2]` | `../src/utils/EnrichCompanies.ts` | ✅ | — | Ashby / Greenhouse / Lever boards | updates `Company.name`, `Company.logoUrl` & `lastEnrichedAt` | 1 |
 | `npm run enrich:jobs [-- --max-jobs=N\|--all] [-- --budget-min=M] [-- --dry-run] [-- --model-max-calls=N]` | `src/enrichment/EnrichCli.ts` | ✅ | — | — | updates `Job` attribute columns via raw SQL (`updatedAt` untouched) + `output/latest-enrich.json` & `output/reports/<YYYY-MM>/enrich-<runId>.json` | 1 |
 | `npm run verify` | `../src/utils/Verify.ts` | ✅ | — | — | read-only (console report) | 1 |
+| `npm run audit:location` | `src/utils/LocationAuditCli.ts` | ✅ (read) | — | — | read-only (Markdown tables to stdout + `$GITHUB_STEP_SUMMARY`) | 1 |
 | `npm run api:start` | `../src/api/Server.ts` | ✅ | — | — | HTTP server on port 3001 with rate limiting and static UI serving | 1 |
 | `npm run prisma:studio` | Prisma CLI (`npx prisma studio`) | ✅ | — | — | GUI (can edit rows) | — |
 | `npm run docs:generate` | `../scripts/GenerateDocs.ts` | — | — | — | `backend/docs/project-explorer.html` | 0 (`.catch(console.error)`) |
@@ -245,6 +246,23 @@ Interactive `readline` loop (`Select an option [1-8]`). Runs on import (no `requ
 - Top 5 `USD` salaries (`salaryMax desc`) with location.
 - Final line: `✅ Database Integrity Check PASSED (0 data errors)` or `⚠️ Database Integrity Issues Detected`
   (exit code is 0 either way; 1 only on exceptions).
+
+### `npm run audit:location` — `src/utils/LocationAuditCli.ts`
+- **Strictly read-only location and country audit:** runs one aggregate `SELECT ... GROUP BY` query (`fetchLocationGroups`) over `Job.active = true AND Job.isListed = true`, joins `"Location"` on `locationId`, performs zero writes, and prints aggregate Markdown tables to stdout while appending them to `$GITHUB_STEP_SUMMARY` when set.
+- **Privacy & safety:** prints only aggregate counts and location strings (never job titles, descriptions, URLs, company slugs, or IDs), escapes `|` inside table cells, and redacts database URLs before printing any error to stderr (exits `1`).
+- **Tables produced:**
+  * Summary counts & shares (`Active listed jobs`, `Country = US`, `Country = null`, `Remote with null country`, `Suspect US`).
+  * `By country (top 25 + null)`: top 25 non-null ISO country counts followed by `(null)`.
+  * `Null country by source`: null-country job counts grouped by ATS `source`.
+  * `Top null-country locations`: top 40 `(location, source, isRemote)` combinations where `country` is `NULL`.
+  * `Suspect US`: top 30 `country = 'US'` location strings that lack a US text marker (`US_TEXT_REGEX`) and 5-digit ZIP code, and end in an ISO-colliding state code (`AMBIGUOUS_STATE_CODES`, e.g. `IL`, `DE`, `CO`, `IN`, `CA`, `GA`) or `Georgia`.
+  * `Remote flag vs workplaceType mismatch`: counts grouped by `(isRemote, workplaceType)` where `isRemote` and `workplaceType === 'Remote'` disagree.
+- **Production vs local:** In production, run **Actions → Daily scrape → Run workflow → `location_audit` = true** (all scrape, classify, and enrichment steps are skipped). For local testing, export and guard a localhost DB URL in the same shell:
+  ```bash
+  export DATABASE_URL='postgresql://test:test@localhost:5432/loc_test?schema=public'
+  case "$DATABASE_URL" in *localhost*|*127.0.0.1*) ;; *) echo "not local" >&2; exit 1;; esac
+  npm --prefix backend run audit:location
+  ```
 
 ### `npm run docs:generate` — `scripts/GenerateDocs.ts`
 - Recursively scans the **whole project root** for `*.ts` (not `*.d.ts`) and `*.prisma`, excluding the directories

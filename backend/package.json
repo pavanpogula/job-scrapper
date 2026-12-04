@@ -36,6 +36,7 @@
     "report:classify": "npx ts-node src/utils/ReportClassifyCli.ts",
     "report:install-fixture": "npx ts-node src/utils/InstallReportFixture.ts",
     "verify": "npx ts-node src/utils/Verify.ts",
+    "audit:location": "npx ts-node src/utils/LocationAuditCli.ts",
     "cache:publish": "npx ts-node src/cache/CacheCli.ts publish",
     "cache:status": "npx ts-node src/cache/CacheCli.ts status",
     "cache:purge-legacy": "npx ts-node src/cache/CacheCli.ts purge-legacy",
