@@ -1,0 +1,145 @@
+/**
+ * REFERENCE ONLY (not compiled, lives in docs as .txt). Behaviour reference for L3 (docs/plans/location-country/L3-us-first-places.md).
+ * Prototype of the new parsePlace rules and resolveJobPlace, run on 2026-12-04 against all 138 golden rows of backend/tests/fixtures/place-golden.json
+ * (0 regressions, the 18 pending L3 rows all fixed) and the 49 rows in L3-new-golden-rows.json (all pass), plus a 20,000-string fuzz (no throw, no slow input).
+ * Port it into backend/src/lib/ats/place.ts as real code: JSDoc on every function, no `any`, the existing parsePlace body kept where unchanged,
+ * data tables in a separate module (nonUsCities.ts), `parsePlace2` is `parsePlace`, and placeScope here replaces the L2 placeScope (adds `amer`, `distributed`).
+ */
+import { toIsoCountry } from '../Country';
+import { sanitizeText } from '../Sanitizer';
+import { US_STATE_CODE_SET, US_TEXT_REGEX } from './place';
+
+const US_STATE_NAMES = ['alabama','alaska','arizona','arkansas','california','colorado','connecticut','delaware','district of columbia','florida','georgia','hawaii','idaho','illinois','indiana','iowa','kansas','kentucky','louisiana','maine','maryland','massachusetts','michigan','minnesota','mississippi','missouri','montana','nebraska','nevada','new hampshire','new jersey','new mexico','new york','north carolina','north dakota','ohio','oklahoma','oregon','pennsylvania','rhode island','south carolina','south dakota','tennessee','texas','utah','vermont','virginia','washington','west virginia','wisconsin','wyoming'];
+const US_STATE_NAME_SET = new Set(US_STATE_NAMES);
+const CA_PROVINCE_CODE_SET = new Set(['AB','BC','MB','NB','NL','NS','NT','NU','ON','PE','QC','SK','YT']);
+const US_MARKER_REGEX = /^(?:us|usa|u\.s\.a?\.?|united states)$/i;
+
+// ---- new data ----
+const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[-_.]/g, ' ').replace(/\s+/g, ' ').trim();
+const NON_US_CITY_BY_CODE: Record<string, { country: string; cities: ReadonlySet<string> }> = {
+  IN: { country: 'IN', cities: new Set(['bengaluru','bangalore','hyderabad','delhi','new delhi','gurugram','gurgaon','mumbai','pune','noida','chennai','kolkata','ahmedabad','jaipur','kochi']) },
+  DE: { country: 'DE', cities: new Set(['stuttgart','berlin','munich','hamburg','frankfurt','cologne','dusseldorf','nuremberg']) },
+  IL: { country: 'IL', cities: new Set(['tel aviv','jerusalem','haifa','herzliya','ramat gan','petah tikva','rehovot']) },
+  CO: { country: 'CO', cities: new Set(['bogota','medellin','cali','barranquilla','cartagena']) },
+  GEORGIA: { country: 'GE', cities: new Set(['tbilisi','batumi']) },
+  CA: { country: 'CA', cities: new Set(['toronto','montreal','calgary','edmonton','mississauga','winnipeg']) },
+};
+function foreignHit(city: string | undefined, part: string) {
+  if (!city) return null;
+  const key = part.toLowerCase() === 'georgia' ? 'GEORGIA' : part;
+  const e = NON_US_CITY_BY_CODE[key];
+  return e && e.cities.has(fold(city)) ? e.country : null;
+}
+const US_CITY_LIST: Record<string, [string | null, string]> = {
+  'san francisco': ['San Francisco', 'CA'], 'san francisco bay area': [null, 'CA'], chicago: ['Chicago', 'IL'], 'new york city': ['New York City', 'NY'],
+  austin: ['Austin', 'TX'], 'los angeles': ['Los Angeles', 'CA'], houston: ['Houston', 'TX'], seattle: ['Seattle', 'WA'], boston: ['Boston', 'MA'], emeryville: ['Emeryville', 'CA'],
+};
+const PREFIX_BLOCKED = new Set(['CA', 'CO', 'DE', 'IL', 'IN']);
+
+function normalise(raw: string): string {
+  let t = sanitizeText(raw).replace(/_/g, ' ');
+  // qualifiers in parentheses
+  t = t.replace(/\s*\((?:headquarters|hq|hybrid|remote|onsite|on-site|office|preferred)\)/gi, '');
+  // office/HQ prefix with company: keep last dash segment
+  if (/\b(?:hq|office|headquarters)\b/i.test(t) && /\s[-–]\s/.test(t)) t = t.split(/\s+[-–]\s+/).pop() ?? t;
+  t = t.replace(/\b(?:HQ|Headquarters|Office)\b/gi, ' ').replace(/(\b[A-Z]{2})\s+preferred\b/g, '$1');
+  t = t.replace(/\bWashington,?\s*D\.?C\.?(?=$|[\s,])/g, 'Washington, DC').replace(/,\s*D\.C\.?(?=$|[\s,])/g, ', DC');
+  t = t.replace(/\s+/g, ' ').trim();
+  // US prefixes
+  let m = t.match(/^US\s*[-–]\s*([A-Z]{2})\s*[-–]\s*(.+)$/);
+  if (m && US_STATE_CODE_SET.has(m[1])) t = `${m[2]}, ${m[1]}`;
+  else if ((m = t.match(/^US\s*[-–]\s*(.+)$/))) t = `${m[1]}, US`;
+  else if ((m = t.match(/^([A-Z]{2})\s*[-]\s*([A-Za-z].*)$/)) && US_STATE_CODE_SET.has(m[1]) && !PREFIX_BLOCKED.has(m[1])) t = `${m[2]}, ${m[1]}`;
+  else if ((m = t.match(/^([A-Z]{2}) ([A-Z][a-z].*)$/)) && US_STATE_CODE_SET.has(m[1]) && !PREFIX_BLOCKED.has(m[1]) && /^AZ Mesa|^[A-Z]{2} [A-Z]/.test(t) && raw.includes('_')) t = `${m[2]}, ${m[1]}`;
+  // City - State name
+  m = t.match(/^(.+?)\s+[-–]\s+([A-Za-z ]+)$/);
+  if (m && US_STATE_NAME_SET.has(m[2].toLowerCase())) t = `${m[1]}, ${m[2]}`;
+  // Remote <Country>
+  m = t.match(/^remote\s+([A-Za-z .]+)$/i);
+  if (m && toIsoCountry(m[1])) t = m[1];
+  // trailing (Country)
+  m = t.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
+  if (m && m[1] && toIsoCountry(m[2])) t = `${m[1]}, ${m[2]}`;
+  return t;
+}
+
+export function parsePlace2(text: string | null | undefined) {
+  const empty = { postal: null as any, country: null as string | null, region: null as string | null, city: null as string | null, scope: placeScope(text, null) };
+  if (typeof text !== 'string') return empty;
+  const norm = normalise(text);
+  const parts = norm.split(',').map((p) => sanitizeText(p).replace(/^remote\s*[-–:(]\s*/i, '').replace(/\)$/, '').replace(/\s*[-–]?\s*\b\d{5}(?:-\d{4})?\s*$/, '').replace(/[\s.,–-]+$/, '').trim())
+    .filter((p) => p.length > 0 && p.toLowerCase() !== 'n/a')
+    .flatMap((p) => { const m = p.match(/^(.+?)\s+([A-Z]{2})$/); return m && (US_STATE_CODE_SET.has(m[2]) || CA_PROVINCE_CODE_SET.has(m[2])) ? [m[1], m[2]] : [p]; });
+  if (parts.length === 0) return empty;
+  let country: string | null = null, region: string | null = null, countryIdx = -1, denied = false;
+  for (let i = parts.length - 1; i >= 0; i--) {
+    const part = parts[i];
+    if (/\bremote\b/i.test(part) && i > 0) continue;
+    const afterUsMarker = i > 0 && US_MARKER_REGEX.test(parts[i - 1]);
+    const isState = US_STATE_CODE_SET.has(part) || ((parts.length <= 2 || i < parts.length - 1 || afterUsMarker) && US_STATE_NAME_SET.has(part.toLowerCase()));
+    if (isState) {
+      const f = foreignHit(parts[i - 1], part);
+      if (f) { country = f; countryIdx = i; denied = true; break; }
+      country = 'US'; region = part; countryIdx = i; break;
+    }
+    if (CA_PROVINCE_CODE_SET.has(part)) { country = 'CA'; region = part; countryIdx = i; break; }
+    const iso = toIsoCountry(part) ?? toIsoCountry(part.split(/\s+[-–]\s+/)[0]) ?? toIsoCountry(part.split(/\s*\/\s*/).pop());
+    if (iso) { country = iso; countryIdx = i; break; }
+    if (/\bremote\b/i.test(part)) continue;
+    break;
+  }
+  if (countryIdx === -1) {
+    const whole = fold(norm);
+    const city = US_CITY_LIST[whole];
+    if (city) return { postal: { addressCountry: 'US', addressRegion: city[1], ...(city[0] ? { addressLocality: city[0] } : {}) }, country: 'US', region: city[1], city: city[0], scope: 'country' as const };
+    const tokens = [...norm.matchAll(/(?:^|,\s*)([A-Z]{2})(?=\s*(?:,|$))/g)].map((m) => m[1]).filter((c) => US_STATE_CODE_SET.has(c));
+    if (US_TEXT_REGEX.test(norm) || new Set(tokens).size >= 2) return { postal: { addressCountry: 'US' }, country: 'US', region: null, city: null, scope: 'country' as const };
+    return empty;
+  }
+  const before = parts.slice(0, countryIdx).filter((p) => !/^remote\b/i.test(p) && !US_MARKER_REGEX.test(p));
+  if (!region && before.length >= 2) region = before.slice(1).join(', ');
+  const rawCity = before.length === 0 ? null : region === parts[countryIdx] ? before[before.length - 1] : before[0];
+  let city = rawCity ? (rawCity.split(/\s+[-–]\s+/).pop() ?? rawCity).trim() || null : null;
+  if (country === 'US' && !city && region && !US_STATE_CODE_SET.has(region) === false) { /* keep */ }
+  if (country === 'US' && !city) { const c = US_CITY_LIST[fold(parts[0])]; if (parts.length === 1 && c && c[0]) city = c[0]; }
+  const postal: any = {};
+  if (country) postal.addressCountry = country;
+  if (region) postal.addressRegion = region;
+  if (city) postal.addressLocality = city;
+  return { postal, country, region, city, scope: placeScope(text, country) };
+}
+
+export function placeScope(text: string | null | undefined, country: string | null): 'country' | 'region-group' | 'global' | null {
+  if (country) return 'country';
+  if (typeof text !== 'string') return null;
+  const t = sanitizeText(text).toLowerCase();
+  if (/\b(emea|apac|latam|amer|americas|north america|south america|europe|asia pacific)\b/.test(t)) return 'region-group';
+  if (/\b(worldwide|world wide|global|globally|anywhere|distributed)\b/.test(t) || /^remote$/.test(t)) return 'global';
+  return null;
+}
+
+export interface ResolvedPlace { postal: any; country: string | null; region: string | null; city: string | null; scope: 'country' | 'region-group' | 'global' | null }
+export function resolveJobPlace(input: {
+  primary?: string | null;
+  secondary?: Array<string | null | undefined>;
+  explicitCountry?: string | null;
+  structured?: { country?: string | null; region?: string | null; city?: string | null } | null;
+}): ResolvedPlace {
+  const texts = [input.primary, ...(input.secondary ?? [])].map((t) => parsePlace2(t));
+  const us = texts.find((p) => p.country === 'US');
+  const build = (country: string | null, region: string | null, city: string | null): ResolvedPlace => {
+    const postal: any = {}; if (country) postal.addressCountry = country; if (region) postal.addressRegion = region; if (city) postal.addressLocality = city;
+    return { postal: country || region || city ? postal : null, country, region, city, scope: placeScope(input.primary, country) };
+  };
+  const st = input.structured;
+  if (st && st.country === 'US') return build('US', st.region ?? null, st.city ?? null);
+  if (us) return us as ResolvedPlace;
+  const first = texts.find((p) => p.country);
+  if (st && st.country) return build(st.country, st.region ?? null, st.city ?? null);
+  const explicit = input.explicitCountry ?? null;
+  if (explicit) {
+    if (first && first.country !== explicit) return first as ResolvedPlace;
+    return build(explicit, first?.region ?? null, first?.city ?? null);
+  }
+  return (first ?? texts[0] ?? build(null, null, null)) as ResolvedPlace;
+}

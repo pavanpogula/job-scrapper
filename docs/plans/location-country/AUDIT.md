@@ -158,3 +158,75 @@ Run: GitHub **Daily scrape** dispatch with `location_audit`, `main` @ `27cf262` 
 - G10 returns to scope (L3), source of the mismatch to be broken down by audit v2 (L2).
 - G7 guard stays conservative and is designed after audit v2 shows the real tail.
 - L2 gets an "audit v2" task so one PR delivers both the golden set and the missing numbers.
+
+---
+
+# Audit v2 (second run, 2026-12-04, `main` @ `1cdafda`, PR #67)
+
+Same live data as the first run (headline counts identical: 181,103 active listed jobs, 113,192 US, 12,573 null country, 29,856 "suspect US"). The new tables, summarised (the full text lives in the GitHub run `47278736370` summary and is not stored here):
+
+## Raw numbers (new tables)
+
+### Suspect US by code (all 27 codes; top shown)
+
+| Code | Jobs | Distinct locations |
+| --- | ---: | ---: |
+| CA | 11104 | 406 |
+| VA | 2200 | 130 |
+| MA | 2168 | 170 |
+| IL | 1726 | 186 |
+| CO | 1460 | 73 |
+| PA | 1376 | 209 |
+| MD | 1167 | 108 |
+| NC | 1122 | 123 |
+| GA | 1119 | 153 |
+| TN | 1045 | 149 |
+| AZ | 707 | 56 |
+| IN | 545 | 88 |
+| Georgia (name) | 407 | 36 |
+| DE | 146 | 17 |
+
+### Suspect US with a known non-US city (seed list, name only): 25 jobs
+
+| Location | Source | Jobs |
+| --- | --- | ---: |
+| Bengaluru, IN | GREENHOUSE | 7 |
+| Hyderabad, IN | GREENHOUSE | 5 |
+| Stuttgart, DE | GREENHOUSE | 5 |
+| Delhi, IN | GREENHOUSE | 3 |
+| Hamburg, PA | LEVER | 2 (**a real US town: false positive of a name-only list**) |
+| Munich, DE | GREENHOUSE | 2 |
+| Gurugram, IN | GREENHOUSE | 1 |
+
+### Foreign-dominant codes, read in full
+
+- **CO (73 locations, 1,460 jobs):** every location is a Colorado place (Denver, Boulder, Colorado Springs, Peterson SFB …). **No Bogota/Medellin.**
+- **DE (17 locations, 146 jobs):** Delaware places plus `Stuttgart, DE` 5, `Berlin, DE` 4, `Munich, DE` 2 (11 jobs, Germany).
+- **IL (186 locations, 1,726 jobs):** Illinois places plus `Tel-Aviv, IL` 2 (note the hyphen; 36 rarer locations were cut at the 150-row cap).
+- **IN (88 locations, 545 jobs):** Indiana places plus `Bengaluru, IN` 7, `Hyderabad, IN` 5, `Delhi, IN` 3, `Gurugram, IN` 1 (16 jobs, India). `Peru, IN` is Peru, Indiana (US). `Remote, IN` (1) is ambiguous.
+- **Georgia (36 locations, 407 jobs):** all Georgia, USA. **No Tbilisi.**
+
+### Remote mismatch by source (9,105 jobs)
+
+| Source | isRemote | workplaceType | Jobs |
+| --- | --- | --- | ---: |
+| ASHBY | true | Hybrid | 8465 |
+| ASHBY | true | (null) | 392 |
+| LEVER | true | Hybrid | 172 |
+| LEVER | true | OnSite | 47 |
+| ASHBY | true | OnSite | 15 |
+| GREENHOUSE | true | Hybrid | 12 |
+| GREENHOUSE | true | OnSite | 2 |
+
+Locations are plain cities (`San Francisco` 1,190, `London` 623, `New York` 333, `Tokyo, Japan` 128 …), not strings containing "remote".
+
+### Top null-country locations (120 rows): new US-resolvable strings
+
+`Houston` 33, `Boston - Massachusetts` 32, `New York, NY (Hybrid)` 30, `AZ_Mesa_HQ` 25, `WA-Bellevue` 19, `NY, DC, Oakland` 19, `Betterment HQ - New York City` 21, `Office - Chicago` 17, `New York Office` 23, `San Francisco Bay Area` 23, `Emeryville` 17, `Seattle` (Lever) 17, `Washington, D.C.` 17, `Atlanta, GA preferred, Remote` 16, `Remote (US)` (Ashby) 22, `United States` (Ashby) 40 + 22. Country-name patterns: `Remote Canada` 94, `Canada (Remote)` 36, `Toronto, ON (Canada)` 31, `Remote UK` 34, `United Kingdom (Remote)` 25, `Brazil (Remote)` 23, `Germany (Remote)` 23, `Remote Germany` 22, `Remote Poland` 22, `Remote France` 17, `Remote Spain` 28, `Munich (Germany)` 17. Region-group / global: `AMER` 32, `North America` 32, `LATAM` 19, `APAC` 17, `Home Based - APAC` 18, `Remote - Europe` 26, `Europe` 16, `Global` 16, `Distributed` 27, `Remote - Global` 20.
+
+## Corrections to the first findings
+
+1. **False US is tiny.** Known false-US jobs: **25** (`Tel Aviv`/`Munich`/`Stuttgart`/`Bengaluru`/`Hyderabad`/`Delhi`/`Gurugram` + the 2 `Hamburg, PA` false positives), i.e. 0.014% of 181,103. The foreign-dominant codes were read in full and `Bogota`, `Medellin`, `Tbilisi` do not occur. The first-run suspicion that 29,856 rows were at risk was wrong; the guard is worth a small, pair-based deny-list, not more. Unknown tail: codes `CA` (406 locations), `VA`, `MA`, `PA` were not listed in full; accepted, size unknowable without a gazetteer.
+2. **A name-only city list is wrong.** `Hamburg, PA` is real. The deny-list must be keyed by **(city, code)**: a city is foreign only with the code of its own country (`Bengaluru` + `IN`, `Stuttgart` + `DE`, `Tel Aviv` + `IL`).
+3. **G10 was mis-diagnosed.** `isRemote` is **not** wrong because of the substring `remote`: 97% of the 9,105 mismatches are Ashby, where the API's own `isRemote` flag is `true` for Hybrid jobs (`San Francisco`, `London`, `New York`). Changing the stored value would alter `contentHash` for about 8,900 Ashby rows (Ashby has no `_normVersion` shield) and stamp them `detected`. **Decision: do not change stored `isRemote`.** The API's remote filter and the DTO use an *effective* remote (`workplaceType = 'Remote'`, or `isRemote` when `workplaceType` is null), added in the L5 API addendum.
+4. **US-resolvable null-country jobs** that rules can recover: about 1,320 in the top 120 rows alone (city-only 800, state-in-text patterns 313, multi-location 80, `United States` / `Remote (US)` / `Remote (United States | Canada)` 127), more in the tail. The rest (global `Remote` 2,183, region groups, non-US cities) is for L4.

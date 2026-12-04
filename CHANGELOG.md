@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **docs(plan)**: Audit v2 results, plan corrections and the L3 prompt.
+  - Root cause: the second location audit showed the first plan's two biggest risks were mis-sized: only 25 jobs (0.014%) are false US, so a rule that nulls bare ambiguous codes would delete about 29,000 real US jobs for nothing, and `isRemote` disagrees with `workplaceType` for 9,105 jobs because Ashby's own API flag is true for Hybrid jobs (not because of the `remote` substring), so changing the stored value would alter `contentHash` for about 8,900 rows.
+  - Changes: `AUDIT.md` audit v2 section and corrections; `00-PLAN.md` G7 (pair-based deny-list), G10 (read-time effective remote in L5, not in the scraper), L3 scope and L5 bullet; `L3-us-first-places.md` with a verified reference implementation (`L3-place-reference.ts.txt`) and 49 new golden rows (`L3-new-golden-rows.json`); `ROADMAP-filters.md` marks L2 done.
+  - Tests: none (docs only); the reference passed all 138 existing golden rows with 0 regressions, fixed the 18 pending rows, passed the 49 new rows and a 20,000-string fuzz.
+  - Docs: this entry, `AUDIT.md`, `00-PLAN.md`, `ROADMAP-filters.md`, `docs/README.md`.
+
 - **feat(location)**: Place golden set (`place-golden.json`), additive `PlaceScope`/`placeScope`, and `audit:location` v2.
   - Root cause: `parsePlace` behaviour had no golden regression fixture covering ambiguous state codes, multi-part strings, or region/global scopes, and audit v1 could not distinguish genuine US cities from foreign-city collisions or isolate `isRemote` vs `workplaceType` mismatch sources.
   - Changes: Moved `docs/plans/location-country/L2-place-golden.seed.json` to `backend/tests/fixtures/place-golden.json` and added 15 passing `us-city-state` rows (138 total: 18 `L3` pending, 2 `deferred`); exported `PlaceScope` and `placeScope` on `parsePlace` in `backend/src/lib/ats/place.ts` (additive only, unchanged `country`/`region`/`city`/`postal` and unconsumed by normalizers); added 48-city `NON_US_CITY_SEED` (`backend/src/lib/ats/nonUsCities.ts`) and extended `summarizeLocationGroups`/`formatLocationAudit` in `backend/src/utils/LocationAudit.ts` (`topNullCountryLocations` 120 cap + 5 new audit v2 tables, keeping `fetchLocationGroups` read-only SQL unchanged).
