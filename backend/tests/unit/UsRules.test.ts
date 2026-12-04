@@ -242,6 +242,16 @@ const EXTRA_NEAR_MISSES: RuleCase[] = [
     descriptionPlain: '',
     expectedVerdict: null,
   },
+  {
+    label: 'near-miss-12: lowercase pronoun "Remote, us"',
+    location: 'Remote, us',
+    expectedVerdict: null,
+  },
+  {
+    label: 'near-miss-13: lowercase pronoun "must be located in us"',
+    descriptionPlain: 'Applicants must be located in us to qualify.',
+    expectedVerdict: null,
+  },
 ];
 
 const ALL_CASES: RuleCase[] = [...REFERENCE_CASES, ...EXTRA_POSITIVES, ...EXTRA_NEAR_MISSES];

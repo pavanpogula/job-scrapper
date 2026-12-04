@@ -34,7 +34,8 @@ const MIN_EVIDENCE_CHARS = 6;
 const MAX_MATCH_EVIDENCE_CHARS = 300;
 const MAX_STORED_EVIDENCE_CHARS = 200;
 
-const US_EVIDENCE_CUE_RE = /\b(?:U\.?S\.?A?\.?|United States)(?![\w-])/i;
+const US_ABBREV_CUE_RE = /\b(?:U\.S\.(?:A\.?)?|USA|US)(?![\w-])/;
+const US_NAME_CUE_RE = /\bUnited States(?![\w-])/i;
 const WORLDWIDE_EVIDENCE_CUE_RE =
   /\b(?:anywhere|worldwide|world-wide|globally|any country|all countries)\b/i;
 const NOT_US_RESTRICTION_RE =
@@ -69,7 +70,11 @@ function matchesNormalizedPosting(haystack: string, rawEvidence: string): boolea
  */
 function satisfiesVerdictCue(verdict: Exclude<UsVerdict, 'unclear'>, trimmedEvidence: string): boolean {
   if (verdict === 'us') {
-    return parsePlace(trimmedEvidence).country === 'US' || US_EVIDENCE_CUE_RE.test(trimmedEvidence);
+    return (
+      parsePlace(trimmedEvidence).country === 'US' ||
+      US_ABBREV_CUE_RE.test(trimmedEvidence) ||
+      US_NAME_CUE_RE.test(trimmedEvidence)
+    );
   }
   if (verdict === 'worldwide') {
     return WORLDWIDE_EVIDENCE_CUE_RE.test(trimmedEvidence);

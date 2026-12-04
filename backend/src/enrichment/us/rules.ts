@@ -17,7 +17,7 @@ export interface UsRuleMatch {
 
 const MAX_EVIDENCE_CHARS = 200;
 
-const US_ENTITY = String.raw`(?:U\.?S\.?A?\.?|United States(?: of America)?)`;
+const US_ENTITY = String.raw`(?:(?-i:U\.S\.(?:A\.?)?|USA|US)|United States(?: of America)?)`;
 const NEGATION_RE = /\b(?:not|cannot|can't|unable|outside|excluding|except|ineligible|no longer)\b/i;
 
 const US_PATTERNS: ReadonlyArray<RegExp> = [

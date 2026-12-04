@@ -29,8 +29,9 @@ export const US_RESPONSE_SCHEMA: Record<string, unknown> = {
   },
 };
 
-const US_CUE_LINE_RE =
-  /(?:remote|hybrid|on-site|onsite|location|relocat|eligib|authori[sz]ation|based in|reside|time zone|timezone|United States|U\.S\.|\bUS\b|Canada|Europe|EMEA|APAC|worldwide|anywhere)/i;
+const US_CUE_LINE_CI_RE =
+  /(?:remote|hybrid|on-site|onsite|location|relocat|eligib|authori[sz]ation|based in|reside|time zone|timezone|United States|Canada|Europe|EMEA|APAC|worldwide|anywhere)/i;
+const US_CUE_LINE_CS_RE = /(?:U\.S\.|\bUSA?\b)/;
 
 export interface UsPromptInput {
   title: string;
@@ -57,7 +58,7 @@ export function trimDescriptionForUs(
   let usedLen = head.length;
 
   for (const line of tailLines) {
-    if (!US_CUE_LINE_RE.test(line)) {
+    if (!US_CUE_LINE_CI_RE.test(line) && !US_CUE_LINE_CS_RE.test(line)) {
       continue;
     }
     const separatorLen = 1;

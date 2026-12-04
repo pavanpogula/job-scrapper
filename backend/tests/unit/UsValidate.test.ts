@@ -408,6 +408,78 @@ const VALIDATION_CASES: ValidateCase[] = [
       downgraded: false,
     },
   },
+  {
+    label: 'us quote containing only lowercase pronoun "us" (Join us...) downgrades to unclear',
+    input: {
+      title: 'Product Engineer',
+      locationName: 'Remote',
+      descriptionPlain: 'Join us in building the future of work.',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: 'Join us in building the future of work.',
+    },
+    expected: {
+      eligible: null,
+      confidence: 'low',
+      evidence: null,
+      downgraded: true,
+    },
+  },
+  {
+    label: 'us quote containing only lowercase pronoun "us" (Contact us...) downgrades to unclear',
+    input: {
+      title: 'Product Engineer',
+      locationName: 'Remote',
+      descriptionPlain: 'Contact us to learn more about this role.',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: 'Contact us to learn more',
+    },
+    expected: {
+      eligible: null,
+      confidence: 'low',
+      evidence: null,
+      downgraded: true,
+    },
+  },
+  {
+    label: 'valid us verdict with uppercase Remote (US)',
+    input: {
+      title: 'Backend Engineer',
+      locationName: 'Remote (US)',
+      descriptionPlain: 'Build distributed services.',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: 'Remote (US)',
+    },
+    expected: {
+      eligible: true,
+      confidence: 'high',
+      evidence: 'Remote (US)',
+      downgraded: false,
+    },
+  },
+  {
+    label: 'valid us verdict with lowercase "united states"',
+    input: {
+      title: 'Backend Engineer',
+      locationName: 'Remote',
+      descriptionPlain: 'open to candidates in the united states',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: 'open to candidates in the united states',
+    },
+    expected: {
+      eligible: true,
+      confidence: 'high',
+      evidence: 'open to candidates in the united states',
+      downgraded: false,
+    },
+  },
 ];
 
 describe('validateUsAnswer (L4)', () => {
@@ -456,6 +528,16 @@ describe('US prompt helpers (L4)', () => {
     const idx2 = trimmed.indexOf(cue2);
     expect(idx1).toBeGreaterThan(-1);
     expect(idx2).toBeGreaterThan(idx1);
+  });
+
+  it('does not treat lowercase pronoun "us" lines as cue lines when trimming', () => {
+    const head = 'Header overview. '.padEnd(1550, 'a');
+    const filler = 'Collaborate closely across product design and telemetry. '.repeat(12);
+    const pronounLine = 'Join us to build modern developer tools.';
+    const abbrevLine = 'Open to US engineering candidates.';
+    const trimmed = trimDescriptionForUs([head, filler, pronounLine, abbrevLine].join('\n'), 2000);
+    expect(trimmed).not.toContain(pronounLine);
+    expect(trimmed).toContain(abbrevLine);
   });
 
   it('formats buildUsUserPrompt with locationName or "none" and workplaceType or "unknown"', () => {
