@@ -65,6 +65,13 @@ on:
         description: 'Read-only location/country audit: run audit:location alone (no scrape, no classify, no enrichment)'
         type: boolean
         default: false
+      us_enrich_backfill:
+        description: 'US eligibility backfill: run enrich:us --all alone (no scrape, no classify, no attribute enrichment); needs GEMINI_ENABLED and a key'
+        type: boolean
+        default: false
+      us_enrich_max_calls:
+        description: 'US backfill only: Gemini call cap, 0 to 20000'
+        default: '3000'
 
 permissions:
   contents: read
@@ -81,8 +88,8 @@ jobs:
     if: vars.SCRAPE_ENABLED != 'false'
     runs-on: ubuntu-24.04
     # Staged run: about 75-80 min expected, about 132 min worst case (setup 5, company enrichment 8, Ashby 15,
-    # Greenhouse 15, Lever 75, classify 2, job attribute enrichment 12). A backfill run (enrich_backfill) is setup 5 +
-    # at most 130. Must stay below the 3-hour cron cadence so runs never overlap (docs/deployment-and-operations.md).
+    # Greenhouse 15, Lever 75, classify 2, attribute + US eligibility enrichment 12-20). Backfill runs (enrich_backfill or
+    # us_enrich_backfill) are setup 5 + at most 130. Must stay below the 3-hour cron cadence (docs/deployment-and-operations.md).
     timeout-minutes: 150
     environment: production
     defaults:
@@ -154,13 +161,13 @@ jobs:
             scrape-history-
 
       - name: Enrich active companies metadata
-        if: (inputs.fixture_report == '' || inputs.fixture_report == null) && (inputs.deactivate_source == '' || inputs.deactivate_source == 'none') && inputs.enrich_backfill != true && inputs.location_audit != true
+        if: (inputs.fixture_report == '' || inputs.fixture_report == null) && (inputs.deactivate_source == '' || inputs.deactivate_source == 'none') && inputs.enrich_backfill != true && inputs.location_audit != true && inputs.us_enrich_backfill != true
         run: npm run enrich:companies -- --sources=$EFFECTIVE_SOURCES
         continue-on-error: true
 
       - name: Run scrape or fixture
         id: scrape
-        if: inputs.enrich_backfill != true && inputs.location_audit != true
+        if: inputs.enrich_backfill != true && inputs.location_audit != true && inputs.us_enrich_backfill != true
         env:
           STAGED_INPUT: ${{ inputs.staged }}
           LEVER_MAX_BOARDS_INPUT: ${{ inputs.lever_max_boards }}
@@ -206,13 +213,13 @@ jobs:
 
       - name: Classify scrape telemetry
         id: classify
-        # A rollback run (deactivate_source), enrich backfill, or location audit skips the scrape, so no report exists and classify would exit 1.
-        if: always() && (inputs.deactivate_source == '' || inputs.deactivate_source == 'none') && inputs.enrich_backfill != true && inputs.location_audit != true
+        # A rollback run (deactivate_source), enrich backfill, US enrich backfill, or location audit skips the scrape, so no report exists and classify would exit 1.
+        if: always() && (inputs.deactivate_source == '' || inputs.deactivate_source == 'none') && inputs.enrich_backfill != true && inputs.location_audit != true && inputs.us_enrich_backfill != true
         run: npm run report:classify -- --github-output "$GITHUB_OUTPUT" --step-summary "$GITHUB_STEP_SUMMARY"
 
       - name: Enrich job attributes
         if: >-
-          vars.ENRICH_ENABLED == 'true' && inputs.enrich_backfill != true && inputs.location_audit != true
+          vars.ENRICH_ENABLED == 'true' && inputs.enrich_backfill != true && inputs.location_audit != true && inputs.us_enrich_backfill != true
           && (inputs.fixture_report == '' || inputs.fixture_report == null)
           && (inputs.deactivate_source == '' || inputs.deactivate_source == 'none')
           && inputs.publish_only != true
@@ -235,8 +242,33 @@ jobs:
           fi
           npm run enrich:jobs -- --budget-min=10 --model-max-calls=$MAX_CALLS
 
+      - name: Enrich US eligibility
+        if: >-
+          vars.US_ENRICH_ENABLED == 'true' && inputs.enrich_backfill != true && inputs.location_audit != true && inputs.us_enrich_backfill != true
+          && (inputs.fixture_report == '' || inputs.fixture_report == null)
+          && (inputs.deactivate_source == '' || inputs.deactivate_source == 'none')
+          && inputs.publish_only != true
+          && (steps.scrape.outputs.exit_code == '0' || steps.scrape.outputs.exit_code == '2')
+        continue-on-error: true
+        timeout-minutes: 15
+        env:
+          GEMINI_MAX_CALLS_VAR: ${{ vars.GEMINI_MAX_CALLS }}
+          GEMINI_ENABLED: ${{ vars.GEMINI_ENABLED }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+        run: |
+          MAX_CALLS=300
+          if [ -n "$GEMINI_MAX_CALLS_VAR" ]; then
+            if printf '%s' "$GEMINI_MAX_CALLS_VAR" | grep -Eq '^[0-9]+$' && [ "$GEMINI_MAX_CALLS_VAR" -le 100000 ]; then
+              MAX_CALLS=$GEMINI_MAX_CALLS_VAR
+            else
+              echo "Invalid GEMINI_MAX_CALLS (0-100000); using 300" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          npm run enrich:us -- --budget-min=10 --model-max-calls=$MAX_CALLS
+
       - name: Backfill job attributes
-        if: inputs.enrich_backfill == true && inputs.location_audit != true
+        if: inputs.enrich_backfill == true && inputs.location_audit != true && inputs.us_enrich_backfill != true
         env:
           ENRICH_BUDGET_INPUT: ${{ inputs.enrich_budget_min }}
           GEMINI_MAX_CALLS_VAR: ${{ vars.GEMINI_MAX_CALLS }}
@@ -258,6 +290,30 @@ jobs:
             fi
           fi
           npm run enrich:jobs -- --all --budget-min=$ENRICH_BUDGET_INPUT --model-max-calls=$MAX_CALLS
+
+      - name: Backfill US eligibility
+        if: inputs.us_enrich_backfill == true && inputs.enrich_backfill != true && inputs.location_audit != true
+        env:
+          ENRICH_BUDGET_INPUT: ${{ inputs.enrich_budget_min }}
+          US_ENRICH_MAX_CALLS_INPUT: ${{ inputs.us_enrich_max_calls }}
+          GEMINI_ENABLED: ${{ vars.GEMINI_ENABLED }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+        timeout-minutes: 140
+        run: |
+          if ! printf '%s' "$ENRICH_BUDGET_INPUT" | grep -Eq '^[0-9]+$' || [ "$ENRICH_BUDGET_INPUT" -lt 1 ] || [ "$ENRICH_BUDGET_INPUT" -gt 130 ]; then
+            echo "Invalid enrich_budget_min (1-130); using 120" >> "$GITHUB_STEP_SUMMARY"
+            ENRICH_BUDGET_INPUT=120
+          fi
+          MAX_CALLS=3000
+          if [ -n "$US_ENRICH_MAX_CALLS_INPUT" ]; then
+            if printf '%s' "$US_ENRICH_MAX_CALLS_INPUT" | grep -Eq '^[0-9]+$' && [ "$US_ENRICH_MAX_CALLS_INPUT" -le 20000 ]; then
+              MAX_CALLS=$US_ENRICH_MAX_CALLS_INPUT
+            else
+              echo "Invalid us_enrich_max_calls (0-20000); using 3000" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          npm run enrich:us -- --all --budget-min=$ENRICH_BUDGET_INPUT --model-max-calls=$MAX_CALLS
 
       - name: Location audit
         if: inputs.location_audit == true
