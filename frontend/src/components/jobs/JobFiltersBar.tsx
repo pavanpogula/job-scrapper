@@ -21,6 +21,8 @@ import {
   FormControl,
   InputLabel,
   Badge,
+  Checkbox,
+  ListItemText,
   useTheme,
   useMediaQuery,
 } from '@mui/material';
@@ -29,8 +31,26 @@ import ClearIcon from '@mui/icons-material/Clear';
 import TuneIcon from '@mui/icons-material/Tune';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import CheckIcon from '@mui/icons-material/Check';
-import { JobsQueryParams, WorkplaceType, EmploymentType, FacetsData, FILTER_SOURCES } from '../../types/api';
-import { formatCountryOption, formatWorkplace, formatEmployment, SOURCE_LABELS, resolveJobSource } from '../../lib/labels';
+import {
+  JobsQueryParams,
+  WorkplaceType,
+  EmploymentType,
+  FacetsData,
+  FILTER_SOURCES,
+  EXPERIENCE_BUCKETS,
+  CLEARANCE_FILTERS,
+  type ExperienceBucket,
+  type ClearanceFilter,
+} from '../../types/api';
+import {
+  formatCountryOption,
+  formatWorkplace,
+  formatEmployment,
+  SOURCE_LABELS,
+  resolveJobSource,
+  EXPERIENCE_LABELS,
+  CLEARANCE_LABELS,
+} from '../../lib/labels';
 
 export interface JobFiltersBarProps {
   filters: JobsQueryParams;
@@ -64,7 +84,14 @@ export const JobFiltersBar: React.FC<JobFiltersBarProps> = ({
   const [dateAnchor, setDateAnchor] = useState<null | HTMLElement>(null);
   const [workplaceAnchor, setWorkplaceAnchor] = useState<null | HTMLElement>(null);
   const [employmentAnchor, setEmploymentAnchor] = useState<null | HTMLElement>(null);
+  const [experienceAnchor, setExperienceAnchor] = useState<null | HTMLElement>(null);
+  const [clearanceAnchor, setClearanceAnchor] = useState<null | HTMLElement>(null);
   const [sortAnchor, setSortAnchor] = useState<null | HTMLElement>(null);
+
+  const selectedExperience: ExperienceBucket[] = EXPERIENCE_BUCKETS.filter((bucket) =>
+    (filters.experience ?? []).includes(bucket)
+  );
+  const selectedClearance: ClearanceFilter | '' = filters.clearance || '';
 
   const handleSearchSubmit = () => {
     const trimmed = searchTerm.trim();
@@ -82,6 +109,8 @@ export const JobFiltersBar: React.FC<JobFiltersBarProps> = ({
     Boolean(filters.country),
     Boolean(filters.workplaceType),
     Boolean(filters.employmentType),
+    selectedExperience.length > 0,
+    Boolean(selectedClearance),
     Boolean(filters.postedWithin),
     Boolean(filters.isRemote),
     Boolean(filters.hasSalary),
@@ -376,6 +405,141 @@ export const JobFiltersBar: React.FC<JobFiltersBarProps> = ({
             </MenuItem>
           </Menu>
 
+          {/* Experience Pill (multi-select) */}
+          <Chip
+            label={
+              selectedExperience.length === 0
+                ? 'Experience'
+                : selectedExperience.length === 1
+                ? `Experience: ${EXPERIENCE_LABELS[selectedExperience[0]]}`
+                : `Experience: ${selectedExperience.length} selected`
+            }
+            onClick={(e) => setExperienceAnchor(e.currentTarget)}
+            onDelete={
+              selectedExperience.length > 0
+                ? () => onUpdateFilters({ experience: [], page: 1 })
+                : undefined
+            }
+            deleteIcon={<ClearIcon fontSize="small" />}
+            color={selectedExperience.length > 0 ? 'primary' : 'default'}
+            variant={selectedExperience.length > 0 ? 'filled' : 'outlined'}
+            icon={<ArrowDropDownIcon />}
+            sx={{ fontWeight: 600, fontSize: '0.8rem' }}
+          />
+          <Menu
+            anchorEl={experienceAnchor}
+            open={Boolean(experienceAnchor)}
+            onClose={() => setExperienceAnchor(null)}
+            slotProps={{ list: { 'aria-label': 'Experience' } }}
+          >
+            {EXPERIENCE_BUCKETS.map((bucket) => {
+              const label = EXPERIENCE_LABELS[bucket];
+              const count = facets?.experience?.[bucket];
+              const checked = selectedExperience.includes(bucket);
+              const ariaLabel =
+                typeof count === 'number' ? `${label}, ${count.toLocaleString()} jobs` : label;
+
+              return (
+                <MenuItem
+                  key={bucket}
+                  role="menuitemcheckbox"
+                  aria-checked={checked}
+                  aria-label={ariaLabel}
+                  onClick={() => {
+                    const nextSet = new Set(selectedExperience);
+                    if (checked) {
+                      nextSet.delete(bucket);
+                    } else {
+                      nextSet.add(bucket);
+                    }
+                    const next = EXPERIENCE_BUCKETS.filter((b) => nextSet.has(b));
+                    onUpdateFilters({ experience: next, page: 1 });
+                  }}
+                >
+                  <Checkbox
+                    size="small"
+                    checked={checked}
+                    disableRipple
+                    slotProps={{ input: { 'aria-hidden': true, tabIndex: -1 } }}
+                    sx={{ p: 0, mr: 1 }}
+                  />
+                  <Box component="span" sx={{ flex: 1, mr: 2 }}>
+                    {label}
+                  </Box>
+                  {typeof count === 'number' && (
+                    <Typography
+                      component="span"
+                      variant="caption"
+                      sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}
+                    >
+                      {count.toLocaleString()}
+                    </Typography>
+                  )}
+                </MenuItem>
+              );
+            })}
+          </Menu>
+
+          {/* Security clearance Pill (single-select) */}
+          <Chip
+            label={
+              selectedClearance
+                ? `Clearance: ${CLEARANCE_LABELS[selectedClearance]}`
+                : 'Security clearance'
+            }
+            onClick={(e) => setClearanceAnchor(e.currentTarget)}
+            onDelete={
+              selectedClearance
+                ? () => onUpdateFilters({ clearance: '', page: 1 })
+                : undefined
+            }
+            deleteIcon={<ClearIcon fontSize="small" />}
+            color={selectedClearance ? 'primary' : 'default'}
+            variant={selectedClearance ? 'filled' : 'outlined'}
+            icon={<ArrowDropDownIcon />}
+            sx={{ fontWeight: 600, fontSize: '0.8rem' }}
+          />
+          <Menu
+            anchorEl={clearanceAnchor}
+            open={Boolean(clearanceAnchor)}
+            onClose={() => setClearanceAnchor(null)}
+            slotProps={{ list: { 'aria-label': 'Security clearance' } }}
+          >
+            {(['', ...CLEARANCE_FILTERS] as const).map((option) => {
+              const label = CLEARANCE_LABELS[option];
+              const count = option ? facets?.clearance?.[option] : undefined;
+              const ariaLabel =
+                option && typeof count === 'number'
+                  ? `${label}, ${count.toLocaleString()} jobs`
+                  : label;
+
+              return (
+                <MenuItem
+                  key={option || 'any'}
+                  selected={selectedClearance === option}
+                  aria-label={ariaLabel}
+                  onClick={() => {
+                    onUpdateFilters({ clearance: option, page: 1 });
+                    setClearanceAnchor(null);
+                  }}
+                >
+                  <Box component="span" sx={{ flex: 1, mr: typeof count === 'number' ? 2 : 0 }}>
+                    {label}
+                  </Box>
+                  {typeof count === 'number' && (
+                    <Typography
+                      component="span"
+                      variant="caption"
+                      sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}
+                    >
+                      {count.toLocaleString()}
+                    </Typography>
+                  )}
+                </MenuItem>
+              );
+            })}
+          </Menu>
+
           {/* Source Pill */}
           <Chip
             label={(() => {
@@ -636,6 +800,59 @@ export const JobFiltersBar: React.FC<JobFiltersBarProps> = ({
               <MenuItem value="PartTime">Part-time</MenuItem>
               <MenuItem value="Contract">Contract</MenuItem>
               <MenuItem value="Intern">Internship</MenuItem>
+            </Select>
+          </FormControl>
+
+          <FormControl size="small" fullWidth>
+            <InputLabel id="mobile-experience-label">Experience</InputLabel>
+            <Select<ExperienceBucket[]>
+              multiple
+              labelId="mobile-experience-label"
+              value={selectedExperience}
+              label="Experience"
+              renderValue={(selected) =>
+                selected.map((bucket) => EXPERIENCE_LABELS[bucket]).join(', ')
+              }
+              onChange={(e) => {
+                const raw = e.target.value;
+                const chosen = Array.isArray(raw) ? raw : raw.split(',');
+                const next = EXPERIENCE_BUCKETS.filter((bucket) => chosen.includes(bucket));
+                onUpdateFilters({ experience: next, page: 1 });
+              }}
+            >
+              {EXPERIENCE_BUCKETS.map((bucket) => {
+                const count = facets?.experience?.[bucket];
+                return (
+                  <MenuItem key={bucket} value={bucket}>
+                    <Checkbox checked={selectedExperience.includes(bucket)} size="small" />
+                    <ListItemText
+                      primary={EXPERIENCE_LABELS[bucket]}
+                      secondary={typeof count === 'number' ? count.toLocaleString() : undefined}
+                    />
+                  </MenuItem>
+                );
+              })}
+            </Select>
+          </FormControl>
+
+          <FormControl size="small" fullWidth>
+            <InputLabel id="mobile-clearance-label">Security clearance</InputLabel>
+            <Select
+              labelId="mobile-clearance-label"
+              value={selectedClearance}
+              label="Security clearance"
+              onChange={(e) =>
+                onUpdateFilters({
+                  clearance: e.target.value as ClearanceFilter | '',
+                  page: 1,
+                })
+              }
+            >
+              {(['', ...CLEARANCE_FILTERS] as const).map((option) => (
+                <MenuItem key={option || 'any'} value={option}>
+                  {CLEARANCE_LABELS[option]}
+                </MenuItem>
+              ))}
             </Select>
           </FormControl>
 

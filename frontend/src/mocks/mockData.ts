@@ -370,4 +370,15 @@ export const MOCK_FACETS: FacetsData = {
     { value: 'Operations', count: 2600 },
   ],
   hasSalary: { yes: 13686, no: 20351 },
+  experience: {
+    '0-2': 120,
+    '3-5': 340,
+    '6-9': 210,
+    '10plus': 90,
+    unspecified: 400,
+  },
+  clearance: {
+    required: 55,
+    exclude: 1105,
+  },
 };
