@@ -157,6 +157,11 @@ Empty names (`""`) are not stored → `departmentId`/`locationId = null`.
 | `attrsSource` | `String?` | Enrichment source (`'rules'` \| `'model'`) |
 | `attrsConfidence` | `String?` | Enrichment confidence (`'high'` \| `'low'`) |
 | `attrsEvidence` | `Json?` (Postgres `jsonb`) | Short original-text evidence snippets (`{ years?: string; clearance?: string }`, each `<= 160` chars) for audits |
+| `usEligible` | `Boolean?` | Stored US-eligibility answer for null-country jobs (`true`, `false`, or `null` for `unclear` / unprocessed; written only by `enrich:us`) |
+| `usConfidence` | `String?` | US-eligibility confidence (`'high'` \| `'low'`) |
+| `usSource` | `String?` | US-eligibility source (`'rules'` \| `'model'`) |
+| `usEvidence` | `String?` | Verbatim supporting quote (`<= 200` chars) from title, location, or description (`null` for `unclear`) |
+| `usDescHash` | `String?` | The job's `contentHash` at the time the US verdict was written |
 | `active` | `Boolean` | `@default(true)`; `true` on every create/update, `false` via `deactivateStaleJobs()` |
 | `createdAt` | `DateTime` | `@default(now())` |
 | `updatedAt` | `DateTime` | `@updatedAt` (also set explicitly to `new Date()` on update) |
@@ -169,10 +174,20 @@ Empty names (`""`) are not stored → `departmentId`/`locationId = null`.
 - `@@index([companySlug, active])` (replaces superseded `@@index([companySlug])`)
 - `@@index([active, lastSeenAt])` (accelerates stale job deactivation)
 - `@@index([active, attrsVersion])` (accelerates enrichment picker scans)
+- `@@index([active, usEligible])` (accelerates US-eligibility enrichment picker and query scans)
 - Single-column indexes preserved: `@@index([departmentId])`, `@@index([locationId])`, `@@index([isRemote])`, `@@index([city])`, `@@index([experienceMinYears])`, `@@index([clearanceRequired])`.
 (Plus unique indexes on `Company.slug`, `Department.name`, `Location.name`.)
 
-**Enrichment columns note (ADR-0023):** `experienceMinYears`, `clearanceRequired`, and `attrs*` are not part of `contentHash`; they will be written only by `enrich:jobs` (E2) with raw SQL so `updatedAt` / `lastUpdatedAt` stay untouched, and `attrsVersion IS NULL` indicates an unprocessed job.
+**Enrichment columns note (ADR-0023, L4):** `experienceMinYears`, `clearanceRequired`, `attrs*`, and `us*` (`usEligible`, `usConfidence`, `usSource`, `usEvidence`, `usDescHash`) are not part of `contentHash`; they are written only by `enrich:jobs` (E2) or `enrich:us` (L4) with raw SQL so `updatedAt` / `lastUpdatedAt` stay untouched, and `attrsVersion IS NULL` indicates an unprocessed attribute job.
+
+**US-eligibility verdict storage (L4):**
+
+| Verdict | Meaning | `usEligible` | `usConfidence` |
+|---|---|---|---|
+| `us` | Posting states job is in, or open to people in, the US (verbatim quote proves it) | `true` | `high` |
+| `worldwide` | Posting states anyone anywhere can apply, with no US-specific statement (verbatim quote proves it) | `true` | `low` |
+| `not_us` | Posting restricts the job to non-US places (verbatim quote proves it) | `false` | `high` |
+| `unclear` | Anything else, and any model answer whose quote fails validation | `null` | `low` |
 
 **Relations / referential actions:** none declared, so Prisma defaults apply — `Job.company` (required):
 `onDelete: Restrict`; `Job.department` / `Job.location` (optional): `onDelete: SetNull`; all `onUpdate: Cascade`.

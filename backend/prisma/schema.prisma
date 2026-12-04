@@ -114,6 +114,13 @@ model Job {
   attrsConfidence    String?   // 'high' | 'low'
   attrsEvidence      Json?     // { years?: string; clearance?: string }
 
+  // US eligibility (enrichment, L4; outside contentHash, written only by enrich:us)
+  usEligible    Boolean?
+  usConfidence  String?   // 'high' | 'low'
+  usSource      String?   // 'rules' | 'model'
+  usEvidence    String?   // verbatim quote, at most 200 chars
+  usDescHash    String?   // contentHash at the time of the verdict
+
   // Index for efficient filtering
   @@unique([source, externalId])
   @@index([source, active, isListed, publishedAt(sort: Desc)])
@@ -130,4 +137,5 @@ model Job {
   @@index([active, attrsVersion])
   @@index([experienceMinYears])
   @@index([clearanceRequired])
+  @@index([active, usEligible])
 }
