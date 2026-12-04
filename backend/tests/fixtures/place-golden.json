@@ -1862,5 +1862,27 @@
     },
     "scope": null,
     "note": "OR or ME; ambiguous, left to L4"
+  },
+  {
+    "group": "false-us",
+    "text": "Darmstadt, DE",
+    "expect": {
+      "country": "DE",
+      "city": "Darmstadt"
+    },
+    "scope": "country",
+    "notUs": true,
+    "note": "false US: bare DE country code read as Delaware (L4)"
+  },
+  {
+    "group": "l3-must-stay-us",
+    "text": "Dover, DE",
+    "expect": {
+      "country": "US",
+      "region": "DE",
+      "city": "Dover"
+    },
+    "scope": "country",
+    "note": "real Delaware town must stay US (L4)"
   }
 ]

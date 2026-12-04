@@ -87,7 +87,7 @@ describe('GreenhouseClient & normalizeGreenhouseJob (BF-023)', () => {
       expect(norm.raw.secondaryLocations).toEqual([]);
       expect(norm.raw._source).toBe('rest');
       expect(norm.raw._ats).toBe('greenhouse');
-      expect(norm.raw._normVersion).toBe(2);
+      expect(norm.raw._normVersion).toBe(3);
       expect(norm.raw.updated_at).toBe('2026-10-20T20:27:20-04:00');
       expect(Array.isArray(norm.raw.departments)).toBe(true);
       expect(Array.isArray(norm.raw.offices)).toBe(true);
@@ -589,5 +589,17 @@ describe('normalizeGreenhouseJob country precedence (real Greenhouse data)', () 
     expect(remoteWithUsOffice?.country).toBe('US');
     expect(remoteWithUsOffice?.region).toBe('NY');
     expect(remoteWithUsOffice?.city).toBe('New York');
+  });
+
+  it('resolves Berlin, DE to Germany in both parsePlace and normalizeGreenhouseJob without US offices (L4)', () => {
+    const parsed = parseGreenhousePlace('Berlin, DE');
+    expect(parsed.country).toBe('DE');
+    expect(parsed.city).toBe('Berlin');
+    expect(parsed.region).toBeNull();
+
+    const j = job('Berlin, DE', []);
+    expect(j?.country).toBe('DE');
+    expect(j?.city).toBe('Berlin');
+    expect(j?.region).toBeNull();
   });
 });

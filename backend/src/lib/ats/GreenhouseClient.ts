@@ -429,7 +429,7 @@ export function normalizeGreenhouseJob(
     secondaryLocations,
     _source: 'rest',
     _ats: 'greenhouse',
-    _normVersion: 2,
+    _normVersion: 3,
     updated_at: raw.updated_at ?? null,
     departments: Array.isArray(raw.departments) ? raw.departments : [],
     offices: Array.isArray(raw.offices) ? raw.offices : [],
