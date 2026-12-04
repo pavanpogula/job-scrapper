@@ -1,12 +1,13 @@
 /**
  * @file Shared ATS Place & Employment Type Heuristics
- * @summary Parses free-text job locations into structured country/region/city and infers employment type from job titles
+ * @summary Parses free-text job locations into structured country/region/city/scope, merges primary/secondary/structured job places via resolveJobPlace, and infers employment type from job titles
  * @tags ATS, Location, Place, EmploymentType, Shared, ADR-0021, ADR-0022
  */
 
 import { toIsoCountry } from '../Country';
 import { sanitizeText } from '../Sanitizer';
 import { NormalizedPostal } from './AtsClient';
+import { foldCityName, foreignCountryForCity } from './nonUsCities';
 
 const US_STATE_NAMES = [
   'alabama', 'alaska', 'arizona', 'arkansas', 'california', 'colorado', 'connecticut', 'delaware',
@@ -28,6 +29,32 @@ export const US_STATE_CODE_SET = new Set([
 // Case-sensitive codes so the English word "us" never matches
 export const US_TEXT_REGEX = /\b(?:[Uu]nited [Ss]tates|USA|US)\b|\bU\.S\./;
 
+const US_CITY_LIST: Readonly<Record<string, readonly [string | null, string]>> = {
+  'san francisco': ['San Francisco', 'CA'],
+  'san francisco bay area': [null, 'CA'],
+  chicago: ['Chicago', 'IL'],
+  'new york city': ['New York City', 'NY'],
+  austin: ['Austin', 'TX'],
+  'los angeles': ['Los Angeles', 'CA'],
+  houston: ['Houston', 'TX'],
+  seattle: ['Seattle', 'WA'],
+  boston: ['Boston', 'MA'],
+  emeryville: ['Emeryville', 'CA'],
+};
+
+// Ambiguous US state codes (CA=Canada, CO=Colombia, DE=Germany, IL=Israel, IN=India) must not rewrite leading prefixes
+const PREFIX_BLOCKED = new Set(['CA', 'CO', 'DE', 'IL', 'IN']);
+
+export type PlaceScope = 'country' | 'region-group' | 'global' | null;
+
+export interface ResolvedPlace {
+  postal: NormalizedPostal | null;
+  country: string | null;
+  region: string | null;
+  city: string | null;
+  scope: PlaceScope;
+}
+
 /**
  * @summary True when a place part is a US state: an upper-case 2-letter code ("CA", "IL") or a full state name
  */
@@ -36,36 +63,79 @@ function isUsState(part: string, allowName: boolean): boolean {
   return allowName && US_STATE_NAME_SET.has(part.toLowerCase());
 }
 
-export type PlaceScope = 'country' | 'region-group' | 'global' | null;
+/**
+ * @summary Pre-normalises real-world ATS place strings (qualifiers, HQ prefixes, D.C., US-/ST- prefixes, Remote/trailing country forms)
+ */
+function normalise(raw: string): string {
+  let t = sanitizeText(raw).replace(/_/g, ' ');
+  // qualifiers in parentheses
+  t = t.replace(/\s*\((?:headquarters|hq|hybrid|remote|onsite|on-site|office|preferred)\)/gi, '');
+  // office/HQ prefix with company: keep last dash segment
+  if (/\b(?:hq|office|headquarters)\b/i.test(t) && /\s[-–]\s/.test(t)) {
+    t = t.split(/\s+[-–]\s+/).pop() ?? t;
+  }
+  t = t.replace(/\b(?:HQ|Headquarters|Office)\b/gi, ' ').replace(/(\b[A-Z]{2})\s+preferred\b/g, '$1');
+  t = t.replace(/\bWashington,?\s*D\.?C\.?(?=$|[\s,])/g, 'Washington, DC').replace(/,\s*D\.C\.?(?=$|[\s,])/g, ', DC');
+  t = t.replace(/\s+/g, ' ').trim();
+  // US prefixes
+  let m = t.match(/^US\s*[-–]\s*([A-Z]{2})\s*[-–]\s*(.+)$/);
+  if (m && US_STATE_CODE_SET.has(m[1])) {
+    t = `${m[2]}, ${m[1]}`;
+  } else if ((m = t.match(/^US\s*[-–]\s*(.+)$/))) {
+    t = `${m[1]}, US`;
+  } else if ((m = t.match(/^([A-Z]{2})\s*[-]\s*([A-Za-z].*)$/)) && US_STATE_CODE_SET.has(m[1]) && !PREFIX_BLOCKED.has(m[1])) {
+    t = `${m[2]}, ${m[1]}`;
+  } else if (
+    (m = t.match(/^([A-Z]{2}) ([A-Z][a-z].*)$/)) &&
+    US_STATE_CODE_SET.has(m[1]) &&
+    !PREFIX_BLOCKED.has(m[1]) &&
+    /^AZ Mesa|^[A-Z]{2} [A-Z]/.test(t) &&
+    raw.includes('_')
+  ) {
+    t = `${m[2]}, ${m[1]}`;
+  }
+  // City - State name
+  m = t.match(/^(.+?)\s+[-–]\s+([A-Za-z ]+)$/);
+  if (m && US_STATE_NAME_SET.has(m[2].toLowerCase())) {
+    t = `${m[1]}, ${m[2]}`;
+  }
+  // Remote <Country>
+  m = t.match(/^remote\s+([A-Za-z .]+)$/i);
+  if (m && toIsoCountry(m[1])) {
+    t = m[1];
+  }
+  // trailing (Country)
+  m = t.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
+  if (m && m[1] && toIsoCountry(m[2])) {
+    t = `${m[1]}, ${m[2]}`;
+  }
+  return t;
+}
 
 /**
- * @summary How wide a place string is: a country, a region group (EMEA), global (Remote), or unknown
+ * @summary How wide a place string is: a country, a region group (EMEA, AMER), global (Remote, Distributed), or unknown
  */
 export function placeScope(text: string | null | undefined, country: string | null): PlaceScope {
   if (country) return 'country';
   if (typeof text !== 'string') return null;
   const t = sanitizeText(text).toLowerCase();
-  if (/\b(emea|apac|latam|americas|north america|south america|europe|asia pacific)\b/.test(t)) return 'region-group';
-  if (/\b(worldwide|world wide|global|globally|anywhere)\b/.test(t) || /^remote$/.test(t)) return 'global';
+  if (/\b(emea|apac|latam|amer|americas|north america|south america|europe|asia pacific)\b/.test(t)) return 'region-group';
+  if (/\b(worldwide|world wide|global|globally|anywhere|distributed)\b/.test(t) || /^remote$/.test(t)) return 'global';
   return null;
 }
 
 /**
- * @summary Parses a "City, Region, Country" style place string from the right into country, region and city.
- * A trailing US state ("Chicago, IL", "Atlanta, Georgia", "Alabama") maps to US — never to Canada, Israel or
- * the country Georgia — and "Remote …" parts are skipped so "US, Remote Zone 1" still resolves to US.
+ * @summary Parses a "City, Region, Country" style place string from the right into country, region, city, and scope.
+ * A trailing US state ("Chicago, IL", "Atlanta, Georgia", "Alabama") maps to US unless the preceding city matches
+ * the pair-keyed foreign deny-list ("Tel Aviv, IL" -> IL, "Tbilisi, Georgia" -> GE); US-only city names and
+ * multi-location strings containing a US place resolve to US when no country suffix is found directly.
  */
-export function parsePlace(text: string | null | undefined): {
-  postal: NormalizedPostal | null;
-  country: string | null;
-  region: string | null;
-  city: string | null;
-  scope: PlaceScope;
-} {
-  const empty = { postal: null, country: null, region: null, city: null, scope: placeScope(text, null) };
+export function parsePlace(text: string | null | undefined): ResolvedPlace {
+  const empty: ResolvedPlace = { postal: null, country: null, region: null, city: null, scope: placeScope(text, null) };
   if (typeof text !== 'string') return empty;
 
-  const parts = text
+  const norm = normalise(text);
+  const parts = norm
     .split(',')
     // "Remote - California" / "Remote (U.S.)" -> "California" / "U.S."
     .map((p) =>
@@ -97,6 +167,12 @@ export function parsePlace(text: string | null | undefined): {
     // "Remote, US, Georgia": a US marker right before it makes Georgia the state, not the country
     const afterUsMarker = i > 0 && US_MARKER_REGEX.test(parts[i - 1]);
     if (isUsState(part, parts.length <= 2 || i < parts.length - 1 || afterUsMarker)) {
+      const foreign = foreignCountryForCity(parts[i - 1], part);
+      if (foreign) {
+        country = foreign;
+        countryIdx = i;
+        break;
+      }
       country = 'US';
       region = part;
       countryIdx = i;
@@ -120,7 +196,36 @@ export function parsePlace(text: string | null | undefined): {
     break;
   }
 
-  if (countryIdx === -1) return empty;
+  if (countryIdx === -1) {
+    const whole = foldCityName(norm);
+    const knownCity = US_CITY_LIST[whole];
+    if (knownCity) {
+      return {
+        postal: {
+          addressCountry: 'US',
+          addressRegion: knownCity[1],
+          ...(knownCity[0] ? { addressLocality: knownCity[0] } : {}),
+        },
+        country: 'US',
+        region: knownCity[1],
+        city: knownCity[0],
+        scope: 'country',
+      };
+    }
+    const tokens = [...norm.matchAll(/(?:^|,\s*)([A-Z]{2})(?=\s*(?:,|$))/g)]
+      .map((match) => match[1])
+      .filter((code) => US_STATE_CODE_SET.has(code));
+    if (US_TEXT_REGEX.test(norm) || new Set(tokens).size >= 2) {
+      return {
+        postal: { addressCountry: 'US' },
+        country: 'US',
+        region: null,
+        city: null,
+        scope: 'country',
+      };
+    }
+    return empty;
+  }
 
   const before = parts.slice(0, countryIdx).filter((p) => !/^remote\b/i.test(p) && !US_MARKER_REGEX.test(p));
   if (!region && before.length >= 2) {
@@ -130,13 +235,82 @@ export function parsePlace(text: string | null | undefined): {
   // With a matched US state the city is the part right before it ("1114 Avenue, NYC, NY" -> NYC).
   const rawCity =
     before.length === 0 ? null : region === parts[countryIdx] ? before[before.length - 1] : before[0];
-  const city = rawCity ? (rawCity.split(/\s+[-–]\s+/).pop() ?? rawCity).trim() || null : null;
+  let city = rawCity ? (rawCity.split(/\s+[-–]\s+/).pop() ?? rawCity).trim() || null : null;
+  if (country === 'US' && !city && parts.length === 1) {
+    const knownSingle = US_CITY_LIST[foldCityName(parts[0])];
+    if (knownSingle && knownSingle[0]) {
+      city = knownSingle[0];
+    }
+  }
 
   const postal: NormalizedPostal = {};
   if (country) postal.addressCountry = country;
   if (region) postal.addressRegion = region;
   if (city) postal.addressLocality = city;
   return { postal, country, region, city, scope: placeScope(text, country) };
+}
+
+/**
+ * @summary Extracts trimmed non-empty location strings from a secondaryLocations array
+ */
+export function secondaryTexts(
+  list: ReadonlyArray<{ location?: string | null } | string | null | undefined> | null | undefined,
+): string[] {
+  if (!Array.isArray(list)) return [];
+  const out: string[] = [];
+  for (const item of list) {
+    const raw = typeof item === 'string' ? item : item?.location;
+    if (typeof raw === 'string') {
+      const trimmed = raw.trim();
+      if (trimmed.length > 0) out.push(trimmed);
+    }
+  }
+  return out;
+}
+
+/**
+ * @summary Resolves one consistent job place from primary text, secondary locations, explicit ATS country, and structured postal data ("US wins")
+ */
+export function resolveJobPlace(input: {
+  primary?: string | null;
+  secondary?: ReadonlyArray<string | null | undefined>;
+  explicitCountry?: string | null;
+  structured?: { country?: string | null; region?: string | null; city?: string | null } | null;
+}): ResolvedPlace {
+  const texts = [input.primary, ...(input.secondary ?? [])].map((t) => parsePlace(t));
+  const us = texts.find((p) => p.country === 'US');
+  const build = (country: string | null, region: string | null, city: string | null): ResolvedPlace => {
+    const postal: NormalizedPostal = {};
+    if (country) postal.addressCountry = country;
+    if (region) postal.addressRegion = region;
+    if (city) postal.addressLocality = city;
+    return {
+      postal: country || region || city ? postal : null,
+      country,
+      region,
+      city,
+      scope: placeScope(input.primary, country),
+    };
+  };
+
+  const st = input.structured;
+  if (st && st.country === 'US') {
+    return build('US', st.region ?? null, st.city ?? null);
+  }
+  if (us) return us;
+
+  const first = texts.find((p) => p.country);
+  if (st && st.country) {
+    return build(st.country, st.region ?? null, st.city ?? null);
+  }
+
+  const explicit = input.explicitCountry ?? null;
+  if (explicit) {
+    if (first && first.country !== explicit) return first;
+    return build(explicit, first?.region ?? null, first?.city ?? null);
+  }
+
+  return first ?? texts[0] ?? build(null, null, null);
 }
 
 /**

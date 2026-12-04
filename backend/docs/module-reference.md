@@ -261,16 +261,28 @@ Every file that touches the DB creates its **own** `new PrismaClient()` at modul
 ### [ats/LeverClient.ts](../src/lib/ats/LeverClient.ts) — Lever ATS Adapter & Normalizer (BF-024)
 | Symbol | Description |
 |---|---|
-| `normalizeLeverJob(raw, ref, issues?)` | Pure field mapping & validation converting a raw Lever posting to `NormalizedJob` (`legacyKey = lever:<uuid>`, `department -> team` fallback, commitment map, raw HTML body + `lists[]` + `salaryDescription` + `additional`, plain-unit salary excluding `one-time`, shared `parsePlace`) |
+| `normalizeLeverJob(raw, ref, issues?)` | Pure field mapping & validation converting a raw Lever posting to `NormalizedJob` (`legacyKey = lever:<uuid>`, `department -> team` fallback, commitment map, raw HTML body + `lists[]` + `salaryDescription` + `additional`, plain-unit salary excluding `one-time`, shared `resolveJobPlace`, `_normVersion: 2`) |
 | `extractLeverLogo(html)` | Extracts header logo `<img alt="... logo">` URL hosted on `lever-client-logos.s3.*.amazonaws.com` (never `og:image`) |
 | `class LeverClient implements AtsClient` | Serialized pacer (`minIntervalMs`, `initialDelayMs`, `timeoutMs`), `fetchBoard` (HTTP status 404/429 handling, `unexpected_body`, retry pacing), `validateSite` (`live \| empty \| not_found \| dead_board \| error`), `fetchCompanyMetadata`, `canonicalUrls` |
 
 ### [ats/place.ts](../src/lib/ats/place.ts) — Shared ATS Place & Employment Type Heuristics
 | Symbol | Description |
 |---|---|
+| `US_STATE_CODE_SET` | Set of 2-letter US state and DC postal codes |
 | `US_TEXT_REGEX` | Case-sensitive regex matching `United States`, `USA`, `US`, `U.S.` |
-| `parsePlace(text)` | Parses `"City, Region, Country"` right-to-left into `postal`, `country`, `region`, `city` (US states/ZIPs, CA provinces, slash/hyphen cleanup) |
+| `PlaceScope` / `ResolvedPlace` | Scope union (`'country' \| 'region-group' \| 'global' \| null`) and resolved place result shape |
+| `placeScope(text, country)` | Classifies place breadth (`country`, `region-group` incl. `amer`, `global` incl. `distributed`, or `null`) |
+| `parsePlace(text)` | Normalises qualifiers/prefixes/parens and parses `"City, Region, Country"` into `postal`, `country`, `region`, `city`, `scope` (with pair-keyed non-US city deny-list, `US_CITY_LIST`, `PREFIX_BLOCKED`, and US-wins multi-location scan) |
+| `secondaryTexts(list)` | Extracts trimmed non-empty strings from string or `{ location }` secondary location entries |
+| `resolveJobPlace(input)` | Single resolver merging primary text, secondary locations, structured postal address, and explicit ATS country ("US wins" across text candidates and structured US) |
 | `inferEmploymentTypeFromTitle(title)` | Infers `Intern` / `PartTime` / `Contract` / `Temporary` from job titles |
+
+### [ats/nonUsCities.ts](../src/lib/ats/nonUsCities.ts) — Pair-Keyed Known Non-US City Deny-List
+| Symbol | Description |
+|---|---|
+| `NON_US_CITY_BY_CODE` | Map keyed by US state code (`IN`, `DE`, `IL`, `CO`, `GEORGIA`, `CA`) holding known foreign cities and target ISO country |
+| `foldCityName(raw)` | NFD-strips diacritics, lower-cases, converts `-`/`_`/`.` to spaces, and collapses whitespace |
+| `foreignCountryForCity(city, code)` | Returns foreign ISO country when `(city, code)` matches `NON_US_CITY_BY_CODE`, else `null` |
 
 ### [ats/slug.ts](../src/lib/ats/slug.ts) — Collision-Safe Company Slug Allocator
 | Symbol | Description |
@@ -280,13 +292,13 @@ Every file that touches the DB creates its **own** `new PrismaClient()` at modul
 ### [ats/AshbyAtsClient.ts](../src/lib/ats/AshbyAtsClient.ts) — Ashby ATS Adapter
 | Symbol | Description |
 |---|---|
-| `normalizeAshbyJob(job, companySlug, sourceMode)` | Pure field mapping converting raw `AshbyJob` to `NormalizedJob` |
+| `normalizeAshbyJob(job, companySlug, sourceMode)` | Pure field mapping converting raw `AshbyJob` to `NormalizedJob` (uses `resolveJobPlace` across location, secondaryLocations, and `postalAddress`) |
 | `class AshbyAtsClient implements AtsClient` | Implements `fetchBoard` via `fetchAshbyBoardWithFallback`, `fetchCompanyMetadata` via `fetchOrganizationMetadata`, and canonical URLs |
 
 ### [ats/GreenhouseClient.ts](../src/lib/ats/GreenhouseClient.ts) — Greenhouse ATS Adapter & Normalizer (BF-023)
 | Symbol | Description |
 |---|---|
-| `normalizeGreenhouseJob(raw, ref, issues?)` | Pure field mapping & validation converting a raw Greenhouse job post to `NormalizedJob` (`legacyKey = greenhouse:<id>`, single-pass entity unescape, cents→units salary, office postal parsing, `_normVersion: 1`) |
+| `normalizeGreenhouseJob(raw, ref, issues?)` | Pure field mapping & validation converting a raw Greenhouse job post to `NormalizedJob` (`legacyKey = greenhouse:<id>`, single-pass entity unescape, cents→units salary, `resolveJobPlace` + fuller-office refinement, `_normVersion: 2`) |
 | `class GreenhouseClient implements AtsClient` | Implements `fetchBoard` (`GET /v1/boards/{token}/jobs?content=true&pay_transparency=true`), `fetchCompanyMetadata` (`GET /v1/boards/{token}`), and `canonicalUrls` |
 
 ### [ats/http.ts](../src/lib/ats/http.ts) — Shared ATS HTTP Retry & Failure Helpers

@@ -24,9 +24,9 @@
     "descriptionPlain": "",
     "team": "Platform",
     "secondaryLocations": [],
-    "country": null,
-    "region": null,
-    "city": null,
+    "country": "US",
+    "region": "CA",
+    "city": "San Francisco",
     "raw": {
       "id": "7fe8abc1-1234-4567-89ab-cdef01234567",
       "title": "Senior Staff Backend Engineer",
@@ -55,7 +55,7 @@
       },
       "_source": "rest"
     },
-    "contentHash": "1e70b374376a040a5617a4f5efbb1fff"
+    "contentHash": "1ef6095ff92cf85dc1c46b45c9dd8b70"
   },
   {
     "externalId": "8901cdef-5678-90ab-cdef-1234567890ab",
@@ -82,7 +82,7 @@
     "descriptionPlain": "",
     "team": "Core UX",
     "secondaryLocations": [],
-    "country": null,
+    "country": "US",
     "region": null,
     "city": null,
     "raw": {
@@ -101,6 +101,6 @@
       "jobUrl": "https://jobs.ashbyhq.com/1password/8901cdef-5678-90ab-cdef-1234567890ab",
       "_source": "rest"
     },
-    "contentHash": "7775e9b8bc5536c1cddae6369605e9d9"
+    "contentHash": "911d37440640ef3dea224c5ef32e2617"
   }
 ]

@@ -21,6 +21,7 @@ import {
   NormalizedJob,
 } from './AtsClient';
 import { applyUrl, boardUrl, jobUrl } from './urls';
+import { resolveJobPlace, secondaryTexts } from './place';
 
 /**
  * @summary Pure normalizer converting an AshbyJob payload to a normalized source-agnostic job model
@@ -61,13 +62,27 @@ export function normalizeAshbyJob(
     parsedUpdatedAt && !isNaN(parsedUpdatedAt.getTime())
       ? parsedUpdatedAt
       : null;
-  const cleanCountry = toIsoCountry(postal?.addressCountry);
-  const cleanRegion = postal?.addressRegion
-    ? sanitizeText(postal.addressRegion)
-    : null;
-  const cleanCity = postal?.addressLocality
-    ? sanitizeText(postal.addressLocality)
-    : null;
+  const resolvedSecondaryLocations =
+    job.secondaryLocations ||
+    (cleanMetadata?.secondaryLocations as Array<{ location?: string } | string> | undefined) ||
+    [];
+  const structuredCountry = toIsoCountry(postal?.addressCountry);
+  const {
+    country: cleanCountry,
+    region: cleanRegion,
+    city: cleanCity,
+  } = resolveJobPlace({
+    primary: cleanLoc,
+    secondary: secondaryTexts(resolvedSecondaryLocations),
+    structured:
+      postal && structuredCountry
+        ? {
+            country: structuredCountry,
+            region: postal.addressRegion ? sanitizeText(postal.addressRegion) : null,
+            city: postal.addressLocality ? sanitizeText(postal.addressLocality) : null,
+          }
+        : null,
+  });
 
   return {
     externalId: job.id,
@@ -99,10 +114,7 @@ export function normalizeAshbyJob(
       job.descriptionPlain ||
       '',
     team: (cleanMetadata?.team as string | undefined) || job.team || null,
-    secondaryLocations:
-      job.secondaryLocations ||
-      (cleanMetadata?.secondaryLocations as Array<{ location?: string } | string> | undefined) ||
-      [],
+    secondaryLocations: resolvedSecondaryLocations,
     country: cleanCountry,
     region: cleanRegion,
     city: cleanCity,

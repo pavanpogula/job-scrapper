@@ -6,7 +6,7 @@
 
 - **Execution order for this plan together with job-attributes E4–E6: `docs/plans/ROADMAP-filters.md`.** L5 and L6 below are *addenda* to E4 and E5: they extend the modules E4/E5 create and never add parallel ones.
 - Revision 3. Re-scoped to **US jobs only**, extended with US-eligibility inference from the job description, and checked by two independent verification agents against the code (findings applied; see "Verification record").
-- **Audit done twice** (`AUDIT.md`: first run 2026-12-03, audit v2 2026-12-04). Prompt files: **L1 merged** (#65), **L2 merged** (#67), **L3 written** (`L3-us-first-places.md`). L4 is written after L3 rolls out. L5 and L6 are written after job-attributes **E4** (merged, #64) and **E5** merge (same files; line numbers must come from that `main`).
+- **Audit done twice** (`AUDIT.md`: first run 2026-12-03, audit v2 2026-12-04). Prompt files: **L1 merged** (#65), **L2 merged** (#67), **L3 implemented in the open PR**. L4 is written after L3 rolls out. L5 and L6 are written after job-attributes **E4** (merged, #64) and **E5** merge (same files; line numbers must come from that `main`).
 - Open owner decision: **D3** (below).
 
 **Goal:** Picking **United States** in the country filter returns every job that genuinely belongs to the US, including remote jobs whose location text names no country, and never returns a job that is not US. A job whose country cannot be established is left out of the US filter; it is never guessed.

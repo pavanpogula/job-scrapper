@@ -4182,7 +4182,7 @@
       },
       {
         "name": "parseGreenhouseOfficePostal()",
-        "desc": "Resolves country/region/city for a job. The job's own location text wins when it names a country"
+        "desc": "Resolves country/region/city for a Greenhouse job using resolveJobPlace across primary location, secondaryLocations, and offices, preserving same-city office matching and fuller-office region enrichment."
       },
       {
         "name": "extractMetadataWorkplaceType()",
@@ -4355,13 +4355,13 @@
     "path": "src/lib/ats/nonUsCities.ts",
     "icon": "📦",
     "iconClass": "blue",
-    "summary": "Seed for the L3 non-US deny-list (G7); contains only names whose (city, state code) pairing is overwhelmingly foreign",
+    "summary": "Keyed (city, US state code) deny-list for distinguishing genuine foreign cities from US homonyms (G7, L3)",
     "tags": [
       "Location",
       "Country",
       "DenyList",
-      "Audit",
-      "L2"
+      "Parser",
+      "L3"
     ],
     "info": [
       {
@@ -4370,17 +4370,26 @@
       },
       {
         "label": "Functions",
-        "value": "0"
+        "value": "2"
       }
     ],
-    "functions": []
+    "functions": [
+      {
+        "name": "foldCityName()",
+        "desc": "Folds a city name to NFD-stripped, lower-case, space-normalized text with hyphens, underscores, and dots flattened"
+      },
+      {
+        "name": "foreignCountryForCity()",
+        "desc": "Returns the foreign ISO country code when (city, code) is a known non-US pair, or null otherwise"
+      }
+    ]
   },
   "src_lib_ats_place_ts": {
     "name": "place.ts",
     "path": "src/lib/ats/place.ts",
     "icon": "📦",
     "iconClass": "blue",
-    "summary": "Parses free-text job locations into structured country/region/city and infers employment type from job titles",
+    "summary": "Parses free-text job locations into structured country/region/city/scope, merges primary/secondary/structured job places via resolveJobPlace, and infers employment type from job titles",
     "tags": [
       "ATS",
       "Location",
@@ -4397,7 +4406,7 @@
       },
       {
         "label": "Functions",
-        "value": "4"
+        "value": "7"
       }
     ],
     "functions": [
@@ -4406,12 +4415,24 @@
         "desc": "True when a place part is a US state: an upper-case 2-letter code (\"CA\", \"IL\") or a full state name"
       },
       {
+        "name": "normalise()",
+        "desc": "Pre-normalises real-world ATS place strings (qualifiers, HQ prefixes, D.C., US-/ST- prefixes, Remote/trailing country forms)"
+      },
+      {
         "name": "placeScope()",
-        "desc": "How wide a place string is: a country, a region group (EMEA), global (Remote), or unknown"
+        "desc": "How wide a place string is: a country, a region group (EMEA, AMER), global (Remote, Distributed), or unknown"
       },
       {
         "name": "parsePlace()",
-        "desc": "Parses a \"City, Region, Country\" style place string from the right into country, region and city."
+        "desc": "Parses a \"City, Region, Country\" style place string from the right into country, region, city, and scope."
+      },
+      {
+        "name": "secondaryTexts()",
+        "desc": "Extracts trimmed non-empty location strings from a secondaryLocations array"
+      },
+      {
+        "name": "resolveJobPlace()",
+        "desc": "Resolves one consistent job place from primary text, secondary locations, explicit ATS country, and structured postal data (\"US wins\")"
       },
       {
         "name": "inferEmploymentTypeFromTitle()",
@@ -4851,8 +4872,8 @@
         "desc": "Returns the trailing ambiguous US state code (or 'Georgia') for suspect US rows, or null otherwise"
       },
       {
-        "name": "normalizeCityPart()",
-        "desc": "Normalizes the city portion before the last comma to lower-case, diacritic-free text for deny-list lookup"
+        "name": "extractCityPart()",
+        "desc": "Extracts the city portion before the last comma for pair-keyed non-US city deny-list lookup"
       },
       {
         "name": "summarizeLocationGroups()",

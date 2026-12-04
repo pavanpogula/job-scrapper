@@ -87,7 +87,7 @@ describe('GreenhouseClient & normalizeGreenhouseJob (BF-023)', () => {
       expect(norm.raw.secondaryLocations).toEqual([]);
       expect(norm.raw._source).toBe('rest');
       expect(norm.raw._ats).toBe('greenhouse');
-      expect(norm.raw._normVersion).toBe(1);
+      expect(norm.raw._normVersion).toBe(2);
       expect(norm.raw.updated_at).toBe('2026-10-20T20:27:20-04:00');
       expect(Array.isArray(norm.raw.departments)).toBe(true);
       expect(Array.isArray(norm.raw.offices)).toBe(true);
@@ -574,5 +574,20 @@ describe('normalizeGreenhouseJob country precedence (real Greenhouse data)', () 
   it('US address-style locations with a ZIP get US, not New Caledonia or Albania', () => {
     expect(job('Brookefield - 2400 Cluette Dr - Raleigh, NC - 27615', [])?.country).toBe('US');
     expect(job('Village at Midtown - 320 Stanton Rd - Mobile, AL - 36617', [])?.country).toBe('US');
+  });
+
+  it('uses resolveJobPlace US-wins semantics across semicolon secondary locations and offices', () => {
+    const secUs = job('London, UK; New York, NY', []);
+    expect(secUs?.country).toBe('US');
+    expect(secUs?.region).toBe('NY');
+    expect(secUs?.city).toBe('New York');
+
+    const foreignPair = job('London, UK; Paris, France', []);
+    expect(foreignPair?.country).toBe('GB');
+
+    const remoteWithUsOffice = job('Remote', ['Toronto, Canada', 'New York, NY']);
+    expect(remoteWithUsOffice?.country).toBe('US');
+    expect(remoteWithUsOffice?.region).toBe('NY');
+    expect(remoteWithUsOffice?.city).toBe('New York');
   });
 });

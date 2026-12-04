@@ -6,7 +6,7 @@
 
 import * as fs from 'fs';
 import * as path from 'path';
-import { parsePlace, placeScope, PlaceScope } from '../../src/lib/ats/place';
+import { parsePlace, placeScope, PlaceScope, resolveJobPlace, secondaryTexts } from '../../src/lib/ats/place';
 import { normalizeGreenhouseJob } from '../../src/lib/ats/GreenhouseClient';
 import { normalizeLeverJob } from '../../src/lib/ats/LeverClient';
 import { BoardRef } from '../../src/lib/ats/AtsClient';
@@ -108,7 +108,7 @@ describe('Place golden set (L2)', () => {
         }
       }
 
-      expect(l3Count).toBeLessThanOrEqual(20);
+      expect(l3Count).toBe(0);
       expect(deferredCount).toBe(2);
     });
   });
@@ -183,22 +183,96 @@ describe('Place golden set (L2)', () => {
       expect(placeScope(null, 'DE')).toBe('country');
     });
 
-    it('returns region-group for EMEA/APAC/LATAM/Americas/Europe patterns when country is null', () => {
+    it('returns region-group for EMEA/APAC/LATAM/AMER/Americas/Europe patterns when country is null', () => {
       expect(placeScope('Remote - EMEA', null)).toBe('region-group');
       expect(placeScope('Home Based - Americas', null)).toBe('region-group');
       expect(placeScope('APAC', null)).toBe('region-group');
+      expect(placeScope('AMER', null)).toBe('region-group');
     });
 
-    it('returns global for Remote and worldwide/anywhere patterns when country is null', () => {
+    it('returns global for Remote, distributed, and worldwide/anywhere patterns when country is null', () => {
       expect(placeScope('Remote', null)).toBe('global');
       expect(placeScope('Home based - Worldwide', null)).toBe('global');
       expect(placeScope('Anywhere', null)).toBe('global');
+      expect(placeScope('Distributed', null)).toBe('global');
     });
 
     it('returns null for unresolved non-global place strings and undefined/null input', () => {
       expect(placeScope('London', null)).toBeNull();
       expect(placeScope(null, null)).toBeNull();
       expect(placeScope(undefined, null)).toBeNull();
+    });
+  });
+
+  describe('secondaryTexts and resolveJobPlace', () => {
+    it('extracts trimmed non-empty strings from string or {location} secondary arrays', () => {
+      expect(secondaryTexts(null)).toEqual([]);
+      expect(secondaryTexts([{ location: ' New York, NY ' }, '  ', { location: '' }, 'London, UK'])).toEqual([
+        'New York, NY',
+        'London, UK',
+      ]);
+    });
+
+    it('lets structured US win, then US text, then structured non-US, then explicit country unless contradicted', () => {
+      const usSecondaryWins = resolveJobPlace({
+        primary: 'London, UK',
+        secondary: ['New York, NY'],
+      });
+      expect(usSecondaryWins.country).toBe('US');
+      expect(usSecondaryWins.region).toBe('NY');
+      expect(usSecondaryWins.city).toBe('New York');
+
+      const foreignStay = resolveJobPlace({
+        primary: 'London, UK',
+        secondary: ['Paris, France'],
+      });
+      expect(foreignStay.country).toBe('GB');
+
+      const textBeatsExplicit = resolveJobPlace({
+        primary: 'Toronto, ON',
+        explicitCountry: 'US',
+      });
+      expect(textBeatsExplicit.country).toBe('CA');
+
+      const explicitFillsRemote = resolveJobPlace({
+        primary: 'Remote',
+        explicitCountry: 'US',
+      });
+      expect(explicitFillsRemote.country).toBe('US');
+
+      const structuredWinsNonUs = resolveJobPlace({
+        primary: 'Tokyo',
+        structured: { country: 'JP', region: 'Tokyo', city: 'Minato' },
+      });
+      expect(structuredWinsNonUs.country).toBe('JP');
+      expect(structuredWinsNonUs.city).toBe('Minato');
+    });
+  });
+
+  describe('fuzz stability', () => {
+    it('never throws and always emits null or 2-letter uppercase country across 5,000 pseudo-random strings', () => {
+      const chunks = [
+        'a', 'b', 'c', 'd', 'e', 'i', 'l', 'n', 'o', 'r', 's', 't',
+        'ñ', '東', '😀', '\ud83d',
+        '_', '-', '–', ',', '(', ')', '|', '/', '.', ' ',
+        '0', '1', '9',
+        'US', 'CA', 'IL', 'Remote', 'Office', 'HQ', 'D.C.', 'preferred', 'Georgia',
+      ];
+      let state = 0x12345678;
+      const nextRand = (): number => {
+        state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+        return state;
+      };
+
+      for (let i = 0; i < 5000; i++) {
+        const partsCount = 1 + (nextRand() % 8);
+        let input = '';
+        for (let j = 0; j < partsCount; j++) {
+          input += chunks[nextRand() % chunks.length];
+        }
+        const parsed = parsePlace(input);
+        expect(parsed.country === null || /^[A-Z]{2}$/.test(parsed.country)).toBe(true);
+      }
     });
   });
 });

@@ -6,7 +6,7 @@
 
 import { PrismaClient } from '@prisma/client';
 import { toIsoCountry } from '../lib/Country';
-import { NON_US_CITY_SEED } from '../lib/ats/nonUsCities';
+import { foreignCountryForCity } from '../lib/ats/nonUsCities';
 import { US_STATE_CODE_SET, US_TEXT_REGEX } from '../lib/ats/place';
 
 export interface LocationGroupRow {
@@ -81,19 +81,12 @@ function getSuspectUsCode(row: LocationGroupRow): string | null {
 }
 
 /**
- * @summary Normalizes the city portion before the last comma to lower-case, diacritic-free text for deny-list lookup
+ * @summary Extracts the city portion before the last comma for pair-keyed non-US city deny-list lookup
  */
-function normalizeCityPart(location: string): string {
+function extractCityPart(location: string): string {
   const commaIdx = location.lastIndexOf(',');
   if (commaIdx === -1) return '';
-  return location
-    .slice(0, commaIdx)
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/\./g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return location.slice(0, commaIdx);
 }
 
 /**
@@ -164,8 +157,8 @@ export function summarizeLocationGroups(rows: LocationGroupRow[]): LocationAudit
       codeEntry.locations.set(row.location, (codeEntry.locations.get(row.location) ?? 0) + count);
       suspectCodeCounts.set(suspectCode, codeEntry);
 
-      const cityKey = normalizeCityPart(row.location);
-      if (cityKey && NON_US_CITY_SEED.has(cityKey)) {
+      const cityPart = extractCityPart(row.location);
+      if (cityPart && foreignCountryForCity(cityPart, suspectCode) !== null) {
         suspectKnownNonUsTotal += count;
         const knownKey = `${row.location}\u0000${row.source}`;
         const existingKnown = suspectKnownNonUsMap.get(knownKey);
