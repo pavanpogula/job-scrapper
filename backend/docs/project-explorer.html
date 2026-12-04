@@ -479,6 +479,67 @@
                         
                     </div>
                 </li></ul>
+                </li><li class="">
+                    <div class="tree-item folder" onclick="toggleFolder(this)">
+                        <span class="material-icons-round arrow">chevron_right</span>
+                        <span class="material-icons-round folder-icon">folder</span>
+                        <span>us</span>
+                    </div>
+                    <ul><li>
+                    <div class="tree-item file" onclick="showFile('src_enrichment_us_picker_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>picker.ts</span>
+                        
+                    </div>
+                </li><li>
+                    <div class="tree-item file" onclick="showFile('src_enrichment_us_prompt_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>prompt.ts</span>
+                        
+                    </div>
+                </li><li>
+                    <div class="tree-item file" onclick="showFile('src_enrichment_us_report_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>report.ts</span>
+                        
+                    </div>
+                </li><li>
+                    <div class="tree-item file" onclick="showFile('src_enrichment_us_rules_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>rules.ts</span>
+                        
+                    </div>
+                </li><li>
+                    <div class="tree-item file" onclick="showFile('src_enrichment_us_run_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>run.ts</span>
+                        
+                    </div>
+                </li><li>
+                    <div class="tree-item file" onclick="showFile('src_enrichment_us_UsEnrichCli_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>UsEnrichCli.ts</span>
+                        
+                    </div>
+                </li><li>
+                    <div class="tree-item file" onclick="showFile('src_enrichment_us_usModelStep_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>usModelStep.ts</span>
+                        
+                    </div>
+                </li><li>
+                    <div class="tree-item file" onclick="showFile('src_enrichment_us_validate_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>validate.ts</span>
+                        
+                    </div>
+                </li><li>
+                    <div class="tree-item file" onclick="showFile('src_enrichment_us_writer_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>writer.ts</span>
+                        
+                    </div>
+                </li></ul>
                 </li><li>
                     <div class="tree-item file" onclick="showFile('src_enrichment_buckets_ts')">
                         <span class="material-icons-round">description</span>
@@ -1407,6 +1468,30 @@
                     <div class="tree-item file" onclick="showFile('tests_unit_StagedScrape_test_ts')">
                         <span class="material-icons-round">description</span>
                         <span>StagedScrape.test.ts</span>
+                        
+                    </div>
+                </li><li>
+                    <div class="tree-item file" onclick="showFile('tests_unit_UsEnrichPass_test_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>UsEnrichPass.test.ts</span>
+                        
+                    </div>
+                </li><li>
+                    <div class="tree-item file" onclick="showFile('tests_unit_UsModelStep_test_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>UsModelStep.test.ts</span>
+                        
+                    </div>
+                </li><li>
+                    <div class="tree-item file" onclick="showFile('tests_unit_UsRules_test_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>UsRules.test.ts</span>
+                        
+                    </div>
+                </li><li>
+                    <div class="tree-item file" onclick="showFile('tests_unit_UsValidate_test_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>UsValidate.test.ts</span>
                         
                     </div>
                 </li><li>
@@ -3003,7 +3088,7 @@
       },
       {
         "label": "Functions",
-        "value": "5"
+        "value": "6"
       }
     ],
     "functions": [
@@ -3021,7 +3106,11 @@
       },
       {
         "name": "classify()",
-        "desc": "Sends one job posting to Gemini generateContent with retries on 408/429/5xx and socket timeouts"
+        "desc": "Sends one job posting to Gemini generateContent for job-attribute classification"
+      },
+      {
+        "name": "generateJson()",
+        "desc": "Sends a structured JSON generateContent request with retries on 408/429/5xx and socket timeouts"
       },
       {
         "name": "getUsage()",
@@ -3618,6 +3707,363 @@
       }
     ],
     "functions": []
+  },
+  "src_enrichment_us_UsEnrichCli_ts": {
+    "name": "UsEnrichCli.ts",
+    "path": "src/enrichment/us/UsEnrichCli.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "CLI entry point for npm run enrich:us with strict flag validation, report archiving, and GitHub step summary output (L4)",
+    "tags": [
+      "enrichment",
+      "us-eligibility",
+      "cli",
+      "report",
+      "prisma",
+      "L4"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "4"
+      }
+    ],
+    "functions": [
+      {
+        "name": "parseStrictInt()",
+        "desc": "Parses an exact non-negative base-10 integer string or throws an explicit range/format error"
+      },
+      {
+        "name": "parseUsEnrichArgs()",
+        "desc": "Parses and validates CLI flags for enrich:us matching EnrichCli strict semantics"
+      },
+      {
+        "name": "sanitizeErrorMessage()",
+        "desc": "Redacts PostgreSQL credentials before writing CLI errors to stderr"
+      },
+      {
+        "name": "main()",
+        "desc": "Executes the US-eligibility enrichment CLI pass, writes JSON reports, prints summary, and appends GitHub step summary"
+      }
+    ]
+  },
+  "src_enrichment_us_picker_ts": {
+    "name": "picker.ts",
+    "path": "src/enrichment/us/picker.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "Keyset-paginated SQL picker and count helper for active, listed, null-country jobs needing US-eligibility classification (L4)",
+    "tags": [
+      "enrichment",
+      "us-eligibility",
+      "picker",
+      "prisma",
+      "sql",
+      "L4"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "3"
+      }
+    ],
+    "functions": [
+      {
+        "name": "pickableUsWhere()",
+        "desc": "Shared SQL WHERE predicate for active, listed, null-country jobs whose usDescHash differs from contentHash"
+      },
+      {
+        "name": "pickJobsForUs()",
+        "desc": "Keyset-picks a batch of null-country jobs needing US-eligibility classification, joining Location for locationName"
+      },
+      {
+        "name": "countPendingUs()",
+        "desc": "Counts all active, listed, null-country jobs currently pending US-eligibility enrichment"
+      }
+    ]
+  },
+  "src_enrichment_us_prompt_ts": {
+    "name": "prompt.ts",
+    "path": "src/enrichment/us/prompt.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "System prompt, strict JSON schema, and cue-preserving description trimmer for the US-eligibility model step (L4)",
+    "tags": [
+      "enrichment",
+      "us-eligibility",
+      "model",
+      "prompt",
+      "L4"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "2"
+      }
+    ],
+    "functions": [
+      {
+        "name": "trimDescriptionForUs()",
+        "desc": "Keeps up to maxChars by preserving the first 1,500 chars plus cue-matching lines in original order"
+      },
+      {
+        "name": "buildUsUserPrompt()",
+        "desc": "Formats title, location, workplace type, and cue-trimmed job description for the Gemini prompt"
+      }
+    ]
+  },
+  "src_enrichment_us_report_ts": {
+    "name": "report.ts",
+    "path": "src/enrichment/us/report.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "Persists enrich-us-<runId>.json and latest-enrich-us.json, and renders counts, estimated cost, and the 20-row evidence sample (L4)",
+    "tags": [
+      "enrichment",
+      "us-eligibility",
+      "report",
+      "summary",
+      "artifacts",
+      "L4"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "4"
+      }
+    ],
+    "functions": [
+      {
+        "name": "estimateUsCostUsd()",
+        "desc": "Calculates estimated token spend in USD at $0.10/M input and $0.40/M output tokens"
+      },
+      {
+        "name": "escapeCell()",
+        "desc": "Escapes pipes and line breaks for Markdown table cells"
+      },
+      {
+        "name": "writeUsEnrichReport()",
+        "desc": "Writes monthly archive enrich-us-<runId>.json and output/latest-enrich-us.json without touching other reports"
+      },
+      {
+        "name": "formatUsEnrichSummary()",
+        "desc": "Formats US-eligibility run counters, estimated cost, and the 20-row evidence sample into Markdown"
+      }
+    ]
+  },
+  "src_enrichment_us_rules_ts": {
+    "name": "rules.ts",
+    "path": "src/enrichment/us/rules.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "Sentence-level regex extractor identifying explicit US-eligible postings with verbatim sentence evidence (L4)",
+    "tags": [
+      "enrichment",
+      "us-eligibility",
+      "rules",
+      "location",
+      "L4"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "2"
+      }
+    ],
+    "functions": [
+      {
+        "name": "splitSentences()",
+        "desc": "Splits posting text into trimmed non-empty sentences matching the L4 rule prototype"
+      },
+      {
+        "name": "extractUsEligibility()",
+        "desc": "Evaluates title, location, and plain description for explicit US-eligibility rules; returns null when the model should decide"
+      }
+    ]
+  },
+  "src_enrichment_us_run_ts": {
+    "name": "run.ts",
+    "path": "src/enrichment/us/run.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "Batched keyset loop running rules first and optional Gemini model second, persisting only decided verdicts and collecting a seeded 20-row evidence sample (L4)",
+    "tags": [
+      "enrichment",
+      "us-eligibility",
+      "runner",
+      "batching",
+      "sampling",
+      "L4"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "3"
+      }
+    ],
+    "functions": [
+      {
+        "name": "createSeededRng()",
+        "desc": "Creates a fast deterministic PRNG seeded by the runId string for reproducible sample selection"
+      },
+      {
+        "name": "pushSampleRow()",
+        "desc": "Reservoir-samples up to US_SAMPLE_LIMIT decided rows without storing IDs, titles, URLs, or companies"
+      },
+      {
+        "name": "runUsEnrichment()",
+        "desc": "Runs keyset-paginated US-eligibility enrichment (rules first, model second) with budget and cap guards"
+      }
+    ]
+  },
+  "src_enrichment_us_usModelStep_ts": {
+    "name": "usModelStep.ts",
+    "path": "src/enrichment/us/usModelStep.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "Mirrors ModelStep (../model/modelStep.ts) to classify unresolved null-country jobs with bounded concurrency, caps, deadlines, and verbatim validation (L4)",
+    "tags": [
+      "enrichment",
+      "us-eligibility",
+      "model",
+      "step",
+      "concurrency",
+      "L4"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "5"
+      }
+    ],
+    "functions": [
+      {
+        "name": "parseUsModelAnswer()",
+        "desc": "Parses raw JSON from Gemini into UsModelAnswer or throws ModelCallError('bad_json', 200, attempts)"
+      },
+      {
+        "name": "constructor()",
+        "desc": "Initializes a UsModelStep with concurrency 4, call cap, and optional wall-clock deadline"
+      },
+      {
+        "name": "usage()",
+        "desc": "Returns cumulative call and token counters from the underlying Gemini client if available"
+      },
+      {
+        "name": "run()",
+        "desc": "Evaluates rules-unresolved null-country jobs and returns only received & validated verdicts"
+      },
+      {
+        "name": "buildUsModelStep()",
+        "desc": "Builds a UsModelStep only when GEMINI_ENABLED === 'true' and GEMINI_API_KEY is non-empty"
+      }
+    ]
+  },
+  "src_enrichment_us_validate_ts": {
+    "name": "validate.ts",
+    "path": "src/enrichment/us/validate.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "Validates verbatim evidence substrings and verdict cues from US-eligibility Gemini responses, downgrading invalid answers to unclear (L4)",
+    "tags": [
+      "enrichment",
+      "us-eligibility",
+      "validation",
+      "location",
+      "L4"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "4"
+      }
+    ],
+    "functions": [
+      {
+        "name": "unclearResult()",
+        "desc": "Builds an unclear fallback verdict marking whether the model output was downgraded"
+      },
+      {
+        "name": "matchesNormalizedPosting()",
+        "desc": "Checks whether normalized evidence length is 6-300 chars and appears verbatim in normalized title + location + description"
+      },
+      {
+        "name": "satisfiesVerdictCue()",
+        "desc": "Checks verdict-specific cue requirements on the candidate evidence quote"
+      },
+      {
+        "name": "validateUsAnswer()",
+        "desc": "Validates a raw US-eligibility model answer against the posting text and always returns a valid storage verdict"
+      }
+    ]
+  },
+  "src_enrichment_us_writer_ts": {
+    "name": "writer.ts",
+    "path": "src/enrichment/us/writer.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "Persists us* enrichment columns via single-statement unnest SQL without touching updatedAt, contentHash, lastUpdated*, or attrs* (L4)",
+    "tags": [
+      "enrichment",
+      "us-eligibility",
+      "writer",
+      "prisma",
+      "sql",
+      "bf-029",
+      "L4"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "2"
+      }
+    ],
+    "functions": [
+      {
+        "name": "cleanEvidence()",
+        "desc": "Strips lone UTF-16 surrogates from nullable evidence strings before writing to PostgreSQL (BF-029)"
+      },
+      {
+        "name": "writeUsEligibility()",
+        "desc": "Persists a batch of US-eligibility verdicts via raw UPDATE FROM unnest, guarding active, country IS NULL, and contentHash"
+      }
+    ]
   },
   "src_enrichment_version_ts": {
     "name": "version.ts",
@@ -7726,6 +8172,112 @@
         "desc": "Installs a fork mock whose children answer each send() with worker_done (or worker_error for failing sources),"
       }
     ]
+  },
+  "tests_unit_UsEnrichPass_test_ts": {
+    "name": "UsEnrichPass.test.ts",
+    "path": "tests/unit/UsEnrichPass.test.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "Covers rules-first routing, validated/downgraded/failed model handling, dry-run, budget/maxJobs caps, seeded 20-row evidence sample, surrogate stripping, and CLI parsing (L4)",
+    "tags": [
+      "test",
+      "unit",
+      "enrichment",
+      "us-eligibility",
+      "runner",
+      "writer",
+      "report",
+      "cli",
+      "L4"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "0"
+      }
+    ],
+    "functions": []
+  },
+  "tests_unit_UsModelStep_test_ts": {
+    "name": "UsModelStep.test.ts",
+    "path": "tests/unit/UsModelStep.test.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "Tests generateJson integration, parseUsModelAnswer validation, probe-first fatal stop, call caps, deadlines, rate-limit backoff, and env gating (L4)",
+    "tags": [
+      "test",
+      "unit",
+      "enrichment",
+      "us-eligibility",
+      "model",
+      "L4"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "0"
+      }
+    ],
+    "functions": []
+  },
+  "tests_unit_UsRules_test_ts": {
+    "name": "UsRules.test.ts",
+    "path": "tests/unit/UsRules.test.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "Verifies all 19 reference sentences plus 24+ additional positives, near-misses, negation guards, and evidence truncation (L4)",
+    "tags": [
+      "test",
+      "unit",
+      "enrichment",
+      "us-eligibility",
+      "rules"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "0"
+      }
+    ],
+    "functions": []
+  },
+  "tests_unit_UsValidate_test_ts": {
+    "name": "UsValidate.test.ts",
+    "path": "tests/unit/UsValidate.test.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "Verifies prompt formatting, description trimming, verbatim evidence substring checks, verdict cue checks, downgrading, and storage mapping (L4)",
+    "tags": [
+      "test",
+      "unit",
+      "enrichment",
+      "us-eligibility",
+      "prompt",
+      "validation"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "0"
+      }
+    ],
+    "functions": []
   },
   "tests_unit_Verify_test_ts": {
     "name": "Verify.test.ts",
