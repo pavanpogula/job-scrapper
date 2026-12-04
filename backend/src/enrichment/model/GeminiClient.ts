@@ -36,6 +36,13 @@ export interface GeminiClientOptions {
   onRateLimit?: () => void;
 }
 
+export interface GenerateJsonOptions<T> {
+  systemPrompt: string;
+  userPrompt: string;
+  schema: Record<string, unknown>;
+  parse: (raw: string, attempts: number) => T;
+}
+
 interface GeminiPart {
   text?: unknown;
 }
@@ -133,18 +140,30 @@ export class GeminiClient implements ModelClient {
   }
 
   /**
-   * @summary Sends one job posting to Gemini generateContent with retries on 408/429/5xx and socket timeouts
+   * @summary Sends one job posting to Gemini generateContent for job-attribute classification
    */
   async classify(input: EnrichmentInput): Promise<ModelAnswer> {
+    return this.generateJson({
+      systemPrompt: SYSTEM_PROMPT,
+      userPrompt: buildUserPrompt(input),
+      schema: MODEL_RESPONSE_SCHEMA,
+      parse: parseModelAnswer,
+    });
+  }
+
+  /**
+   * @summary Sends a structured JSON generateContent request with retries on 408/429/5xx and socket timeouts
+   */
+  async generateJson<T>(opts: GenerateJsonOptions<T>): Promise<T> {
     const url = `${GEMINI_ENDPOINT}/${encodeURIComponent(this.model)}:generateContent`;
     const body = {
-      systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-      contents: [{ role: 'user', parts: [{ text: buildUserPrompt(input) }] }],
+      systemInstruction: { parts: [{ text: opts.systemPrompt }] },
+      contents: [{ role: 'user', parts: [{ text: opts.userPrompt }] }],
       generationConfig: {
         temperature: 0,
         maxOutputTokens: this.maxOutputTokens,
         responseMimeType: 'application/json',
-        responseJsonSchema: MODEL_RESPONSE_SCHEMA,
+        responseJsonSchema: opts.schema,
         ...(MINIMAL_THINKING_MODELS.has(this.model)
           ? { thinkingConfig: { thinkingLevel: 'minimal' } }
           : {}),
@@ -181,7 +200,7 @@ export class GeminiClient implements ModelClient {
           throw new ModelCallError('blocked', 200, attempts);
         }
 
-        return parseModelAnswer(rawText, attempts);
+        return opts.parse(rawText, attempts);
       } catch (err) {
         if (err instanceof ModelCallError) {
           throw err;
