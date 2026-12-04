@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **docs(plan)**: L4 US-eligibility prompt, post-L3 audit results and plan corrections.
+  - Root cause: after L3 rolled out the post-L3 audit (9,320 null-country jobs, `Darmstadt, DE` still US) showed the remaining gap needs the job description; the plan's `usDescHash` used a `descriptionPlain` column that does not exist.
+  - Changes: added `docs/plans/location-country/L4-us-eligibility.md` and the tested rule prototype `L4-us-rules-reference.mjs.txt`; `00-PLAN.md` (D3 settled: show only high-confidence US jobs; `usDescHash = contentHash`); `AUDIT.md` post-L3 section; `ROADMAP-filters.md` (E4 deployed and verified, L3 done, L4 prompt).
+  - Tests: none (docs only); the four rule patterns were run against 19 sample sentences and 6 location strings.
+  - Docs: this entry, `docs/README.md`.
+
 - **feat(ui)**: Experience and Security clearance filters with job attribute badges (`BF-028`, `ADR-0023`).
   - Root cause: E4 exposed `experienceMinYears`, `clearanceRequired`, filter params, and facet counts on the API, but the frontend had no URL/Redux filter state, pills, drawer controls, or card/detail badges for them.
   - Changes: Derived `ExperienceBucket` from `EXPERIENCE_BUCKETS` and added `CLEARANCE_FILTERS` + `JobsQueryParams` fields (`frontend/src/types/api.ts`), exact labels (`0–2 yrs`, `3–5 yrs`, `6–9 yrs`, `10+ yrs`, `Not specified`, `Any`, `Required`, `Exclude`, `Clearance required`) and URL parse/serialize helpers (`frontend/src/lib/labels.ts`); wired `filterSlice.ts`, `useJobFilters.ts`, and empty-array guarding in `jobsApi.ts`; added desktop Experience multi-select pill/menu (keyboard accessible, keeps menu open, tabular-nums facet counts), Security clearance pill/menu, mobile drawer Selects, and Clear all wiring (`JobFiltersBar.tsx`); extracted `quietBadgeSx.ts` from `SourceBadge.tsx` and added `JobAttributeBadges` (`<N>+ yrs` and `Clearance required`, null/false omitted) to `JobCard.tsx` and outlined `Chip`s to `JobDetailPanel.tsx`.

@@ -230,3 +230,22 @@ Locations are plain cities (`San Francisco` 1,190, `London` 623, `New York` 333,
 2. **A name-only city list is wrong.** `Hamburg, PA` is real. The deny-list must be keyed by **(city, code)**: a city is foreign only with the code of its own country (`Bengaluru` + `IN`, `Stuttgart` + `DE`, `Tel Aviv` + `IL`).
 3. **G10 was mis-diagnosed.** `isRemote` is **not** wrong because of the substring `remote`: 97% of the 9,105 mismatches are Ashby, where the API's own `isRemote` flag is `true` for Hybrid jobs (`San Francisco`, `London`, `New York`). Changing the stored value would alter `contentHash` for about 8,900 Ashby rows (Ashby has no `_normVersion` shield) and stamp them `detected`. **Decision: do not change stored `isRemote`.** The API's remote filter and the DTO use an *effective* remote (`workplaceType = 'Remote'`, or `isRemote` when `workplaceType` is null), added in the L5 API addendum.
 4. **US-resolvable null-country jobs** that rules can recover: about 1,320 in the top 120 rows alone (city-only 800, state-in-text patterns 313, multi-location 80, `United States` / `Remote (US)` / `Remote (United States | Canada)` 127), more in the tail. The rest (global `Remote` 2,183, region groups, non-US cities) is for L4.
+
+## Post-L3 audit (2026-12-04, `main` @ `e466e55`, after a full manual Ashby + Greenhouse scrape)
+
+| Metric | Before L3 | After L3 |
+| --- | ---: | ---: |
+| Active listed jobs | 181,103 | 180,968 |
+| Country = US | 113,192 | 116,590 |
+| Country = null | 12,573 | 9,320 |
+| Remote with null country | 4,973 | 3,544 |
+| Suspect US | 29,856 | 29,793 |
+| Suspect US with a known non-US city | (not measured) | 4 (`Berlin, DE`) |
+| Null country by source | GH 10,190 / Ashby 1,913 / Lever 470 | GH 7,917 / Ashby 1,036 / Lever 367 |
+
+Findings:
+
+1. The null drop (3,253) is larger than the 1,320 the rules were sized for; suspect US moved by only 63 and the known-false-US table is 4 jobs, so the extra jobs did not come through the risky paths. Accepted.
+2. `Darmstadt, DE` (26 jobs) is still US (Delaware's code); it is not in the deny-list. Fixed in L4 Task 0. `Berlin, DE` (4 jobs) is in the list but still US, probably through a US office (`resolveJobPlace` is by design "any US location means US"); L4 Task 0 proves or disproves it with a test.
+3. What is left null is mostly what L4 is for: `Remote` (1,903 Greenhouse + 211 Ashby), `World Wide - Remote` (200), `Home based - Worldwide/EMEA/Americas`, `Remote, Global`, `North America`, `AMER`, `Distributed`, plus genuine non-US places (London 223, Bengaluru 96, Hong Kong, Amsterdam, Seoul …) that a US filter correctly excludes. A small tail of US places is still null (`Miami` 16, `Portland` 16, `Dallas` 12, `Denver` 12, `Boston, MA / Remote` 12, `Beverly Hills LAND, Beverly Hills, CA (HQ-L)` 13, `Downtown Los Angeles` 14, `IL-Northbrook` 12); L4's description pass covers them where the posting names the US.
+4. `isRemote = true` with `Hybrid` is still 8,640 (Ashby 8,459). Unchanged by design; L5 fixes it at read time.
