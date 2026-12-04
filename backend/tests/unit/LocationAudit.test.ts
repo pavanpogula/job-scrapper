@@ -10,7 +10,11 @@ import {
   LocationGroupRow,
   summarizeLocationGroups,
 } from '../../src/utils/LocationAudit';
-import { NON_US_CITY_SEED } from '../../src/lib/ats/nonUsCities';
+import {
+  foldCityName,
+  foreignCountryForCity,
+  NON_US_CITY_BY_CODE,
+} from '../../src/lib/ats/nonUsCities';
 
 describe('LocationAudit', () => {
   const sampleRows: LocationGroupRow[] = [
@@ -117,38 +121,30 @@ describe('LocationAudit', () => {
     expect(md).not.toMatch(/http/i);
   });
 
-  describe('NON_US_CITY_SEED', () => {
-    const EXCLUDED_US_COLLISIONS = [
-      'dublin',
-      'paris',
-      'london',
-      'lima',
-      'athens',
-      'rome',
-      'berlin',
-      'cambridge',
-      'birmingham',
-      'manchester',
-      'portland',
-      'vancouver',
-      'richmond',
-      'hamilton',
-      'columbia',
-      'salem',
-      'madrid',
-    ];
+  describe('NON_US_CITY_BY_CODE', () => {
+    it('contains non-empty lower-case, diacritic-free, hyphen-free city names keyed by code', () => {
+      const codes = Object.keys(NON_US_CITY_BY_CODE);
+      expect(codes).toEqual(['IN', 'DE', 'IL', 'CO', 'GEORGIA', 'CA']);
 
-    it('is non-empty, lower-case, diacritic-free, and excludes US-shared city names', () => {
-      expect(NON_US_CITY_SEED.size).toBeGreaterThan(0);
-
-      for (const city of NON_US_CITY_SEED) {
-        expect(city).toBe(city.toLowerCase());
-        expect(city.normalize('NFD').replace(/[\u0300-\u036f]/g, '')).toBe(city);
+      for (const code of codes) {
+        const entry = NON_US_CITY_BY_CODE[code];
+        expect(entry.cities.size).toBeGreaterThan(0);
+        for (const city of entry.cities) {
+          expect(city).toBe(foldCityName(city));
+          expect(city).not.toContain('-');
+        }
       }
+    });
 
-      for (const excluded of EXCLUDED_US_COLLISIONS) {
-        expect(NON_US_CITY_SEED.has(excluded)).toBe(false);
-      }
+    it('resolves known foreign (city, code) pairs while preserving US state homonyms', () => {
+      expect(foreignCountryForCity('Bengaluru', 'IN')).toBe('IN');
+      expect(foreignCountryForCity('Hamburg', 'DE')).toBe('DE');
+      expect(foreignCountryForCity('Hamburg', 'PA')).toBeNull();
+      expect(foreignCountryForCity('Bogotá', 'CO')).toBe('CO');
+      expect(foreignCountryForCity('Tbilisi', 'Georgia')).toBe('GE');
+      expect(foreignCountryForCity('Toronto', 'CA')).toBe('CA');
+      expect(foreignCountryForCity('San Francisco', 'CA')).toBeNull();
+      expect(foreignCountryForCity(undefined, 'IN')).toBeNull();
     });
   });
 
@@ -159,6 +155,8 @@ describe('LocationAudit', () => {
         { country: 'US', isRemote: false, workplaceType: 'OnSite', source: 'ASHBY', location: 'Munich, DE', n: 4 },
         { country: 'US', isRemote: false, workplaceType: 'OnSite', source: 'LEVER', location: 'Bogotá, CO', n: 3 },
         { country: 'US', isRemote: false, workplaceType: 'OnSite', source: 'ASHBY', location: 'Tbilisi, Georgia', n: 2 },
+        { country: 'US', isRemote: false, workplaceType: 'OnSite', source: 'ASHBY', location: 'Hamburg, DE', n: 2 },
+        { country: 'US', isRemote: false, workplaceType: 'OnSite', source: 'ASHBY', location: 'Hamburg, PA', n: 4 },
         { country: 'US', isRemote: false, workplaceType: 'OnSite', source: 'ASHBY', location: 'Chicago, IL 60601', n: 9 },
         { country: 'US', isRemote: false, workplaceType: 'OnSite', source: 'ASHBY', location: 'Evanston, IL', n: 1 },
         { country: 'US', isRemote: false, workplaceType: 'Remote', source: 'GREENHOUSE', location: 'Anywhere | EMEA', n: 6 },
@@ -168,21 +166,24 @@ describe('LocationAudit', () => {
       const report = summarizeLocationGroups(rows);
 
       expect(report.suspectUsByCode).toEqual([
+        { code: 'DE', count: 6, distinctLocations: 2 },
         { code: 'IL', count: 6, distinctLocations: 2 },
-        { code: 'DE', count: 4, distinctLocations: 1 },
+        { code: 'PA', count: 4, distinctLocations: 1 },
         { code: 'CO', count: 3, distinctLocations: 1 },
         { code: 'Georgia', count: 2, distinctLocations: 1 },
       ]);
 
       expect(report.suspectUsKnownNonUsCity).toEqual({
-        total: 14,
+        total: 16,
         top: [
           { location: 'Tel Aviv, IL', source: 'GREENHOUSE', count: 5 },
           { location: 'Munich, DE', source: 'ASHBY', count: 4 },
           { location: 'Bogotá, CO', source: 'LEVER', count: 3 },
+          { location: 'Hamburg, DE', source: 'ASHBY', count: 2 },
           { location: 'Tbilisi, Georgia', source: 'ASHBY', count: 2 },
         ],
       });
+      expect(report.suspectUsKnownNonUsCity.top.some((r) => r.location === 'Hamburg, PA')).toBe(false);
 
       const ilSection = report.suspectUsForeignDominant.find((s) => s.code === 'IL');
       const deSection = report.suspectUsForeignDominant.find((s) => s.code === 'DE');
@@ -191,7 +192,10 @@ describe('LocationAudit', () => {
         { location: 'Tel Aviv, IL', count: 5 },
         { location: 'Evanston, IL', count: 1 },
       ]);
-      expect(deSection?.rows).toEqual([{ location: 'Munich, DE', count: 4 }]);
+      expect(deSection?.rows).toEqual([
+        { location: 'Munich, DE', count: 4 },
+        { location: 'Hamburg, DE', count: 2 },
+      ]);
       expect(gaSection?.rows).toEqual([{ location: 'Tbilisi, Georgia', count: 2 }]);
       expect(report.suspectUsForeignDominant.map((s) => s.code)).toEqual(['CO', 'DE', 'IL', 'IN', 'Georgia']);
 
@@ -215,7 +219,7 @@ describe('LocationAudit', () => {
         '#### Remote flag vs workplaceType mismatch',
         '#### Suspect US by code',
         '#### Suspect US with a known non-US city',
-        'Total jobs: 14',
+        'Total jobs: 16',
         '#### Suspect US, foreign-dominant codes',
         '##### IL',
         '##### DE',
