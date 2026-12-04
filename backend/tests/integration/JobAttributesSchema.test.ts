@@ -177,6 +177,7 @@ describeIfDb('ADR-0023 E1: Additive Job attribute columns and indexes on real Po
     for (const expectedIdx of ATTRIBUTE_INDEXES) {
       expect(names).toContain(expectedIdx);
     }
+    expect(names).toContain('Job_active_usEligible_idx');
 
     const otherIndexes = indexes.filter(
       (i) => !(ATTRIBUTE_INDEXES as readonly string[]).includes(i.indexname)
@@ -186,8 +187,8 @@ describeIfDb('ADR-0023 E1: Additive Job attribute columns and indexes on real Po
       expect(usingClause).not.toMatch(/experienceMinYears|clearanceRequired|attrs/i);
     }
 
-    // Job preserves its 14 existing indexes (PK, 2 unique constraints, 11 @@index) plus the 3 new ones
-    expect(indexes).toHaveLength(17);
+    // 14 existing + 3 attribute indexes + 1 L4 (active, usEligible) index
+    expect(indexes).toHaveLength(18);
   });
 
   it('Step 6: the indexes are usable for the picker and filter predicates', async () => {

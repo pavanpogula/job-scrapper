@@ -41,6 +41,7 @@ export const NON_US_CITY_BY_CODE: Readonly<Record<string, NonUsCityEntry>> = {
       'cologne',
       'dusseldorf',
       'nuremberg',
+      'darmstadt',
     ]),
   },
   IL: {

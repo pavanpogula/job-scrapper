@@ -1,6 +1,6 @@
 # Agent Context
 
-Authoritative quick context for AI coding agents. Last updated: 2026-12-03 (L3, BF-028, BF-029).
+Authoritative quick context for AI coding agents. Last updated: 2026-12-04 (L4).
 
 ## Components & Entry Points
 - **Scraper:** `backend/src/core/Scraper.ts` (single process / IPC worker), `backend/src/core/ClusterScraper.ts` (parallel OS worker coordinator), `backend/src/core/ScraperCSV.ts` (streaming CSV exporter).
@@ -16,21 +16,22 @@ Authoritative quick context for AI coding agents. Last updated: 2026-12-03 (L3, 
 - `npm run verify`: Audit database counts, active/inactive ratios, and sample data integrity.
 - `npm run cache:publish [--dry-run] [--force]`: Publish pre-rendered cache generation to Redis.
 - `npm run cache:status`: Inspect active generation, last scrape, and last publish telemetry.
-- `npm run cache:purge-legacy`: Clean up un-namespaced historical keys.
+- `npm run cache:purge-legacy`: Purge legacy un-namespaced Redis keys.
 - `npm run report:classify`: Classify scrape report into actionable vs noise.
-- `npm run enrich:jobs [-- --all --budget-min=M --dry-run]`: Time-boxed job attribute enrichment pass (raw SQL; writes `output/latest-enrich.json`).
-- `npm run audit:location`: Read-only aggregate audit of active job countries, remote flags, and location strings.
-- `npm --prefix frontend run check`: Run UI typecheck, lint, tests, and build.
+- `npm run enrich:jobs [-- --all --budget-min=M --dry-run]`: Time-boxed attribute enrichment (raw SQL; `output/latest-enrich.json`).
+- `npm run enrich:us [-- --all --budget-min=M --dry-run]`: Time-boxed US-eligibility pass for null-country jobs (`us*` raw SQL; `output/latest-enrich-us.json`).
+- `npm run audit:location`: Read-only aggregate audit of countries, remote flags, and location strings.
+- `npm --prefix frontend run check`: UI typecheck, lint, tests, and build.
 
 ## Data & Cache Facts
-- **Change Detection:** PostgreSQL `contentHash` comparison over 17 explicit fields in `batchUpsertJobs` (Redis change detection removed in P1-T04 per D-06).
-- **Freshness Detection:** `lastUpdatedAt` and `lastUpdatedSource` (`'ashby'|'detected'|'published'|'firstSeen'`) on `Job`; content-hash changes trigger `'detected'` without altering `computeJobContentHash` (ADR-0018).
-- **Cache Generations:** Upstash Redis `jc:v1:*` keys. Double-buffered atomic generation swap via MULTI/EXEC. Detail rows sharded across 8 hashes (`CRC32(id) % 8`).
+- **Change Detection:** PostgreSQL `contentHash` over 17 explicit fields in `batchUpsertJobs` (P1-T04).
+- **Freshness Detection:** `lastUpdatedAt` / `lastUpdatedSource` (`'ashby'|'detected'|'published'|'firstSeen'`); hash changes set `'detected'` without altering `computeJobContentHash` (ADR-0018).
+- **Cache Generations:** Upstash Redis `jc:v1:*` keys. Atomic double-buffered generation swap via MULTI/EXEC; details sharded across 8 hashes (`CRC32(id) % 8`).
 - **REST Endpoints:** `/v1/jobs`, `/v1/jobs/:id`, `/v1/companies`, `/v1/companies/:slug`, `/v1/facets`, `/v1/meta`, `/health` (shallow, 0 DB/Redis warm). Unknown `/v1/*` returns JSON 404 (O14).
-- **Backpressure & Concurrency:** `DbGuard` limits active database queries to 3 with queue size 10 (returns 503 + Retry-After on backpressure). Coalesces concurrent identical DB queries via `singleFlight`.
-- **Telemetry:** Each run writes `output/reports/<YYYY-MM>/<runId>.json` (ErrorTracker v2) and `output/latest-<mode>.json`.
-- **Multi-source (ADR-0021, ADR-0022):** `Job.source`/`externalId`, `Company.source`/`atsToken`; `ashbyId` = legacy key; Greenhouse via `GREENHOUSE_ENABLED` (per-source gate: drop > 30% from baseline >= 100); Lever via `LEVER_ENABLED`, staged scrape via `STAGED_SCRAPE` (both default off).
-- **Job attributes (ADR-0023):** `experienceMinYears`, `clearanceRequired`, `attrs*` on `Job`; outside `contentHash`; value fields exposed in API/cache (E4).
+- **Backpressure & Concurrency:** `DbGuard` limits active DB queries to 3 (queue 10; 503 + Retry-After on backpressure) and coalesces identical DB queries via `singleFlight`.
+- **Telemetry:** Runs write `output/reports/<YYYY-MM>/<runId>.json` (ErrorTracker v2) and `output/latest-<mode>.json`.
+- **Multi-source (ADR-0021, ADR-0022):** `Job.source`/`externalId`, `Company.source`/`atsToken`; `ashbyId` = legacy key; Greenhouse via `GREENHOUSE_ENABLED` (drop > 30% gate from baseline >= 100); Lever via `LEVER_ENABLED`, staged scrape via `STAGED_SCRAPE` (both default off).
+- **Job attributes (ADR-0023) & US eligibility (L4):** `experienceMinYears`, `clearanceRequired`, `attrs*`, and `us*` (`usEligible`, `usConfidence`, `usSource`, `usEvidence`, `usDescHash`) live on `Job` outside `contentHash` (values exposed in E4; `us*` written only by `enrich:us` raw SQL).
 
 ## Regression Invariants (doc 10)
 - **BF-001…BF-020:** see `docs/testing.md` §6 (BF-011 17-field content hash, BF-013 filter AND, BF-017 publish + exit codes, BF-019 cache = DB bodies).

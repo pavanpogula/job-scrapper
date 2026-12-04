@@ -334,12 +334,17 @@ test('scrape-daily.yml wires job attribute enrichment behind ENRICH_ENABLED and 
   );
 });
 
-test('scrape-daily.yml passes Gemini settings only to the job attribute steps', () => {
+test('scrape-daily.yml passes Gemini settings only to the four enrichment steps', () => {
   const root = getRepoRoot();
   const content = fs.readFileSync(path.join(root, '.github/workflows/scrape-daily.yml'), 'utf-8');
   const parsed = parseYaml(content);
 
-  const geminiSteps = new Set(['Enrich job attributes', 'Backfill job attributes']);
+  const geminiSteps = new Set([
+    'Enrich job attributes',
+    'Backfill job attributes',
+    'Enrich US eligibility',
+    'Backfill US eligibility',
+  ]);
   const foundSteps = new Set();
 
   for (const [jobId, job] of Object.entries(parsed.jobs || {})) {
@@ -366,11 +371,19 @@ test('scrape-daily.yml passes Gemini settings only to the job attribute steps', 
           String(step.env?.GEMINI_MODEL).includes('vars.GEMINI_MODEL'),
           `${stepName} must set GEMINI_MODEL from vars.GEMINI_MODEL`
         );
-        assert.ok(
-          String(step.env?.GEMINI_MAX_CALLS_VAR).includes('vars.GEMINI_MAX_CALLS'),
-          `${stepName} must keep GEMINI_MAX_CALLS_VAR from vars.GEMINI_MAX_CALLS`
-        );
-        if (stepName === 'Backfill job attributes') {
+        if (stepName === 'Backfill US eligibility') {
+          assert.ok(!envStr.includes('GEMINI_MAX_CALLS'), 'Backfill US eligibility must not read GEMINI_MAX_CALLS');
+          assert.ok(
+            String(step.env?.US_ENRICH_MAX_CALLS_INPUT).includes('inputs.us_enrich_max_calls'),
+            'Backfill US eligibility must keep US_ENRICH_MAX_CALLS_INPUT from inputs.us_enrich_max_calls'
+          );
+        } else {
+          assert.ok(
+            String(step.env?.GEMINI_MAX_CALLS_VAR).includes('vars.GEMINI_MAX_CALLS'),
+            `${stepName} must keep GEMINI_MAX_CALLS_VAR from vars.GEMINI_MAX_CALLS`
+          );
+        }
+        if (stepName === 'Backfill job attributes' || stepName === 'Backfill US eligibility') {
           assert.ok(
             String(step.env?.ENRICH_BUDGET_INPUT).includes('inputs.enrich_budget_min'),
             `${stepName} must keep ENRICH_BUDGET_INPUT`
@@ -388,7 +401,7 @@ test('scrape-daily.yml passes Gemini settings only to the job attribute steps', 
     }
   }
 
-  assert.equal(foundSteps.size, geminiSteps.size, 'Both job attribute steps must exist in scrape-daily.yml');
+  assert.equal(foundSteps.size, geminiSteps.size, 'All four enrichment steps must exist in scrape-daily.yml');
 });
 
 test('scrape-daily.yml has a read-only location_audit dispatch', () => {
@@ -424,7 +437,9 @@ test('scrape-daily.yml has a read-only location_audit dispatch', () => {
     'Run scrape or fixture',
     'Classify scrape telemetry',
     'Enrich job attributes',
+    'Enrich US eligibility',
     'Backfill job attributes',
+    'Backfill US eligibility',
   ];
   for (const name of skippedStepNames) {
     const step = steps.find((/** @type {any} */ s) => s.name === name);
@@ -434,4 +449,65 @@ test('scrape-daily.yml has a read-only location_audit dispatch', () => {
       `${name} step must skip when inputs.location_audit == true`
     );
   }
+});
+
+test('scrape-daily.yml wires US_ENRICH_ENABLED step and us_enrich_backfill dispatch', () => {
+  const root = getRepoRoot();
+  const content = fs.readFileSync(path.join(root, '.github/workflows/scrape-daily.yml'), 'utf-8');
+  const parsed = parseYaml(content);
+
+  const inputs = parsed.on?.workflow_dispatch?.inputs || {};
+  assert.ok(inputs.us_enrich_backfill, 'inputs.us_enrich_backfill must exist');
+  assert.equal(inputs.us_enrich_backfill.type, 'boolean', 'inputs.us_enrich_backfill must be boolean');
+  assert.equal(inputs.us_enrich_backfill.default, false, 'inputs.us_enrich_backfill default must be false');
+  assert.ok(inputs.us_enrich_max_calls, 'inputs.us_enrich_max_calls must exist');
+  assert.equal(inputs.us_enrich_max_calls.default, '3000', 'inputs.us_enrich_max_calls default must be 3000');
+
+  const steps = parsed.jobs?.scrape?.steps || [];
+  const enrichAttrStep = steps.find((/** @type {any} */ s) => s.name === 'Enrich job attributes');
+  const enrichUsStep = steps.find((/** @type {any} */ s) => s.name === 'Enrich US eligibility');
+  const backfillAttrStep = steps.find((/** @type {any} */ s) => s.name === 'Backfill job attributes');
+  const backfillUsStep = steps.find((/** @type {any} */ s) => s.name === 'Backfill US eligibility');
+  const auditStep = steps.find((/** @type {any} */ s) => s.name === 'Location audit');
+
+  assert.ok(enrichUsStep, 'Enrich US eligibility step must exist');
+  assert.ok(backfillUsStep, 'Backfill US eligibility step must exist');
+  assert.equal(steps.indexOf(enrichUsStep), steps.indexOf(enrichAttrStep) + 1, 'Enrich US eligibility must follow Enrich job attributes');
+  assert.ok(steps.indexOf(backfillAttrStep) < steps.indexOf(backfillUsStep), 'Backfill US eligibility must follow Backfill job attributes');
+  assert.ok(steps.indexOf(backfillUsStep) < steps.indexOf(auditStep), 'Backfill US eligibility must run before Location audit');
+
+  const skippedOnUsBackfill = [
+    'Enrich active companies metadata',
+    'Run scrape or fixture',
+    'Classify scrape telemetry',
+    'Enrich job attributes',
+    'Enrich US eligibility',
+    'Backfill job attributes',
+  ];
+  for (const name of skippedOnUsBackfill) {
+    const step = steps.find((/** @type {any} */ s) => s.name === name);
+    assert.ok(
+      String(step.if || '').includes('inputs.us_enrich_backfill != true'),
+      `${name} step must skip when inputs.us_enrich_backfill == true`
+    );
+  }
+
+  const usIf = String(enrichUsStep.if);
+  assert.ok(usIf.includes("vars.US_ENRICH_ENABLED == 'true'"), 'Enrich US eligibility must gate on US_ENRICH_ENABLED');
+  assert.ok(usIf.includes('inputs.enrich_backfill != true'), 'Enrich US eligibility must skip on attribute backfill');
+  assert.ok(usIf.includes('inputs.fixture_report'), 'Enrich US eligibility must guard fixture_report');
+  assert.ok(usIf.includes('inputs.deactivate_source'), 'Enrich US eligibility must guard deactivate_source');
+  assert.ok(usIf.includes('inputs.publish_only != true'), 'Enrich US eligibility must guard publish_only');
+  assert.equal(enrichUsStep['continue-on-error'], true, 'Enrich US eligibility must be continue-on-error: true');
+  assert.equal(Number(enrichUsStep['timeout-minutes']), 15, 'Enrich US eligibility timeout-minutes must be 15');
+  assert.ok(String(enrichUsStep.run).includes('enrich:us -- --budget-min=10 --model-max-calls=$MAX_CALLS'));
+
+  const backfillUsIf = String(backfillUsStep.if);
+  assert.ok(backfillUsIf.includes('inputs.us_enrich_backfill == true'), 'Backfill US eligibility must check us_enrich_backfill == true');
+  assert.ok(backfillUsIf.includes('inputs.enrich_backfill != true'), 'Backfill US eligibility must skip when enrich_backfill == true');
+  assert.equal(backfillUsStep['continue-on-error'], undefined, 'Backfill US eligibility must not set continue-on-error');
+  assert.equal(Number(backfillUsStep['timeout-minutes']), 140, 'Backfill US eligibility timeout-minutes must be 140');
+  const backfillUsRun = String(backfillUsStep.run);
+  assert.ok(backfillUsRun.includes('enrich:us -- --all --budget-min=$ENRICH_BUDGET_INPUT --model-max-calls=$MAX_CALLS'));
+  assert.ok(!backfillUsRun.includes('GEMINI_MAX_CALLS'), 'Backfill US eligibility must not read GEMINI_MAX_CALLS');
 });

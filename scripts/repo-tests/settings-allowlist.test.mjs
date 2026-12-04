@@ -27,6 +27,7 @@ const DANGEROUS = [
   'discover',
   'enrich:companies',
   'enrich:jobs',
+  'enrich:us',
   'enrich:model-eval',
   'cache:publish',
   'cache:purge-legacy',
