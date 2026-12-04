@@ -8,6 +8,7 @@ import React from 'react';
 import { Box, type SxProps, type Theme } from '@mui/material';
 import type { JobSource } from '../../types/api';
 import { SOURCE_LABELS, resolveJobSource } from '../../lib/labels';
+import { quietBadgeSx } from './quietBadgeSx';
 
 export interface SourceBadgeProps {
   source?: JobSource | string | null;
@@ -24,24 +25,7 @@ export const SourceBadge: React.FC<SourceBadgeProps> = ({ source, size = 'small'
       component="span"
       data-testid="source-badge"
       data-source={resolvedKey}
-      sx={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        px: size === 'small' ? 0.75 : 1,
-        py: size === 'small' ? 0.25 : 0.5,
-        borderRadius: '4px',
-        fontSize: size === 'small' ? '0.7rem' : '0.75rem',
-        fontWeight: 500,
-        lineHeight: 1.2,
-        color: 'text.secondary',
-        bgcolor: (theme) =>
-          theme.palette.mode === 'dark' ? 'rgba(255, 255, 255, 0.05)' : 'rgba(0, 0, 0, 0.04)',
-        border: '1px solid',
-        borderColor: 'divider',
-        letterSpacing: '0.01em',
-        userSelect: 'none',
-        ...sx,
-      }}
+      sx={[quietBadgeSx(size), ...(Array.isArray(sx) ? sx : sx ? [sx] : [])]}
     >
       {label}
     </Box>
