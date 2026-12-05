@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **fix(enrichment)**: Tighten `validateUsAnswer` and `US_SYSTEM_PROMPT` to reject US company boilerplate and bare US mentions on non-generic, non-US locations (`L4`).
+  - Root cause: Model verdict `"us"` was accepted as `high`-confidence whenever the evidence contained `"US"` or `"United States"`, allowing company-wide boilerplate (e.g., E-Verify, EEO, benefits/401(k)/health insurance, headquarters/offices) and passing mentions on non-US locations (e.g., `London`) to pass validation.
+  - Changes: Added `isGenericLocation` (`null`/empty or `remote|hybrid|worldwide|anywhere|anywhere in the world|distributed|flexible`), a case-insensitive boilerplate deny regex in `backend/src/enrichment/us/validate.ts` (allowing `"authorized to work in"`), and a non-generic/non-US location guard requiring rules-grade evidence via `extractUsEligibility` or a US state/city resolved by `parsePlace`; added one prompt line in `backend/src/enrichment/us/prompt.ts` instructing the model not to use boilerplate or office lists; left `rules.ts`, `picker.ts`, and `writer.ts` untouched.
+  - Guards & docs: Extended `backend/tests/unit/UsValidate.test.ts` with London/Remote boilerplate, bare US mention, non-generic city/state, rules-grade, `isGenericLocation`, allowed work-authorization, and prompt assertions; regenerated `backend/docs/project-explorer.html`.
+
 - **chore(enrichment)**: Add downgrade reasons/examples tables, raise evidence sample limit to 240 chars, and bold rule cues in `enrich:us` step summaries.
   - Root cause: When model outputs downgraded to `unclear` or rules accepted US rows during `enrich:us`, step summaries truncated evidence at 120 chars and did not break down downgrade causes or highlight which rule cue matched.
   - Changes: Classified downgrade causes (`evidence_missing`, `not_verbatim`, `no_us_cue`, `other`) in `usModelStep.ts`, tallied `downgradeReasons` and 10-row `downgradeSamples` (`<= 240` chars) in `run.ts` + `UsEnrichCli.ts`, and rendered `Downgrade reasons`, `Downgrade examples`, 240-char `Evidence sample`, and `** **`-highlighted rule cues in `report.ts` without modifying `rules.ts`, `validate.ts`, `picker.ts`, or `writer.ts`.
