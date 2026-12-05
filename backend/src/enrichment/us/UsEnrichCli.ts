@@ -141,6 +141,8 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
         stoppedBy: result.stoppedBy,
         modelStoppedBy: result.modelStoppedBy,
       },
+      downgradeReasons: result.downgradeReasons,
+      downgradeSamples: result.downgradeSamples,
       sample: result.sample,
     };
 

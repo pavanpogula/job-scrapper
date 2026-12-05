@@ -8,16 +8,27 @@ import { AdaptiveLimiter, createLimiter } from '../../lib/Concurrency';
 import { DEFAULT_GEMINI_MODEL, GeminiClient, GenerateJsonOptions } from '../model/GeminiClient';
 import { ModelCallError, ModelUsage } from '../model/ModelClient';
 import type { ModelStopReason } from '../model/modelStep';
+import { normalizeForMatch } from '../model/validate';
 import { buildUsUserPrompt, US_RESPONSE_SCHEMA, US_SYSTEM_PROMPT } from './prompt';
 import {
   US_VERDICTS,
   UsModelAnswer,
   UsValidatedVerdict,
+  UsValidationInput,
   UsVerdict,
   validateUsAnswer,
 } from './validate';
 
 export const US_MODEL_CONCURRENCY = 4;
+const MAX_REPORTED_DOWNGRADE_CHARS = 240;
+
+export type UsDowngradeReason = 'evidence_missing' | 'not_verbatim' | 'no_us_cue' | 'other';
+
+export interface UsDowngradeDetail {
+  modelVerdict: UsVerdict;
+  modelEvidence: string | null;
+  reason: UsDowngradeReason;
+}
 
 export interface UsModelStepCandidate {
   id: string;
@@ -45,9 +56,33 @@ export interface UsModelStepOutput {
   modelCalls: number;
   downgraded: number;
   modelErrors: number;
+  downgrades: UsDowngradeDetail[];
 }
 
 const VALID_VERDICT_SET: ReadonlySet<string> = new Set(US_VERDICTS);
+
+/**
+ * @summary Classifies why a model response was downgraded by validateUsAnswer without re-implementing validation rules
+ */
+export function classifyDowngradeReason(
+  input: UsValidationInput,
+  answer: UsModelAnswer
+): UsDowngradeReason {
+  if (answer.evidence === null || answer.evidence.trim().length === 0) {
+    return 'evidence_missing';
+  }
+  const haystack = normalizeForMatch(
+    `${input.title}\n${input.locationName ?? ''}\n${input.descriptionPlain}`
+  );
+  const normalized = normalizeForMatch(answer.evidence);
+  if (!haystack.includes(normalized)) {
+    return 'not_verbatim';
+  }
+  if (normalized.length < 6 || normalized.length > 300) {
+    return 'other';
+  }
+  return answer.verdict === 'us' ? 'no_us_cue' : 'other';
+}
 
 /**
  * @summary Parses raw JSON from Gemini into UsModelAnswer or throws ModelCallError('bad_json', 200, attempts)
@@ -130,12 +165,13 @@ export class UsModelStep {
    */
   async run(candidates: UsModelStepCandidate[]): Promise<UsModelStepOutput> {
     const results = new Map<string, UsValidatedVerdict>();
+    const downgrades: UsDowngradeDetail[] = [];
     let modelCalls = 0;
     let downgraded = 0;
     let modelErrors = 0;
 
     if (this.exhausted || candidates.length === 0) {
-      return { results, modelCalls, downgraded, modelErrors };
+      return { results, modelCalls, downgraded, modelErrors, downgrades };
     }
 
     const processOne = async (job: UsModelStepCandidate): Promise<void> => {
@@ -176,16 +212,23 @@ export class UsModelStep {
           });
           this.limiter.onSuccess();
 
-          const validated = validateUsAnswer(
-            {
-              title: job.title,
-              locationName: job.locationName,
-              descriptionPlain: job.descriptionPlain,
-            },
-            answer
-          );
+          const validationInput: UsValidationInput = {
+            title: job.title,
+            locationName: job.locationName,
+            descriptionPlain: job.descriptionPlain,
+          };
+          const validated = validateUsAnswer(validationInput, answer);
           if (validated.downgraded) {
             downgraded += 1;
+            const trimmedModelEvidence = answer.evidence?.trim() ?? '';
+            downgrades.push({
+              modelVerdict: answer.verdict,
+              modelEvidence:
+                trimmedModelEvidence.length > 0
+                  ? trimmedModelEvidence.slice(0, MAX_REPORTED_DOWNGRADE_CHARS)
+                  : null,
+              reason: classifyDowngradeReason(validationInput, answer),
+            });
           }
           results.set(job.id, validated);
         });
@@ -212,14 +255,14 @@ export class UsModelStep {
     if (this.totalCalls === 0) {
       await processOne(candidates[0]);
       if (this.exhausted || candidates.length === 1) {
-        return { results, modelCalls, downgraded, modelErrors };
+        return { results, modelCalls, downgraded, modelErrors, downgrades };
       }
       await Promise.all(candidates.slice(1).map((job) => processOne(job)));
-      return { results, modelCalls, downgraded, modelErrors };
+      return { results, modelCalls, downgraded, modelErrors, downgrades };
     }
 
     await Promise.all(candidates.map((job) => processOne(job)));
-    return { results, modelCalls, downgraded, modelErrors };
+    return { results, modelCalls, downgraded, modelErrors, downgrades };
   }
 }
 

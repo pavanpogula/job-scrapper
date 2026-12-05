@@ -230,8 +230,8 @@ describe('UsEnrichPass unit (L4)', () => {
     expect(maxRes.picked).toBe(2);
   });
 
-  it('caps reservoir sample at 20 rows deterministically by runId, truncates sample evidence to 120 chars, and omits PII/ids', async () => {
-    const longQuote = `You must be located in the United States ${'a'.repeat(130)}.`;
+  it('caps reservoir sample at 20 rows deterministically by runId, preserves evidence up to 240 chars, and omits PII/ids', async () => {
+    const longQuote = `You must be located in the United States ${'a'.repeat(180)}.`;
     const batch = Array.from({ length: 30 }, (_, idx) =>
       makeJob(`secret-job-id-${idx}`, longQuote, {
         title: `Secret Title ${idx}`,
@@ -258,9 +258,93 @@ describe('UsEnrichPass unit (L4)', () => {
     expect(resA.sample).toHaveLength(20);
     for (const row of resA.sample) {
       expect(Object.keys(row).sort()).toEqual(['evidence', 'locationName', 'source', 'verdict']);
-      expect(row.evidence?.length).toBeLessThanOrEqual(120);
+      expect(row.evidence?.length).toBeGreaterThan(120);
+      expect(row.evidence?.length).toBeLessThanOrEqual(240);
       expect(JSON.stringify(row)).not.toContain('secret-job-id');
       expect(JSON.stringify(row)).not.toContain('Secret Title');
+    }
+  });
+
+  it('tracks downgrade reason counts across all categories and caps downgradeSamples at 10 rows (240 chars)', async () => {
+    const verbatim260 = `Supporting sentence for distributed remote team without cue word ${'x'.repeat(200)}.`;
+    const jobs: UsPickedJob[] = [
+      // 1. evidence_missing (null)
+      makeJob('dm-1', 'Work on core systems.'),
+      // 2. evidence_missing (whitespace)
+      makeJob('dm-2', 'Build frontend libraries.'),
+      // 3. not_verbatim
+      makeJob('nv-1', 'Actual posting text about backend APIs.'),
+      // 4. no_us_cue (verdict 'us', verbatim text, >= 6 chars, only timezone/pronoun)
+      makeJob('nc-1', 'Join us to support EST business hours.'),
+      // 5. other (short < 6 chars)
+      makeJob('ot-1', 'Build things in US.'),
+      // 6. other (worldwide missing worldwide cue)
+      makeJob('ot-2', verbatim260),
+      // 7-18: 12 extra downgrades to verify 10-row sample cap
+      ...Array.from({ length: 12 }, (_, idx) =>
+        makeJob(`extra-${idx}`, `Join us during Eastern hours ${idx}.`)
+      ),
+    ];
+
+    const answers = new Map<string, { verdict: string; evidence: string | null }>([
+      ['Role dm-1', { verdict: 'us', evidence: null }],
+      ['Role dm-2', { verdict: 'not_us', evidence: '   ' }],
+      ['Role nv-1', { verdict: 'us', evidence: 'Must reside in United States (fabricated)' }],
+      ['Role nc-1', { verdict: 'us', evidence: 'Join us to support EST business hours.' }],
+      ['Role ot-1', { verdict: 'us', evidence: 'US' }],
+      ['Role ot-2', { verdict: 'worldwide', evidence: verbatim260.slice(0, 260) }],
+    ]);
+
+    let batchDone = false;
+    const fakeClient: UsJsonClient = {
+      async generateJson<T>(opts: GenerateJsonOptions<T>): Promise<T> {
+        const titleLine = opts.userPrompt.split('\n')[0].replace('Job title: ', '');
+        const key = titleLine.replace('Engineer ', 'Role ');
+        const ans = answers.get(key) ?? {
+          verdict: 'us',
+          evidence: 'Join us during Eastern hours 0.',
+        };
+        if (titleLine.startsWith('Engineer extra-')) {
+          const suffix = titleLine.slice('Engineer '.length);
+          return opts.parse(
+            JSON.stringify({ verdict: 'us', evidence: `Join us during Eastern hours ${suffix.slice('extra-'.length)}.` }),
+            1
+          );
+        }
+        return opts.parse(JSON.stringify(ans), 1);
+      },
+    };
+
+    const modelStep = new UsModelStep({ client: fakeClient, maxCalls: 50 });
+    const res = await runUsEnrichment(
+      {} as PrismaClient,
+      { maxJobs: null, budgetMin: 10, dryRun: true, modelMaxCalls: 50, runId: 'dg-seed' },
+      {
+        pick: async () => {
+          if (batchDone) return [];
+          batchDone = true;
+          return jobs;
+        },
+        write: async () => 0,
+        count: async () => 0,
+        modelStep,
+        now: () => 0,
+      }
+    );
+
+    expect(res.downgraded).toBe(18);
+    expect(res.downgradeReasons).toEqual({
+      evidence_missing: 2,
+      not_verbatim: 1,
+      no_us_cue: 13,
+      other: 2,
+    });
+    expect(res.downgradeSamples).toHaveLength(10);
+    for (const row of res.downgradeSamples) {
+      expect(Object.keys(row).sort()).toEqual(['modelEvidence', 'modelVerdict', 'reason']);
+      if (row.modelEvidence !== null) {
+        expect(row.modelEvidence.length).toBeLessThanOrEqual(240);
+      }
     }
   });
 });
@@ -319,9 +403,91 @@ describe('UsEnrich report, writer, and CLI args (L4)', () => {
       expect(md).toContain('estimate');
       expect(md).toContain('0.0900'); // 500k*0.10/1e6 + 100k*0.40/1e6 = 0.05 + 0.04 = 0.09
       expect(md).toContain('Remote \\| Global');
+      expect(md).toContain('**Remote - US**');
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
+  });
+
+  it('formats downgrade reasons table, 240-char downgrade examples, 240-char evidence sample, and bolds only rules cues', () => {
+    const longRuleEvidence = `Candidates must reside in the U.S. ${'b'.repeat(230)}`;
+    const longModelDowngrade = `Join us to support global customers | team ${'c'.repeat(230)}`;
+    const report: UsEnrichReport = {
+      schemaVersion: 'enrich-us-1',
+      run: {
+        runId: 'enrich-us-dg-format',
+        startedAt: '2026-12-04T10:00:00.000Z',
+        finishedAt: '2026-12-04T10:01:00.000Z',
+        dryRun: true,
+        modelEnabled: true,
+        flags: { maxJobs: null, budgetMin: 15, modelMaxCalls: 200 },
+      },
+      counts: {
+        picked: 20,
+        rulesUs: 2,
+        modelCalls: 18,
+        verdicts: { us: 3, worldwide: 1, not_us: 1, unclear: 15 },
+        downgraded: 7,
+        modelErrors: 0,
+        modelTokensIn: 1000,
+        modelTokensOut: 200,
+        estimatedCostUsd: 0.0002,
+        written: 0,
+        remaining: 0,
+        durationMs: 5000,
+        stoppedBy: 'done',
+        modelStoppedBy: 'done',
+      },
+      downgradeReasons: {
+        evidence_missing: 1,
+        not_verbatim: 2,
+        no_us_cue: 3,
+        other: 1,
+      },
+      downgradeSamples: [
+        {
+          modelVerdict: 'us',
+          modelEvidence: longModelDowngrade,
+          reason: 'no_us_cue',
+        },
+        {
+          modelVerdict: 'not_us',
+          modelEvidence: null,
+          reason: 'evidence_missing',
+        },
+      ],
+      sample: [
+        {
+          locationName: 'Remote',
+          verdict: 'us',
+          source: 'rules',
+          evidence: longRuleEvidence,
+        },
+        {
+          locationName: 'Remote',
+          verdict: 'us',
+          source: 'model',
+          evidence: 'Model must reside in the U.S. verbatim quote.',
+        },
+      ],
+    };
+
+    const md = formatUsEnrichSummary(report);
+    expect(md).toContain('#### Downgrade reasons');
+    expect(md).toContain('| Evidence missing | 1 |');
+    expect(md).toContain('| Evidence not found verbatim in text | 2 |');
+    expect(md).toContain('| Evidence has no US cue | 3 |');
+    expect(md).toContain('| Other | 1 |');
+
+    expect(md).toContain('#### Downgrade examples (2 rows)');
+    expect(md).toContain(`| us | Evidence has no US cue | ${longModelDowngrade.slice(0, 240).replace('|', '\\|')} |`);
+    expect(md).toContain('| not_us | Evidence missing | — |');
+
+    // Rules evidence sample row: clipped to 240 chars and cue bolded in ** **
+    expect(md).toContain(`Candidates **must reside in the U.S.** ${'b'.repeat(205)}`);
+    expect(md).not.toContain('b'.repeat(210));
+    // Model evidence sample row: NOT wrapped in ** **
+    expect(md).toContain('| Remote | us | model | Model must reside in the U.S. verbatim quote. |');
   });
 
   it('strips lone UTF-16 surrogates in writeUsEligibility and short-circuits empty writes', async () => {

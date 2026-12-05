@@ -7,10 +7,48 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { ModelStopReason } from '../model/modelStep';
-import type { UsSampleRow, UsStopReason, UsVerdictCounts } from './run';
+import {
+  US_SAMPLE_EVIDENCE_CHARS,
+  UsDowngradeReasonCounts,
+  UsDowngradeSampleRow,
+  UsSampleRow,
+  UsStopReason,
+  UsVerdictCounts,
+} from './run';
+import type { UsDowngradeReason } from './usModelStep';
 
 const PRICE_IN_PER_MILLION_USD = 0.1;
 const PRICE_OUT_PER_MILLION_USD = 0.4;
+
+const US_ENTITY = String.raw`(?:(?-i:U\.S\.(?:A\.?)?|USA|US)|United States(?: of America)?)`;
+const RULE_HIGHLIGHT_PATTERNS: ReadonlyArray<RegExp> = [
+  new RegExp(
+    String.raw`\b(?:must|need to|required to|should)\s+(?:currently\s+)?(?:be\s+)?(?:located|based|reside|residing|live|living)\s+(?:in|within)\s+(?:the\s+)?(?:continental\s+)?${US_ENTITY}(?![\w-])`,
+    'i'
+  ),
+  new RegExp(
+    String.raw`\bremote\s*(?:\(\s*${US_ENTITY}\s*\)|[-–—,:]\s*${US_ENTITY}(?=\s*(?:$|[).,;:|/]|\s(?:only|or|and|based|candidates|residents)\b)))`,
+    'i'
+  ),
+  new RegExp(
+    String.raw`\b(?:remote|work(?:ing)?\s+remotely|work\s+from\s+home)\s+(?:from\s+)?(?:anywhere\s+)?(?:in|within|across)\s+(?:the\s+)?(?:continental\s+)?${US_ENTITY}(?![\w-])`,
+    'i'
+  ),
+  new RegExp(
+    String.raw`\b(?:open|available)\s+to\s+(?:candidates|applicants|residents)\s+(?:located\s+)?(?:in|across|throughout)\s+(?:the\s+)?${US_ENTITY}(?![\w-])`,
+    'i'
+  ),
+];
+
+const DOWNGRADE_REASON_LABELS: ReadonlyArray<readonly [UsDowngradeReason, string]> = [
+  ['evidence_missing', 'Evidence missing'],
+  ['not_verbatim', 'Evidence not found verbatim in text'],
+  ['no_us_cue', 'Evidence has no US cue'],
+  ['other', 'Other'],
+];
+const DOWNGRADE_REASON_LABEL_MAP: Readonly<Record<UsDowngradeReason, string>> = Object.fromEntries(
+  DOWNGRADE_REASON_LABELS
+) as Readonly<Record<UsDowngradeReason, string>>;
 
 export interface UsEnrichReport {
   schemaVersion: 'enrich-us-1';
@@ -42,7 +80,24 @@ export interface UsEnrichReport {
     stoppedBy: UsStopReason;
     modelStoppedBy: ModelStopReason | null;
   };
+  downgradeReasons?: UsDowngradeReasonCounts;
+  downgradeSamples?: UsDowngradeSampleRow[];
   sample: UsSampleRow[];
+}
+
+/**
+ * @summary Wraps the first matched US rule cue in Markdown ** ** for rules-sourced evidence cells
+ */
+function highlightRuleCue(escapedCellText: string): string {
+  for (const pattern of RULE_HIGHLIGHT_PATTERNS) {
+    const match = pattern.exec(escapedCellText);
+    if (match) {
+      const idx = match.index;
+      const cue = match[0];
+      return `${escapedCellText.slice(0, idx)}**${cue}**${escapedCellText.slice(idx + cue.length)}`;
+    }
+  }
+  return escapedCellText;
 }
 
 /**
@@ -108,6 +163,29 @@ export function formatUsEnrichSummary(report: UsEnrichReport): string {
     `| Dry run | ${dry} |`,
   ];
 
+  if (report.downgradeReasons) {
+    lines.push('', '#### Downgrade reasons', '| Reason | Count |', '|---|---|');
+    for (const [key, label] of DOWNGRADE_REASON_LABELS) {
+      lines.push(`| ${label} | ${report.downgradeReasons[key]} |`);
+    }
+  }
+
+  const downgradeSamples = report.downgradeSamples ?? [];
+  if (downgradeSamples.length > 0) {
+    lines.push(
+      '',
+      `#### Downgrade examples (${downgradeSamples.length} rows)`,
+      '| Model verdict | Reason | Model evidence |',
+      '|---|---|---|'
+    );
+    for (const row of downgradeSamples) {
+      const clipped = row.modelEvidence?.slice(0, US_SAMPLE_EVIDENCE_CHARS) ?? null;
+      lines.push(
+        `| ${row.modelVerdict} | ${DOWNGRADE_REASON_LABEL_MAP[row.reason]} | ${escapeCell(clipped)} |`
+      );
+    }
+  }
+
   if (report.sample.length > 0) {
     lines.push(
       '',
@@ -116,8 +194,11 @@ export function formatUsEnrichSummary(report: UsEnrichReport): string {
       '|---|---|---|---|'
     );
     for (const row of report.sample) {
+      const clipped = row.evidence?.slice(0, US_SAMPLE_EVIDENCE_CHARS) ?? null;
+      const escaped = escapeCell(clipped);
+      const formattedEvidence = row.source === 'rules' ? highlightRuleCue(escaped) : escaped;
       lines.push(
-        `| ${escapeCell(row.locationName)} | ${row.verdict} | ${row.source} | ${escapeCell(row.evidence?.slice(0, 120) ?? null)} |`
+        `| ${escapeCell(row.locationName)} | ${row.verdict} | ${row.source} | ${formattedEvidence} |`
       );
     }
   }
