@@ -22,6 +22,7 @@ export interface UsEnrichCliArgs {
   budgetMin: number;
   dryRun: boolean;
   modelMaxCalls: number;
+  reprocessModel: boolean;
 }
 
 const DEFAULT_MAX_JOBS = 20000;
@@ -53,6 +54,7 @@ export function parseUsEnrichArgs(argv: string[]): UsEnrichCliArgs {
   let budgetMin = DEFAULT_BUDGET_MIN;
   let dryRun = false;
   let modelMaxCalls = DEFAULT_MODEL_MAX_CALLS;
+  let reprocessModel = false;
 
   for (const arg of argv) {
     if (arg === '--all') {
@@ -60,6 +62,8 @@ export function parseUsEnrichArgs(argv: string[]): UsEnrichCliArgs {
       maxJobs = null;
     } else if (arg === '--dry-run') {
       dryRun = true;
+    } else if (arg === '--reprocess-model') {
+      reprocessModel = true;
     } else if (arg.startsWith('--max-jobs=')) {
       sawMaxJobs = true;
       maxJobs = parseStrictInt(arg.slice('--max-jobs='.length), '--max-jobs', 1);
@@ -81,7 +85,7 @@ export function parseUsEnrichArgs(argv: string[]): UsEnrichCliArgs {
     throw new Error('--all cannot be combined with --max-jobs');
   }
 
-  return { maxJobs, budgetMin, dryRun, modelMaxCalls };
+  return { maxJobs, budgetMin, dryRun, modelMaxCalls, reprocessModel };
 }
 
 /**
@@ -123,6 +127,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
           maxJobs: args.maxJobs,
           budgetMin: args.budgetMin,
           modelMaxCalls: args.modelMaxCalls,
+          reprocessModel: args.reprocessModel,
         },
       },
       counts: {
@@ -143,6 +148,7 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
       },
       downgradeReasons: result.downgradeReasons,
       downgradeSamples: result.downgradeSamples,
+      usDowngradeSamples: result.usDowngradeSamples,
       sample: result.sample,
     };
 

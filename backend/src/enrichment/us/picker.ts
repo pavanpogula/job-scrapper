@@ -30,9 +30,17 @@ interface CountRow {
 }
 
 /**
- * @summary Shared SQL WHERE predicate for active, listed, null-country jobs whose usDescHash differs from contentHash
+ * @summary Shared SQL WHERE predicate for active, listed, null-country jobs needing US-eligibility classification or model reprocessing
  */
-function pickableUsWhere(): Prisma.Sql {
+function pickableUsWhere(reprocessModel: boolean = false): Prisma.Sql {
+  if (reprocessModel) {
+    return Prisma.sql`
+      j."active" = true
+      AND j."isListed" = true
+      AND j."country" IS NULL
+      AND (j."usDescHash" IS DISTINCT FROM j."contentHash" OR j."usSource" = 'model')
+    `;
+  }
   return Prisma.sql`
     j."active" = true
     AND j."isListed" = true
@@ -46,10 +54,10 @@ function pickableUsWhere(): Prisma.Sql {
  */
 export async function pickJobsForUs(
   prisma: PrismaClient,
-  opts: { limit: number; afterId?: string }
+  opts: { limit: number; afterId?: string; reprocessModel?: boolean }
 ): Promise<UsPickedJob[]> {
   const afterId = opts.afterId ?? '';
-  const whereClause = pickableUsWhere();
+  const whereClause = pickableUsWhere(Boolean(opts.reprocessModel));
 
   const rows = await prisma.$queryRaw<UsPickedRow[]>`
     SELECT j."id",
@@ -79,10 +87,10 @@ export async function pickJobsForUs(
 }
 
 /**
- * @summary Counts all active, listed, null-country jobs currently pending US-eligibility enrichment
+ * @summary Counts all active, listed, null-country jobs currently pending initial or changed-hash US-eligibility enrichment
  */
 export async function countPendingUs(prisma: PrismaClient): Promise<number> {
-  const whereClause = pickableUsWhere();
+  const whereClause = pickableUsWhere(false);
   const rows = await prisma.$queryRaw<CountRow[]>`
     SELECT COUNT(*)::int AS "n" FROM "Job" j WHERE ${whereClause}
   `;

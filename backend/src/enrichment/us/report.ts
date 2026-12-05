@@ -62,6 +62,7 @@ export interface UsEnrichReport {
       maxJobs: number | null;
       budgetMin: number;
       modelMaxCalls: number;
+      reprocessModel?: boolean;
     };
   };
   counts: {
@@ -82,6 +83,7 @@ export interface UsEnrichReport {
   };
   downgradeReasons?: UsDowngradeReasonCounts;
   downgradeSamples?: UsDowngradeSampleRow[];
+  usDowngradeSamples?: UsDowngradeSampleRow[];
   sample: UsSampleRow[];
 }
 
@@ -179,6 +181,22 @@ export function formatUsEnrichSummary(report: UsEnrichReport): string {
       '|---|---|---|'
     );
     for (const row of downgradeSamples) {
+      const clipped = row.modelEvidence?.slice(0, US_SAMPLE_EVIDENCE_CHARS) ?? null;
+      lines.push(
+        `| ${row.modelVerdict} | ${DOWNGRADE_REASON_LABEL_MAP[row.reason]} | ${escapeCell(clipped)} |`
+      );
+    }
+  }
+
+  const usDowngradeSamples = report.usDowngradeSamples ?? [];
+  if (usDowngradeSamples.length > 0) {
+    lines.push(
+      '',
+      `#### US-verdict downgrades (${usDowngradeSamples.length} rows)`,
+      '| Model verdict | Reason | Model evidence |',
+      '|---|---|---|'
+    );
+    for (const row of usDowngradeSamples) {
       const clipped = row.modelEvidence?.slice(0, US_SAMPLE_EVIDENCE_CHARS) ?? null;
       lines.push(
         `| ${row.modelVerdict} | ${DOWNGRADE_REASON_LABEL_MAP[row.reason]} | ${escapeCell(clipped)} |`

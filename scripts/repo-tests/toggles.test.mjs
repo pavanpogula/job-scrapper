@@ -462,6 +462,9 @@ test('scrape-daily.yml wires US_ENRICH_ENABLED step and us_enrich_backfill dispa
   assert.equal(inputs.us_enrich_backfill.default, false, 'inputs.us_enrich_backfill default must be false');
   assert.ok(inputs.us_enrich_max_calls, 'inputs.us_enrich_max_calls must exist');
   assert.equal(inputs.us_enrich_max_calls.default, '3000', 'inputs.us_enrich_max_calls default must be 3000');
+  assert.ok(inputs.us_enrich_reprocess_model, 'inputs.us_enrich_reprocess_model must exist');
+  assert.equal(inputs.us_enrich_reprocess_model.type, 'boolean', 'inputs.us_enrich_reprocess_model must be boolean');
+  assert.equal(inputs.us_enrich_reprocess_model.default, false, 'inputs.us_enrich_reprocess_model default must be false');
 
   const steps = parsed.jobs?.scrape?.steps || [];
   const enrichAttrStep = steps.find((/** @type {any} */ s) => s.name === 'Enrich job attributes');
@@ -501,13 +504,22 @@ test('scrape-daily.yml wires US_ENRICH_ENABLED step and us_enrich_backfill dispa
   assert.equal(enrichUsStep['continue-on-error'], true, 'Enrich US eligibility must be continue-on-error: true');
   assert.equal(Number(enrichUsStep['timeout-minutes']), 15, 'Enrich US eligibility timeout-minutes must be 15');
   assert.ok(String(enrichUsStep.run).includes('enrich:us -- --budget-min=10 --model-max-calls=$MAX_CALLS'));
+  assert.ok(
+    !JSON.stringify(enrichUsStep).includes('reprocess'),
+    'Enrich US eligibility must not reference us_enrich_reprocess_model or --reprocess-model'
+  );
 
   const backfillUsIf = String(backfillUsStep.if);
   assert.ok(backfillUsIf.includes('inputs.us_enrich_backfill == true'), 'Backfill US eligibility must check us_enrich_backfill == true');
   assert.ok(backfillUsIf.includes('inputs.enrich_backfill != true'), 'Backfill US eligibility must skip when enrich_backfill == true');
   assert.equal(backfillUsStep['continue-on-error'], undefined, 'Backfill US eligibility must not set continue-on-error');
   assert.equal(Number(backfillUsStep['timeout-minutes']), 140, 'Backfill US eligibility timeout-minutes must be 140');
+  assert.ok(
+    String(backfillUsStep.env?.US_ENRICH_REPROCESS_MODEL_INPUT).includes('inputs.us_enrich_reprocess_model'),
+    'Backfill US eligibility must set US_ENRICH_REPROCESS_MODEL_INPUT from inputs.us_enrich_reprocess_model'
+  );
   const backfillUsRun = String(backfillUsStep.run);
   assert.ok(backfillUsRun.includes('enrich:us -- --all --budget-min=$ENRICH_BUDGET_INPUT --model-max-calls=$MAX_CALLS'));
+  assert.ok(backfillUsRun.includes('--reprocess-model'), 'Backfill US eligibility must pass --reprocess-model when enabled');
   assert.ok(!backfillUsRun.includes('GEMINI_MAX_CALLS'), 'Backfill US eligibility must not read GEMINI_MAX_CALLS');
 });

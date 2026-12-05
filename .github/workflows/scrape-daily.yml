@@ -72,6 +72,10 @@ on:
       us_enrich_max_calls:
         description: 'US backfill only: Gemini call cap, 0 to 20000'
         default: '3000'
+      us_enrich_reprocess_model:
+        description: 'US backfill only: also reprocess active rows where usSource = model (ignores usDescHash)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -296,6 +300,7 @@ jobs:
         env:
           ENRICH_BUDGET_INPUT: ${{ inputs.enrich_budget_min }}
           US_ENRICH_MAX_CALLS_INPUT: ${{ inputs.us_enrich_max_calls }}
+          US_ENRICH_REPROCESS_MODEL_INPUT: ${{ inputs.us_enrich_reprocess_model }}
           GEMINI_ENABLED: ${{ vars.GEMINI_ENABLED }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
@@ -313,7 +318,11 @@ jobs:
               echo "Invalid us_enrich_max_calls (0-20000); using 3000" >> "$GITHUB_STEP_SUMMARY"
             fi
           fi
-          npm run enrich:us -- --all --budget-min=$ENRICH_BUDGET_INPUT --model-max-calls=$MAX_CALLS
+          if [ "$US_ENRICH_REPROCESS_MODEL_INPUT" = "true" ]; then
+            npm run enrich:us -- --all --budget-min=$ENRICH_BUDGET_INPUT --model-max-calls=$MAX_CALLS --reprocess-model
+          else
+            npm run enrich:us -- --all --budget-min=$ENRICH_BUDGET_INPUT --model-max-calls=$MAX_CALLS
+          fi
 
       - name: Location audit
         if: inputs.location_audit == true

@@ -679,6 +679,186 @@ const VALIDATION_CASES: ValidateCase[] = [
       downgraded: false,
     },
   },
+  {
+    label: 'Remote + "Houston Texas" passes via city-state recall cue',
+    input: {
+      title: 'Field Engineer',
+      locationName: 'Remote',
+      descriptionPlain: 'Houston Texas',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: 'Houston Texas',
+    },
+    expected: {
+      eligible: true,
+      confidence: 'high',
+      evidence: 'Houston Texas',
+      downgraded: false,
+    },
+  },
+  {
+    label: 'Remote + "This role is based in Houston Texas." passes via city-state recall cue',
+    input: {
+      title: 'Field Engineer',
+      locationName: 'Remote',
+      descriptionPlain: 'This role is based in Houston Texas.',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: 'This role is based in Houston Texas.',
+    },
+    expected: {
+      eligible: true,
+      confidence: 'high',
+      evidence: 'This role is based in Houston Texas.',
+      downgraded: false,
+    },
+  },
+  {
+    label: 'Remote + "Austin TX" passes via city-state recall cue',
+    input: {
+      title: 'Backend Engineer',
+      locationName: 'Remote',
+      descriptionPlain: 'Austin TX',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: 'Austin TX',
+    },
+    expected: {
+      eligible: true,
+      confidence: 'high',
+      evidence: 'Austin TX',
+      downgraded: false,
+    },
+  },
+  {
+    label: 'Remote + "Based in Austin TX for this role." passes via city-state recall cue',
+    input: {
+      title: 'Backend Engineer',
+      locationName: 'Remote',
+      descriptionPlain: 'Based in Austin TX for this role.',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: 'Based in Austin TX for this role.',
+    },
+    expected: {
+      eligible: true,
+      confidence: 'high',
+      evidence: 'Based in Austin TX for this role.',
+      downgraded: false,
+    },
+  },
+  {
+    label: 'Remote + "Work from Austin, TX with travel." passes via city-state recall cue',
+    input: {
+      title: 'Solutions Engineer',
+      locationName: 'Remote',
+      descriptionPlain: 'Work from Austin, TX with travel.',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: 'Work from Austin, TX with travel.',
+    },
+    expected: {
+      eligible: true,
+      confidence: 'high',
+      evidence: 'Work from Austin, TX with travel.',
+      downgraded: false,
+    },
+  },
+  {
+    label: 'Remote + "Salt Lake City Utah" passes via city-state recall cue',
+    input: {
+      title: 'Support Engineer',
+      locationName: 'Remote',
+      descriptionPlain: 'Relocation to Salt Lake City Utah available.',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: 'Salt Lake City Utah',
+    },
+    expected: {
+      eligible: true,
+      confidence: 'high',
+      evidence: 'Salt Lake City Utah',
+      downgraded: false,
+    },
+  },
+  {
+    label: 'Remote + "Charleston West Virginia" passes via multi-word state cue',
+    input: {
+      title: 'Operations Lead',
+      locationName: 'Remote',
+      descriptionPlain: 'Hub in Charleston West Virginia.',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: 'Charleston West Virginia',
+    },
+    expected: {
+      eligible: true,
+      confidence: 'high',
+      evidence: 'Charleston West Virginia',
+      downgraded: false,
+    },
+  },
+  {
+    label: 'Remote + "Lunch stipend (NYC office)" downgrades via boilerplate guard before city-state recall',
+    input: {
+      title: 'Product Engineer',
+      locationName: 'Remote',
+      descriptionPlain: 'Perks include Lunch stipend (NYC office).',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: 'Lunch stipend (NYC office)',
+    },
+    expected: {
+      eligible: null,
+      confidence: 'low',
+      evidence: null,
+      downgraded: true,
+    },
+  },
+  {
+    label: 'Remote + "401(k) matching in Austin TX" downgrades via boilerplate guard before city-state recall',
+    input: {
+      title: 'Product Engineer',
+      locationName: 'Remote',
+      descriptionPlain: 'Benefits include 401(k) matching in Austin TX.',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: '401(k) matching in Austin TX',
+    },
+    expected: {
+      eligible: null,
+      confidence: 'low',
+      evidence: null,
+      downgraded: true,
+    },
+  },
+  {
+    label: 'London + "Houston Texas" still downgrades via #74 non-US-location guard',
+    input: {
+      title: 'Product Engineer',
+      locationName: 'London',
+      descriptionPlain: 'Collaborate with our Houston Texas team.',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: 'Collaborate with our Houston Texas team',
+    },
+    expected: {
+      eligible: null,
+      confidence: 'low',
+      evidence: null,
+      downgraded: true,
+    },
+  },
 ];
 
 describe('validateUsAnswer (L4)', () => {
@@ -735,6 +915,33 @@ describe('validateUsAnswer (L4)', () => {
     }
     for (const specific of ['London', 'Remote - Europe', 'Columbus Bilingual Central']) {
       expect(isGenericLocation(specific)).toBe(false);
+    }
+  });
+
+  it('rejects company/institution names, foreign pairs, and false state-code acronyms for verdict us', () => {
+    const falsePositives = [
+      'Texas Instruments',
+      'Built with Texas Instruments',
+      'Join Texas Instruments',
+      'Acme Texas Instruments',
+      'Georgia Tech',
+      'West Virginia University',
+      'Berlin DE',
+      'Tel Aviv IL',
+      'Tbilisi Georgia',
+      'User ID required',
+      'Kotlin OR Swift',
+    ];
+    for (const quote of falsePositives) {
+      const out = validateUsAnswer(
+        { title: 'Engineer', locationName: 'Remote', descriptionPlain: quote },
+        { verdict: 'us', evidence: quote }
+      );
+      expect({ quote, downgraded: out.downgraded, verdict: out.verdict }).toEqual({
+        quote,
+        downgraded: true,
+        verdict: 'unclear',
+      });
     }
   });
 });

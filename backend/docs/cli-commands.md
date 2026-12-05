@@ -220,7 +220,7 @@ Interactive `readline` loop (`Select an option [1-8]`). Runs on import (no `requ
   * Manual CI backfill: `npm run enrich:jobs -- --all --budget-min=120 --model-max-calls=$MAX_CALLS`
   * Local dry run: `npm run enrich:jobs -- --dry-run --budget-min=1`
 
-### `npm run enrich:us [-- --max-jobs=N|--all] [-- --budget-min=M] [-- --dry-run] [-- --model-max-calls=N]` — `src/enrichment/us/UsEnrichCli.ts`
+### `npm run enrich:us [-- --max-jobs=N|--all] [-- --budget-min=M] [-- --dry-run] [-- --model-max-calls=N] [-- --reprocess-model]` — `src/enrichment/us/UsEnrichCli.ts`
 - **US-eligibility enrichment pass (L4)** (populates `Job.usEligible`, `usConfidence`, `usSource`, `usEvidence`, `usDescHash` for active, listed, `country IS NULL` jobs whose `usDescHash` differs from `contentHash`).
 - Flags (strict base-10 integer parsing matching `enrich:jobs`; unknown flags or `--all` + `--max-jobs` exit `1`):
   * `--max-jobs=N`: Cap picked jobs per invocation (`N >= 1`, default `20000`).
@@ -228,7 +228,8 @@ Interactive `readline` loop (`Select an option [1-8]`). Runs on import (no `requ
   * `--budget-min=M`: Wall-time budget in minutes (`1..130`, default `10`; model step stops 30 s early).
   * `--dry-run`: Classify without writing (`writeUsEligibility` skipped, `written: 0`), reporting `remaining` and the 20-row evidence sample.
   * `--model-max-calls=N`: Gemini call cap (`0..100000`, default `300`) when `GEMINI_ENABLED=true` and `GEMINI_API_KEY` is set; errored or capped model rows stay unwritten so the next run picks them again.
-- Writes `output/latest-enrich-us.json` and `output/reports/<YYYY-MM>/enrich-us-<runId>.json` (`schemaVersion: 'enrich-us-1'`), prints Markdown counts + estimated token cost + deterministic seeded 20-row evidence sample (`locationName`, `verdict`, `source`, `<=120`-char `evidence`), and appends it to `$GITHUB_STEP_SUMMARY`.
+  * `--reprocess-model`: Also re-pick active, listed, `country IS NULL` rows where `usSource = 'model'`, ignoring `usDescHash` (`countPendingUs` / `remaining` continues counting only unseen/stale rows).
+- Writes `output/latest-enrich-us.json` and `output/reports/<YYYY-MM>/enrich-us-<runId>.json` (`schemaVersion: 'enrich-us-1'`), prints Markdown counts + estimated token cost + downgrade breakdown + 10-row all-verdict & 20-row US-verdict downgrade examples + deterministic seeded 20-row evidence sample (`<=240`-char `evidence`), and appends it to `$GITHUB_STEP_SUMMARY`.
 - **Localhost DB safety:** Always export and guard a localhost `DATABASE_URL` in the same shell (same guard as `enrich:jobs` above).
 
 ### `npm run enrich:model-eval [-- --set=holdout|tune|all] [-- --limit=N] [-- --all-jobs] [-- --max-calls=N] [-- --price-in=N] [-- --price-out=N]` — `src/enrichment/model/ModelEvalCli.ts`

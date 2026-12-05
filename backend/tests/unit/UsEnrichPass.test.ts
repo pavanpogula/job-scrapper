@@ -7,10 +7,11 @@
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 import { GenerateJsonOptions } from '../../src/enrichment/model/GeminiClient';
 import { ModelCallError } from '../../src/enrichment/model/ModelClient';
 import type { UsPickedJob } from '../../src/enrichment/us/picker';
+import { countPendingUs, pickJobsForUs } from '../../src/enrichment/us/picker';
 import {
   estimateUsCostUsd,
   formatUsEnrichSummary,
@@ -346,6 +347,81 @@ describe('UsEnrichPass unit (L4)', () => {
         expect(row.modelEvidence.length).toBeLessThanOrEqual(240);
       }
     }
+    expect(res.usDowngradeSamples).toHaveLength(16);
+    expect(res.usDowngradeSamples.every((r) => r.modelVerdict === 'us')).toBe(true);
+  });
+
+  it('caps usDowngradeSamples at 20 US-only rows (240 chars) while keeping all-verdict downgradeSamples at 10', async () => {
+    const longUsEvidence = `Join us to support customers across Eastern hours ${'u'.repeat(220)}.`;
+    const jobs: UsPickedJob[] = [
+      ...Array.from({ length: 24 }, (_, idx) =>
+        makeJob(`us-dg-${idx}`, idx === 0 ? longUsEvidence : `Join us on product team ${idx}.`)
+      ),
+      makeJob('nonus-1', 'Work globally across teams.'),
+      makeJob('nonus-2', 'Remote collaboration across timezones.'),
+    ];
+
+    let pickedOnce = false;
+    const fakeClient: UsJsonClient = {
+      async generateJson<T>(opts: GenerateJsonOptions<T>): Promise<T> {
+        const titleLine = opts.userPrompt.split('\n')[0].replace('Job title: ', '');
+        if (titleLine === 'Engineer us-dg-0') {
+          return opts.parse(JSON.stringify({ verdict: 'us', evidence: longUsEvidence.slice(0, 260) }), 1);
+        }
+        if (titleLine.startsWith('Engineer us-dg-')) {
+          const idx = titleLine.slice('Engineer us-dg-'.length);
+          return opts.parse(JSON.stringify({ verdict: 'us', evidence: `Join us on product team ${idx}.` }), 1);
+        }
+        if (titleLine === 'Engineer nonus-1') {
+          return opts.parse(JSON.stringify({ verdict: 'worldwide', evidence: 'Work globally across teams.' }), 1);
+        }
+        return opts.parse(JSON.stringify({ verdict: 'not_us', evidence: 'Remote collaboration across timezones.' }), 1);
+      },
+    };
+
+    const modelStep = new UsModelStep({ client: fakeClient, maxCalls: 40 });
+    const res = await runUsEnrichment(
+      {} as PrismaClient,
+      { maxJobs: null, budgetMin: 10, dryRun: true, modelMaxCalls: 40, runId: 'us-dg-cap' },
+      {
+        pick: async () => {
+          if (pickedOnce) return [];
+          pickedOnce = true;
+          return jobs;
+        },
+        write: async () => 0,
+        count: async () => 0,
+        modelStep,
+        now: () => 0,
+      }
+    );
+
+    expect(res.downgraded).toBe(25); // 24 'us' + 1 'not_us'; nonus-1 ('worldwide' + 'globally') is valid
+    expect(res.downgradeSamples).toHaveLength(10);
+    expect(res.usDowngradeSamples).toHaveLength(20);
+    for (const row of res.usDowngradeSamples) {
+      expect(row.modelVerdict).toBe('us');
+      if (row.modelEvidence !== null) {
+        expect(row.modelEvidence.length).toBeLessThanOrEqual(240);
+      }
+    }
+  });
+
+  it('forwards reprocessModel flag from runUsEnrichment to picker', async () => {
+    const pick = jest.fn(async () => []);
+    const count = jest.fn(async () => 0);
+
+    await runUsEnrichment(
+      {} as PrismaClient,
+      { maxJobs: null, budgetMin: 10, dryRun: true, modelMaxCalls: 0, reprocessModel: true },
+      { pick, write: async () => 0, count, modelStep: null, now: () => 0 }
+    );
+
+    expect(pick).toHaveBeenCalledWith(expect.anything(), {
+      limit: US_ENRICH_BATCH_SIZE,
+      afterId: undefined,
+      reprocessModel: true,
+    });
   });
 });
 
@@ -456,6 +532,13 @@ describe('UsEnrich report, writer, and CLI args (L4)', () => {
           reason: 'evidence_missing',
         },
       ],
+      usDowngradeSamples: [
+        {
+          modelVerdict: 'us',
+          modelEvidence: longModelDowngrade,
+          reason: 'no_us_cue',
+        },
+      ],
       sample: [
         {
           locationName: 'Remote',
@@ -482,6 +565,7 @@ describe('UsEnrich report, writer, and CLI args (L4)', () => {
     expect(md).toContain('#### Downgrade examples (2 rows)');
     expect(md).toContain(`| us | Evidence has no US cue | ${longModelDowngrade.slice(0, 240).replace('|', '\\|')} |`);
     expect(md).toContain('| not_us | Evidence missing | — |');
+    expect(md).toContain('#### US-verdict downgrades (1 rows)');
 
     // Rules evidence sample row: clipped to 240 chars and cue bolded in ** **
     expect(md).toContain(`Candidates **must reside in the U.S.** ${'b'.repeat(205)}`);
@@ -525,18 +609,65 @@ describe('UsEnrich report, writer, and CLI args (L4)', () => {
     expect(serializedArgs).toContain(validPair);
   });
 
+  it('includes usSource = model in pickJobsForUs SQL only when reprocessModel is true and keeps countPendingUs unchanged', async () => {
+    const prismaObj = Prisma as unknown as Record<string, unknown>;
+    const prevSql = prismaObj.sql;
+    prismaObj.sql = (strings: TemplateStringsArray, ...values: unknown[]) => ({
+      strings: [...strings],
+      values,
+    });
+
+    try {
+      const queryRaw = jest.fn(async () => []);
+      const fakePrisma = { $queryRaw: queryRaw } as unknown as PrismaClient;
+
+      await pickJobsForUs(fakePrisma, { limit: 10 });
+      await pickJobsForUs(fakePrisma, { limit: 10, reprocessModel: true });
+      await countPendingUs(fakePrisma);
+
+      expect(queryRaw).toHaveBeenCalledTimes(3);
+      const defaultSql = JSON.stringify(queryRaw.mock.calls[0]);
+      const reprocessSql = JSON.stringify(queryRaw.mock.calls[1]);
+      const countSql = JSON.stringify(queryRaw.mock.calls[2]);
+
+      expect(defaultSql).toContain('isListed');
+      expect(defaultSql).not.toContain('usSource');
+      expect(reprocessSql).toContain('usSource');
+      expect(reprocessSql).toContain('model');
+      expect(reprocessSql).toContain('active');
+      expect(reprocessSql).toContain('country');
+      expect(countSql).not.toContain('usSource');
+    } finally {
+      if (prevSql === undefined) {
+        delete prismaObj.sql;
+      } else {
+        prismaObj.sql = prevSql;
+      }
+    }
+  });
+
   it('parses and strictly validates enrich:us CLI flags', () => {
     expect(parseUsEnrichArgs([])).toEqual({
       maxJobs: 20000,
       budgetMin: 10,
       dryRun: false,
       modelMaxCalls: 300,
+      reprocessModel: false,
     });
-    expect(parseUsEnrichArgs(['--all', '--budget-min=120', '--model-max-calls=3000', '--dry-run'])).toEqual({
+    expect(
+      parseUsEnrichArgs([
+        '--all',
+        '--budget-min=120',
+        '--model-max-calls=3000',
+        '--dry-run',
+        '--reprocess-model',
+      ])
+    ).toEqual({
       maxJobs: null,
       budgetMin: 120,
       dryRun: true,
       modelMaxCalls: 3000,
+      reprocessModel: true,
     });
 
     expect(() => parseUsEnrichArgs(['--all', '--max-jobs=10'])).toThrow(/cannot be combined/);

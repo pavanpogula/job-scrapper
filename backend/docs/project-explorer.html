@@ -3778,7 +3778,7 @@
     "functions": [
       {
         "name": "pickableUsWhere()",
-        "desc": "Shared SQL WHERE predicate for active, listed, null-country jobs whose usDescHash differs from contentHash"
+        "desc": "Shared SQL WHERE predicate for active, listed, null-country jobs needing US-eligibility classification or model reprocessing"
       },
       {
         "name": "pickJobsForUs()",
@@ -3786,7 +3786,7 @@
       },
       {
         "name": "countPendingUs()",
-        "desc": "Counts all active, listed, null-country jobs currently pending US-eligibility enrichment"
+        "desc": "Counts all active, listed, null-country jobs currently pending initial or changed-hash US-eligibility enrichment"
       }
     ]
   },
@@ -3940,7 +3940,7 @@
       },
       {
         "name": "pushDowngradeSample()",
-        "desc": "Reservoir-samples up to US_DOWNGRADE_SAMPLE_LIMIT downgraded model outputs with evidence capped at 240 chars"
+        "desc": "Reservoir-samples up to limit downgraded model outputs with evidence capped at 240 chars"
       },
       {
         "name": "runUsEnrichment()",
@@ -4019,7 +4019,7 @@
       },
       {
         "label": "Functions",
-        "value": "6"
+        "value": "7"
       }
     ],
     "functions": [
@@ -4030,6 +4030,10 @@
       {
         "name": "hasUsStateOrCity()",
         "desc": "Checks whether parsePlace resolves the text to the US with an explicit US state or city"
+      },
+      {
+        "name": "hasUsCityStateCue()",
+        "desc": "Checks whether a capitalised city-like token accompanies a US state name or two-letter state code without matching foreign pairs or company/brand phrases"
       },
       {
         "name": "unclearResult()",

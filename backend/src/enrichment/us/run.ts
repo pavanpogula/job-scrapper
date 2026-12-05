@@ -22,6 +22,7 @@ export const US_ENRICH_BATCH_SIZE = 500;
 export const US_SAMPLE_LIMIT = 20;
 export const US_SAMPLE_EVIDENCE_CHARS = 240;
 export const US_DOWNGRADE_SAMPLE_LIMIT = 10;
+export const US_VERDICT_DOWNGRADE_SAMPLE_LIMIT = 20;
 
 export type UsStopReason = 'done' | 'budget' | 'maxJobs';
 
@@ -47,6 +48,7 @@ export interface UsEnrichOptions {
   budgetMin: number;
   dryRun: boolean;
   modelMaxCalls: number;
+  reprocessModel?: boolean;
   batchSize?: number;
   runId?: string;
 }
@@ -67,6 +69,7 @@ export interface UsEnrichResult {
   downgraded: number;
   downgradeReasons: UsDowngradeReasonCounts;
   downgradeSamples: UsDowngradeSampleRow[];
+  usDowngradeSamples: UsDowngradeSampleRow[];
   modelErrors: number;
   modelTokensIn: number;
   modelTokensOut: number;
@@ -121,13 +124,14 @@ function pushSampleRow(
 }
 
 /**
- * @summary Reservoir-samples up to US_DOWNGRADE_SAMPLE_LIMIT downgraded model outputs with evidence capped at 240 chars
+ * @summary Reservoir-samples up to limit downgraded model outputs with evidence capped at 240 chars
  */
 function pushDowngradeSample(
   reservoir: UsDowngradeSampleRow[],
   seenCount: number,
   detail: UsDowngradeDetail,
-  nextRandom: () => number
+  nextRandom: () => number,
+  limit: number = US_DOWNGRADE_SAMPLE_LIMIT
 ): void {
   const sanitized: UsDowngradeSampleRow = {
     modelVerdict: detail.modelVerdict,
@@ -136,12 +140,12 @@ function pushDowngradeSample(
       : null,
     reason: detail.reason,
   };
-  if (reservoir.length < US_DOWNGRADE_SAMPLE_LIMIT) {
+  if (reservoir.length < limit) {
     reservoir.push(sanitized);
     return;
   }
   const slot = Math.floor(nextRandom() * seenCount);
-  if (slot < US_DOWNGRADE_SAMPLE_LIMIT) {
+  if (slot < limit) {
     reservoir[slot] = sanitized;
   }
 }
@@ -179,6 +183,7 @@ export async function runUsEnrichment(
   let written = 0;
   let decidedSeen = 0;
   let downgradesSeen = 0;
+  let usDowngradesSeen = 0;
   let afterId: string | undefined;
   let stoppedBy: UsStopReason = 'done';
   const verdicts: UsVerdictCounts = { us: 0, worldwide: 0, not_us: 0, unclear: 0 };
@@ -190,6 +195,7 @@ export async function runUsEnrichment(
   };
   const sample: UsSampleRow[] = [];
   const downgradeSamples: UsDowngradeSampleRow[] = [];
+  const usDowngradeSamples: UsDowngradeSampleRow[] = [];
 
   for (;;) {
     if (now() - start >= budgetMs) {
@@ -202,7 +208,11 @@ export async function runUsEnrichment(
     }
 
     const limit = opts.maxJobs === null ? batchSize : Math.min(batchSize, opts.maxJobs - picked);
-    const batch: UsPickedJob[] = await pick(prisma, { limit, afterId });
+    const batch: UsPickedJob[] = await pick(prisma, {
+      limit,
+      afterId,
+      reprocessModel: Boolean(opts.reprocessModel),
+    });
 
     if (batch.length === 0) {
       stoppedBy = 'done';
@@ -266,6 +276,16 @@ export async function runUsEnrichment(
         downgradeReasons[detail.reason] += 1;
         downgradesSeen += 1;
         pushDowngradeSample(downgradeSamples, downgradesSeen, detail, nextRandom);
+        if (detail.modelVerdict === 'us') {
+          usDowngradesSeen += 1;
+          pushDowngradeSample(
+            usDowngradeSamples,
+            usDowngradesSeen,
+            detail,
+            nextRandom,
+            US_VERDICT_DOWNGRADE_SAMPLE_LIMIT
+          );
+        }
       }
 
       for (const [id, validated] of modelOut.results) {
@@ -317,6 +337,7 @@ export async function runUsEnrichment(
     downgraded,
     downgradeReasons,
     downgradeSamples,
+    usDowngradeSamples,
     modelErrors,
     modelTokensIn: usage.promptTokens,
     modelTokensOut: usage.outputTokens,

@@ -4,7 +4,8 @@
  * @tags enrichment, us-eligibility, validation, location, L4
  */
 
-import { parsePlace } from '../../lib/ats/place';
+import { foreignCountryForCity } from '../../lib/ats/nonUsCities';
+import { parsePlace, US_STATE_CODE_SET } from '../../lib/ats/place';
 import { normalizeForMatch } from '../model/validate';
 import { extractUsEligibility } from './rules';
 
@@ -46,6 +47,98 @@ const GENERIC_LOCATION_RE =
 const BOILERPLATE_EVIDENCE_RE =
   /\b(?:e-?verify|equal(?:\s+employment)?\s+opportunity|eeo|benefits|stipends?|401\s*(?:\(k\)|k)|health\s+insurance|headquartered\s+in|offices\s+in)(?!\w)/i;
 
+const US_STATE_NAMES_ORDERED: ReadonlyArray<string> = [
+  'District of Columbia',
+  'North Carolina',
+  'South Carolina',
+  'North Dakota',
+  'South Dakota',
+  'New Hampshire',
+  'West Virginia',
+  'Massachusetts',
+  'Pennsylvania',
+  'Rhode Island',
+  'Connecticut',
+  'Mississippi',
+  'New Jersey',
+  'New Mexico',
+  'California',
+  'Washington',
+  'Louisiana',
+  'Minnesota',
+  'Tennessee',
+  'Wisconsin',
+  'Colorado',
+  'Delaware',
+  'Illinois',
+  'Kentucky',
+  'Maryland',
+  'Michigan',
+  'Missouri',
+  'Nebraska',
+  'New York',
+  'Oklahoma',
+  'Virginia',
+  'Arkansas',
+  'Alabama',
+  'Arizona',
+  'Florida',
+  'Georgia',
+  'Indiana',
+  'Montana',
+  'Vermont',
+  'Wyoming',
+  'Alaska',
+  'Hawaii',
+  'Kansas',
+  'Nevada',
+  'Oregon',
+  'Idaho',
+  'Maine',
+  'Texas',
+  'Iowa',
+  'Ohio',
+  'Utah',
+];
+
+const NON_CITY_PREFIX_WORDS = new Set([
+  'The', 'And', 'For', 'From', 'With', 'Into', 'Onto', 'Over', 'Near', 'About',
+  'After', 'Before', 'Across', 'Within', 'Through', 'Throughout', 'Between',
+  'Under', 'Around', 'Along', 'Upon', 'Like', 'Than', 'Then', 'That', 'This',
+  'These', 'Those', 'Here', 'There', 'Where', 'When', 'While', 'Which', 'Who',
+  'What', 'Our', 'Your', 'Their', 'His', 'Her', 'Its', 'All', 'Any', 'Each',
+  'Every', 'Some', 'Many', 'Most', 'More', 'Other', 'Such', 'Both', 'Only',
+  'Also', 'Just', 'Even', 'Still', 'Very', 'Not', 'But', 'Yet', 'Nor', 'Yes',
+  'May', 'Can', 'Will', 'Shall', 'Join', 'Build', 'Work', 'Working', 'Partner',
+  'Visit', 'Serving', 'Serve', 'Love', 'Meet', 'Hiring', 'Based', 'Located',
+  'Remote', 'Hybrid', 'Onsite', 'Office', 'Offices', 'Team', 'Teams', 'Company',
+  'Client', 'Clients', 'Customer', 'Customers', 'Role', 'Position', 'Job',
+  'Candidate', 'Candidates', 'Applicant', 'Applicants', 'Must', 'Should', 'Need',
+  'Required', 'Open', 'Available', 'Apply', 'Please', 'Note', 'State',
+  'University', 'College', 'Bank', 'First', 'National', 'American', 'United',
+  'North', 'South', 'East', 'West', 'New', 'Rhode', 'User', 'Photo', 'Tax',
+  'Employee', 'Government', 'Valid', 'Account', 'Student', 'Driver', 'Federal',
+  'Unique', 'Vendor', 'Order', 'Ticket', 'Member', 'Patient', 'Product',
+  'Project', 'Session', 'Device', 'Machine', 'System', 'Service', 'Bachelor',
+  'Master', 'Degree', 'Doctor', 'Executive', 'Senior', 'Junior', 'Staff',
+  'Principal', 'Lead', 'Manager', 'Director', 'Engineer', 'Developer',
+  'Designer', 'Analyst', 'Specialist', 'Coordinator', 'Assistant', 'Associate',
+  'Consultant', 'Architect', 'Scientist', 'Researcher', 'Intern', 'Contractor',
+]);
+
+const COMPANY_SUFFIX_AFTER_STATE_RE =
+  /^\s+(?:Instruments|Tech|University|College|Bank|Times|Post|Journal|Health|Clinic|Partners|Capital|Group|Corp|Inc|LLC|Systems|Solutions|Holdings|Financial|Insurance|Airlines|Railroad|Roadhouse|Mutual|National)\b/;
+
+const CITY_PHRASE_SRC = String.raw`(?:[A-Z][a-z]{1,2}\.?\s+)?[A-Z][a-z]{2,}(?:\s+[A-Z][a-z]{2,}){0,2}?`;
+const US_CITY_STATE_NAME_RE = new RegExp(
+  String.raw`\b(${CITY_PHRASE_SRC})(,\s*|\s+)(${US_STATE_NAMES_ORDERED.join('|')})(?=$|[\s.,;:)/|!?-])`,
+  'g'
+);
+const US_CITY_STATE_CODE_RE = new RegExp(
+  String.raw`\b(${CITY_PHRASE_SRC})(,\s*|\s+)(${[...US_STATE_CODE_SET].join('|')})(?=$|[\s.,;:)/|!?-])`,
+  'g'
+);
+
 /**
  * @summary Returns true when locationName is missing or a generic non-geographic label such as Remote or Hybrid
  */
@@ -62,6 +155,54 @@ export function isGenericLocation(locationName?: string | null): boolean {
 function hasUsStateOrCity(text: string): boolean {
   const parsed = parsePlace(text);
   return parsed.country === 'US' && (parsed.region !== null || parsed.city !== null);
+}
+
+/**
+ * @summary Checks whether a capitalised city-like token accompanies a US state name or two-letter state code without matching foreign pairs or company/brand phrases
+ */
+function hasUsCityStateCue(text: string): boolean {
+  for (const match of text.matchAll(US_CITY_STATE_NAME_RE)) {
+    const [, cityPhrase, sep, stateName] = match;
+    const words = cityPhrase.split(/\s+/);
+    const lastWord = words[words.length - 1];
+    if (NON_CITY_PREFIX_WORDS.has(lastWord)) {
+      continue;
+    }
+    if (
+      foreignCountryForCity(cityPhrase, stateName) !== null ||
+      foreignCountryForCity(lastWord, stateName) !== null
+    ) {
+      continue;
+    }
+    const after = text.slice((match.index ?? 0) + match[0].length);
+    if (!sep.includes(',') && COMPANY_SUFFIX_AFTER_STATE_RE.test(after)) {
+      continue;
+    }
+    return true;
+  }
+
+  for (const match of text.matchAll(US_CITY_STATE_CODE_RE)) {
+    const [, cityPhrase, sep, stateCode] = match;
+    const words = cityPhrase.split(/\s+/);
+    const lastWord = words[words.length - 1];
+    if (NON_CITY_PREFIX_WORDS.has(lastWord)) {
+      continue;
+    }
+    if (
+      foreignCountryForCity(cityPhrase, stateCode) !== null ||
+      foreignCountryForCity(lastWord, stateCode) !== null ||
+      (words.length >= 2 && foreignCountryForCity(words.slice(-2).join(' '), stateCode) !== null)
+    ) {
+      continue;
+    }
+    const after = text.slice((match.index ?? 0) + match[0].length);
+    if (!sep.includes(',') && (stateCode === 'OR' || stateCode === 'IN') && /^\s+[A-Z]/.test(after)) {
+      continue;
+    }
+    return true;
+  }
+
+  return false;
 }
 
 /**
@@ -106,7 +247,8 @@ function satisfiesVerdictCue(
     return (
       parsePlace(trimmedEvidence).country === 'US' ||
       US_ABBREV_CUE_RE.test(trimmedEvidence) ||
-      US_NAME_CUE_RE.test(trimmedEvidence)
+      US_NAME_CUE_RE.test(trimmedEvidence) ||
+      hasUsCityStateCue(trimmedEvidence)
     );
   }
   if (verdict === 'worldwide') {
