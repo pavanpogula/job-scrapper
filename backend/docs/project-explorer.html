@@ -4019,10 +4019,18 @@
       },
       {
         "label": "Functions",
-        "value": "4"
+        "value": "6"
       }
     ],
     "functions": [
+      {
+        "name": "isGenericLocation()",
+        "desc": "Returns true when locationName is missing or a generic non-geographic label such as Remote or Hybrid"
+      },
+      {
+        "name": "hasUsStateOrCity()",
+        "desc": "Checks whether parsePlace resolves the text to the US with an explicit US state or city"
+      },
       {
         "name": "unclearResult()",
         "desc": "Builds an unclear fallback verdict marking whether the model output was downgraded"
@@ -4033,7 +4041,7 @@
       },
       {
         "name": "satisfiesVerdictCue()",
-        "desc": "Checks verdict-specific cue requirements on the candidate evidence quote"
+        "desc": "Checks verdict-specific cue requirements on the candidate evidence quote and posting location"
       },
       {
         "name": "validateUsAnswer()",

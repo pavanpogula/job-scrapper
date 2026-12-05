@@ -6,6 +6,7 @@
 
 import { parsePlace } from '../../lib/ats/place';
 import { normalizeForMatch } from '../model/validate';
+import { extractUsEligibility } from './rules';
 
 export const US_VERDICTS = ['us', 'worldwide', 'not_us', 'unclear'] as const;
 export type UsVerdict = (typeof US_VERDICTS)[number];
@@ -40,6 +41,28 @@ const WORLDWIDE_EVIDENCE_CUE_RE =
   /\b(?:anywhere|worldwide|world-wide|globally|any country|all countries)\b/i;
 const NOT_US_RESTRICTION_RE =
   /\b(?:only|outside|not (?:open|available)|must (?:be )?(?:located|based|reside))\b/i;
+const GENERIC_LOCATION_RE =
+  /^(?:remote|hybrid|worldwide|anywhere(?:\s+in\s+the\s+world)?|distributed|flexible)$/i;
+const BOILERPLATE_EVIDENCE_RE =
+  /\b(?:e-?verify|equal(?:\s+employment)?\s+opportunity|eeo|benefits|stipends?|401\s*(?:\(k\)|k)|health\s+insurance|headquartered\s+in|offices\s+in)(?!\w)/i;
+
+/**
+ * @summary Returns true when locationName is missing or a generic non-geographic label such as Remote or Hybrid
+ */
+export function isGenericLocation(locationName?: string | null): boolean {
+  if (!locationName || locationName.trim().length === 0) {
+    return true;
+  }
+  return GENERIC_LOCATION_RE.test(locationName.trim());
+}
+
+/**
+ * @summary Checks whether parsePlace resolves the text to the US with an explicit US state or city
+ */
+function hasUsStateOrCity(text: string): boolean {
+  const parsed = parsePlace(text);
+  return parsed.country === 'US' && (parsed.region !== null || parsed.city !== null);
+}
 
 /**
  * @summary Builds an unclear fallback verdict marking whether the model output was downgraded
@@ -66,10 +89,20 @@ function matchesNormalizedPosting(haystack: string, rawEvidence: string): boolea
 }
 
 /**
- * @summary Checks verdict-specific cue requirements on the candidate evidence quote
+ * @summary Checks verdict-specific cue requirements on the candidate evidence quote and posting location
  */
-function satisfiesVerdictCue(verdict: Exclude<UsVerdict, 'unclear'>, trimmedEvidence: string): boolean {
+function satisfiesVerdictCue(
+  verdict: Exclude<UsVerdict, 'unclear'>,
+  trimmedEvidence: string,
+  locationName?: string | null
+): boolean {
   if (verdict === 'us') {
+    if (!isGenericLocation(locationName) && parsePlace(locationName).country !== 'US') {
+      return (
+        extractUsEligibility({ descriptionPlain: trimmedEvidence }) !== null ||
+        hasUsStateOrCity(trimmedEvidence)
+      );
+    }
     return (
       parsePlace(trimmedEvidence).country === 'US' ||
       US_ABBREV_CUE_RE.test(trimmedEvidence) ||
@@ -112,7 +145,10 @@ export function validateUsAnswer(
   }
 
   const trimmedEvidence = answer.evidence.trim();
-  if (!satisfiesVerdictCue(answer.verdict, trimmedEvidence)) {
+  if (BOILERPLATE_EVIDENCE_RE.test(trimmedEvidence)) {
+    return unclearResult(true);
+  }
+  if (!satisfiesVerdictCue(answer.verdict, trimmedEvidence, input.locationName)) {
     return unclearResult(true);
   }
 

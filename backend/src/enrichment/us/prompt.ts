@@ -17,6 +17,7 @@ export const US_SYSTEM_PROMPT = [
   '- "unclear": none of the above is stated. Time zones alone, customer locations, company headquarters and work-authorization wording are not enough.',
   '',
   'evidence: copy, character for character, the shortest sentence or phrase from the job title, location or posting that supports your verdict. Never paraphrase, translate or join text from different places. If you cannot copy supporting text exactly, answer "unclear" with evidence null.',
+  'Do not use company-wide boilerplate (E-Verify, EEO, benefits, headquarters) or office lists as evidence; evidence must state where the candidate must live or work.',
 ].join('\n');
 
 export const US_RESPONSE_SCHEMA: Record<string, unknown> = {

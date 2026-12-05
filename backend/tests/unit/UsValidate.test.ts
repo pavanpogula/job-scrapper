@@ -12,6 +12,7 @@ import {
   US_SYSTEM_PROMPT,
 } from '../../src/enrichment/us/prompt';
 import {
+  isGenericLocation,
   UsModelAnswer,
   UsValidationInput,
   validateUsAnswer,
@@ -480,6 +481,204 @@ const VALIDATION_CASES: ValidateCase[] = [
       downgraded: false,
     },
   },
+  {
+    label: 'London + E-Verify boilerplate downgrades to unclear',
+    input: {
+      title: 'Backend Engineer',
+      locationName: 'London',
+      descriptionPlain: 'Carta uses E-Verify in the United States for employment authorization.',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: 'Carta uses E-Verify in the United States for employment authorization.',
+    },
+    expected: {
+      eligible: null,
+      confidence: 'low',
+      evidence: null,
+      downgraded: true,
+    },
+  },
+  {
+    label: 'London + bare US mention ("remote team across the US and Europe") downgrades to unclear',
+    input: {
+      title: 'Product Engineer',
+      locationName: 'London',
+      descriptionPlain: 'Collaborate with a remote team across the US and Europe.',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: 'remote team across the US and Europe',
+    },
+    expected: {
+      eligible: null,
+      confidence: 'low',
+      evidence: null,
+      downgraded: true,
+    },
+  },
+  {
+    label: 'Remote + "spread across the U.S." remains us/high',
+    input: {
+      title: 'Staff Engineer',
+      locationName: 'Remote',
+      descriptionPlain: 'Our engineering org is spread across the U.S.',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: 'spread across the U.S.',
+    },
+    expected: {
+      eligible: true,
+      confidence: 'high',
+      evidence: 'spread across the U.S.',
+      downgraded: false,
+    },
+  },
+  {
+    label: 'Remote + "must be located in the US" remains us/high',
+    input: {
+      title: 'Backend Engineer',
+      locationName: 'Remote',
+      descriptionPlain: 'Candidates must be located in the US.',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: 'must be located in the US',
+    },
+    expected: {
+      eligible: true,
+      confidence: 'high',
+      evidence: 'must be located in the US',
+      downgraded: false,
+    },
+  },
+  {
+    label: 'non-generic ambiguous location ("Columbus Bilingual Central") + US state/city ("Columbus, Ohio") passes as us/high',
+    input: {
+      title: 'Operations Specialist',
+      locationName: 'Columbus Bilingual Central',
+      descriptionPlain: 'This position is based in Columbus, Ohio.',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: 'Columbus, Ohio',
+    },
+    expected: {
+      eligible: true,
+      confidence: 'high',
+      evidence: 'Columbus, Ohio',
+      downgraded: false,
+    },
+  },
+  {
+    label: 'Remote + E-Verify boilerplate downgrades to unclear',
+    input: {
+      title: 'Backend Engineer',
+      locationName: 'Remote',
+      descriptionPlain: 'Carta uses E-Verify in the United States for employment authorization.',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: 'Carta uses E-Verify in the United States for employment authorization.',
+    },
+    expected: {
+      eligible: null,
+      confidence: 'low',
+      evidence: null,
+      downgraded: true,
+    },
+  },
+  {
+    label: 'Remote + equal opportunity / EEO boilerplate downgrades to unclear',
+    input: {
+      title: 'Backend Engineer',
+      locationName: 'Remote',
+      descriptionPlain: 'We are an equal opportunity employer in the United States (EEO).',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: 'We are an equal opportunity employer in the United States (EEO).',
+    },
+    expected: {
+      eligible: null,
+      confidence: 'low',
+      evidence: null,
+      downgraded: true,
+    },
+  },
+  {
+    label: 'Remote + 401(k)/benefits/health insurance/stipend boilerplate downgrades to unclear',
+    input: {
+      title: 'Backend Engineer',
+      locationName: 'Remote',
+      descriptionPlain: 'US benefits include 401(k) matching, health insurance, and wellness stipend.',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: 'US benefits include 401(k) matching, health insurance, and wellness stipend.',
+    },
+    expected: {
+      eligible: null,
+      confidence: 'low',
+      evidence: null,
+      downgraded: true,
+    },
+  },
+  {
+    label: 'Remote + headquartered in / offices in boilerplate downgrades to unclear',
+    input: {
+      title: 'Backend Engineer',
+      locationName: 'Remote',
+      descriptionPlain: 'Company is headquartered in the US with offices in Europe.',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: 'Company is headquartered in the US with offices in Europe.',
+    },
+    expected: {
+      eligible: null,
+      confidence: 'low',
+      evidence: null,
+      downgraded: true,
+    },
+  },
+  {
+    label: 'Remote + "authorized to work in the United States" is allowed as us/high',
+    input: {
+      title: 'Backend Engineer',
+      locationName: 'Remote',
+      descriptionPlain: 'Must be authorized to work in the United States.',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: 'Must be authorized to work in the United States.',
+    },
+    expected: {
+      eligible: true,
+      confidence: 'high',
+      evidence: 'Must be authorized to work in the United States.',
+      downgraded: false,
+    },
+  },
+  {
+    label: 'London + rules-grade evidence ("Candidates must be located in the US.") passes as us/high',
+    input: {
+      title: 'Backend Engineer',
+      locationName: 'London',
+      descriptionPlain: 'Candidates must be located in the US.',
+    },
+    answer: {
+      verdict: 'us',
+      evidence: 'Candidates must be located in the US.',
+    },
+    expected: {
+      eligible: true,
+      confidence: 'high',
+      evidence: 'Candidates must be located in the US.',
+      downgraded: false,
+    },
+  },
 ];
 
 describe('validateUsAnswer (L4)', () => {
@@ -496,6 +695,48 @@ describe('validateUsAnswer (L4)', () => {
       downgraded: out.downgraded,
     }).toEqual(expected);
   });
+
+  it('rejects individual boilerplate categories (EEO, stipend, 401k, health insurance, offices in)', () => {
+    const snippets = [
+      'US EEO policy applies to all applicants.',
+      'Annual home-office stipend for US employees.',
+      '401k retirement match in the US.',
+      'Comprehensive US health insurance coverage.',
+      'We have offices in the United States and Japan.',
+    ];
+    for (const quote of snippets) {
+      const out = validateUsAnswer(
+        { title: 'Engineer', locationName: 'Remote', descriptionPlain: quote },
+        { verdict: 'us', evidence: quote }
+      );
+      expect({ quote, downgraded: out.downgraded, verdict: out.verdict }).toEqual({
+        quote,
+        downgraded: true,
+        verdict: 'unclear',
+      });
+    }
+  });
+
+  it('identifies generic locations accurately', () => {
+    for (const generic of [
+      null,
+      undefined,
+      '',
+      '  ',
+      'Remote',
+      'HYBRID',
+      'worldwide',
+      'Anywhere',
+      'Anywhere in the World',
+      'distributed',
+      'Flexible',
+    ]) {
+      expect(isGenericLocation(generic)).toBe(true);
+    }
+    for (const specific of ['London', 'Remote - Europe', 'Columbus Bilingual Central']) {
+      expect(isGenericLocation(specific)).toBe(false);
+    }
+  });
 });
 
 describe('US prompt helpers (L4)', () => {
@@ -509,6 +750,8 @@ describe('US prompt helpers (L4)', () => {
     expect(US_SYSTEM_PROMPT).toContain('"worldwide"');
     expect(US_SYSTEM_PROMPT).toContain('"not_us"');
     expect(US_SYSTEM_PROMPT).toContain('"unclear"');
+    expect(US_SYSTEM_PROMPT).toContain('boilerplate');
+    expect(US_SYSTEM_PROMPT).toContain('office lists');
   });
 
   it('returns description untouched when <= maxChars and trims keeping first 1500 chars + cue lines in order', () => {
