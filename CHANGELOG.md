@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **chore(enrichment)**: Add downgrade reasons/examples tables, raise evidence sample limit to 240 chars, and bold rule cues in `enrich:us` step summaries.
+  - Root cause: When model outputs downgraded to `unclear` or rules accepted US rows during `enrich:us`, step summaries truncated evidence at 120 chars and did not break down downgrade causes or highlight which rule cue matched.
+  - Changes: Classified downgrade causes (`evidence_missing`, `not_verbatim`, `no_us_cue`, `other`) in `usModelStep.ts`, tallied `downgradeReasons` and 10-row `downgradeSamples` (`<= 240` chars) in `run.ts` + `UsEnrichCli.ts`, and rendered `Downgrade reasons`, `Downgrade examples`, 240-char `Evidence sample`, and `** **`-highlighted rule cues in `report.ts` without modifying `rules.ts`, `validate.ts`, `picker.ts`, or `writer.ts`.
+  - Guards & docs: Extended `UsEnrichPass.test.ts` with downgrade reason count, 10-row cap, 240-char truncation, and rule-cue highlight assertions; regenerated `backend/docs/project-explorer.html`.
+
 - **feat(enrichment)**: US-eligibility pass (`us*` columns, `enrich:us` CLI, workflow steps, and `Darmstadt, DE` deny-list fix, `L4`).
   - Root cause: 9,320 active jobs remained without `country` after L3 (mostly bare `Remote`, global/regional, or unresolved cities), where only the job description states US eligibility; additionally `Darmstadt, DE` resolved to US (`DE` = Delaware).
   - Changes: Added `darmstadt` to `NON_US_CITY_BY_CODE.DE` and bumped Greenhouse `_normVersion` to `3` (`Berlin, DE` confirmed to resolve to `DE` cleanly when no US office is present); added nullable `usEligible`, `usConfidence`, `usSource`, `usEvidence`, `usDescHash` columns and `@@index([active, usEligible])` to `Job`; implemented `backend/src/enrichment/us/` (`rules.ts`, `prompt.ts`, `validate.ts` reusing `normalizeForMatch` & `parsePlace`, `usModelStep.ts`, raw-SQL `writer.ts` + keyset `picker.ts` + `run.ts` + `report.ts` + `UsEnrichCli.ts` for `npm run enrich:us`); extracted `GeminiClient.generateJson<T>` with `classify` delegating unchanged; wired `US_ENRICH_ENABLED`, `us_enrich_backfill`, `us_enrich_max_calls`, `Enrich US eligibility`, and `Backfill US eligibility` into `.github/workflows/scrape-daily.yml`.

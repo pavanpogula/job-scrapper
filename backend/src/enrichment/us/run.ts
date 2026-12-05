@@ -8,15 +8,25 @@ import { PrismaClient } from '@prisma/client';
 import type { ModelStopReason } from '../model/modelStep';
 import { countPendingUs, pickJobsForUs, UsPickedJob } from './picker';
 import { extractUsEligibility } from './rules';
-import { buildUsModelStep, UsModelStep, UsModelStepCandidate } from './usModelStep';
+import {
+  buildUsModelStep,
+  UsDowngradeDetail,
+  UsDowngradeReason,
+  UsModelStep,
+  UsModelStepCandidate,
+} from './usModelStep';
 import type { UsVerdict } from './validate';
 import { UsEligibilityWrite, UsVerdictSource, writeUsEligibility } from './writer';
 
 export const US_ENRICH_BATCH_SIZE = 500;
 export const US_SAMPLE_LIMIT = 20;
-const US_SAMPLE_EVIDENCE_CHARS = 120;
+export const US_SAMPLE_EVIDENCE_CHARS = 240;
+export const US_DOWNGRADE_SAMPLE_LIMIT = 10;
 
 export type UsStopReason = 'done' | 'budget' | 'maxJobs';
+
+export type UsDowngradeReasonCounts = Record<UsDowngradeReason, number>;
+export type UsDowngradeSampleRow = UsDowngradeDetail;
 
 export interface UsVerdictCounts {
   us: number;
@@ -55,6 +65,8 @@ export interface UsEnrichResult {
   modelCalls: number;
   verdicts: UsVerdictCounts;
   downgraded: number;
+  downgradeReasons: UsDowngradeReasonCounts;
+  downgradeSamples: UsDowngradeSampleRow[];
   modelErrors: number;
   modelTokensIn: number;
   modelTokensOut: number;
@@ -109,6 +121,32 @@ function pushSampleRow(
 }
 
 /**
+ * @summary Reservoir-samples up to US_DOWNGRADE_SAMPLE_LIMIT downgraded model outputs with evidence capped at 240 chars
+ */
+function pushDowngradeSample(
+  reservoir: UsDowngradeSampleRow[],
+  seenCount: number,
+  detail: UsDowngradeDetail,
+  nextRandom: () => number
+): void {
+  const sanitized: UsDowngradeSampleRow = {
+    modelVerdict: detail.modelVerdict,
+    modelEvidence: detail.modelEvidence
+      ? detail.modelEvidence.slice(0, US_SAMPLE_EVIDENCE_CHARS)
+      : null,
+    reason: detail.reason,
+  };
+  if (reservoir.length < US_DOWNGRADE_SAMPLE_LIMIT) {
+    reservoir.push(sanitized);
+    return;
+  }
+  const slot = Math.floor(nextRandom() * seenCount);
+  if (slot < US_DOWNGRADE_SAMPLE_LIMIT) {
+    reservoir[slot] = sanitized;
+  }
+}
+
+/**
  * @summary Runs keyset-paginated US-eligibility enrichment (rules first, model second) with budget and cap guards
  */
 export async function runUsEnrichment(
@@ -140,10 +178,18 @@ export async function runUsEnrichment(
   let modelErrors = 0;
   let written = 0;
   let decidedSeen = 0;
+  let downgradesSeen = 0;
   let afterId: string | undefined;
   let stoppedBy: UsStopReason = 'done';
   const verdicts: UsVerdictCounts = { us: 0, worldwide: 0, not_us: 0, unclear: 0 };
+  const downgradeReasons: UsDowngradeReasonCounts = {
+    evidence_missing: 0,
+    not_verbatim: 0,
+    no_us_cue: 0,
+    other: 0,
+  };
   const sample: UsSampleRow[] = [];
+  const downgradeSamples: UsDowngradeSampleRow[] = [];
 
   for (;;) {
     if (now() - start >= budgetMs) {
@@ -216,6 +262,12 @@ export async function runUsEnrichment(
       downgraded += modelOut.downgraded;
       modelErrors += modelOut.modelErrors;
 
+      for (const detail of modelOut.downgrades) {
+        downgradeReasons[detail.reason] += 1;
+        downgradesSeen += 1;
+        pushDowngradeSample(downgradeSamples, downgradesSeen, detail, nextRandom);
+      }
+
       for (const [id, validated] of modelOut.results) {
         const job = jobById.get(id);
         if (!job) {
@@ -263,6 +315,8 @@ export async function runUsEnrichment(
     modelCalls,
     verdicts,
     downgraded,
+    downgradeReasons,
+    downgradeSamples,
     modelErrors,
     modelTokensIn: usage.promptTokens,
     modelTokensOut: usage.outputTokens,

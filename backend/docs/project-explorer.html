@@ -91,7 +91,7 @@
     <header class="header">
         <h1><span class="material-icons-round">folder_special</span> Job Scraper Project Explorer</h1>
         <p>Click any file to see details and functions</p>
-        <div class="generated">Auto-generated on 2026-12-04</div>
+        <div class="generated">Auto-generated on 2026-12-05</div>
     </header>
     <div class="main">
         <aside class="sidebar">
@@ -3845,10 +3845,14 @@
       },
       {
         "label": "Functions",
-        "value": "4"
+        "value": "5"
       }
     ],
     "functions": [
+      {
+        "name": "highlightRuleCue()",
+        "desc": "Wraps the first matched US rule cue in Markdown ** ** for rules-sourced evidence cells"
+      },
       {
         "name": "estimateUsCostUsd()",
         "desc": "Calculates estimated token spend in USD at $0.10/M input and $0.40/M output tokens"
@@ -3922,7 +3926,7 @@
       },
       {
         "label": "Functions",
-        "value": "3"
+        "value": "4"
       }
     ],
     "functions": [
@@ -3933,6 +3937,10 @@
       {
         "name": "pushSampleRow()",
         "desc": "Reservoir-samples up to US_SAMPLE_LIMIT decided rows without storing IDs, titles, URLs, or companies"
+      },
+      {
+        "name": "pushDowngradeSample()",
+        "desc": "Reservoir-samples up to US_DOWNGRADE_SAMPLE_LIMIT downgraded model outputs with evidence capped at 240 chars"
       },
       {
         "name": "runUsEnrichment()",
@@ -3961,10 +3969,14 @@
       },
       {
         "label": "Functions",
-        "value": "5"
+        "value": "6"
       }
     ],
     "functions": [
+      {
+        "name": "classifyDowngradeReason()",
+        "desc": "Classifies why a model response was downgraded by validateUsAnswer without re-implementing validation rules"
+      },
       {
         "name": "parseUsModelAnswer()",
         "desc": "Parses raw JSON from Gemini into UsModelAnswer or throws ModelCallError('bad_json', 200, attempts)"
