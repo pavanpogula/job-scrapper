@@ -22,7 +22,8 @@ Returns a paginated list of active and listed jobs matching filter criteria. Inc
   - `postedWithin` (string, optional): One of `1d`, `7d`, `30d`. Filters jobs where `COALESCE(lastUpdatedAt, publishedAt) >= now - window` (ADR-0018 / ADR-0019). Unknown values are ignored. Bypasses pre-rendered cache.
   - `workplaceType` (string, optional): One of `Remote`, `Hybrid`, `OnSite`.
   - `employmentType` (string, optional): e.g. `FullTime`, `PartTime`, `Contract`.
-  - `country` (string, optional): ISO-3166-1 alpha-2 code (e.g. `US`, `GB`).
+  - `country` (string, optional): ISO-3166-1 alpha-2 code (e.g. `US`, `GB`). For `US`, matches rows with `country = 'US'` **or** `country IS NULL` with `usEligible = true` and `usConfidence = 'high'` (effective country mapper emits `'US'`, never exposing `us*` columns). Note: if a posting edit changes `contentHash`, the previously stored `us*` verdict remains active on read until the next `enrich:us` pass re-judges the row.
+  - `isRemote` (boolean string `'true'`/`'1'`, optional): Matches effective remote jobs where `workplaceType = 'Remote'` or (`workplaceType IS NULL` and `isRemote = true`). List and detail `isRemote` DTO values emit the same effective boolean.
   - `experience` (string or array, optional): Comma-separated experience buckets (`0-2`, `3-5`, `6-9`, `10plus`, `unspecified`), OR-ed within the param and AND-ed with other filters (BF-028). `unspecified` matches processed rows (`attrsVersion IS NOT NULL`) with `experienceMinYears IS NULL`. Invalid values (including `10+`, which URL-decodes to `10 `) are silently dropped. Single-bucket queries are pre-rendered in Redis; multi-bucket or combined filters take the DB path.
   - `clearance` (string, optional): `required` (`clearanceRequired = true`) or `exclude` (`clearanceRequired IS NOT TRUE`, keeping `false` and unprocessed `NULL` jobs). Invalid values are silently dropped. Single-filter `clearance=required|exclude` views are pre-rendered in Redis; combined filters take the DB path.
   - `salaryMin` (number, optional): Minimum required salary threshold.
@@ -74,7 +75,7 @@ Retrieves detailed information for a single job posting by UUID or fallback `ash
 - **Parameters:**
   - `id` (string, path): UUID or Ashby alphanumeric ID (also accepts `greenhouse:<id>` or `lever:<uuid>` fallback). Non-UUID strings that cannot match format return 404 immediately with 0 I/O.
 - **Response (200):**
-  Full job object including `source` (`'ashby'` | `'greenhouse'` | `'lever'`), `externalId`, `jobUrl`, `descriptionHtml`, `compensation`, `experienceMinYears` (`number | null`), `clearanceRequired` (`boolean | null`), and `company` with `source` and `boardUrl`. `ashbyId` is deprecated; clients should use `source` + `externalId`. Internal enrichment columns (`attrs*`) are never exposed.
+  Full job object including `source` (`'ashby'` | `'greenhouse'` | `'lever'`), `externalId`, `jobUrl`, `descriptionHtml`, `compensation`, `country` (resolved via `effectiveCountry`: explicit `country`, else `'US'` when `usEligible = true` and `usConfidence = 'high'`), `isRemote` (`effectiveIsRemote`: `workplaceType = 'Remote'`, else `Boolean(isRemote)` when `workplaceType IS NULL`), `experienceMinYears` (`number | null`), `clearanceRequired` (`boolean | null`), and `company` with `source` and `boardUrl`. `ashbyId` is deprecated; clients should use `source` + `externalId`. Internal enrichment columns (`attrs*`, `us*`) are never exposed.
 - **Response (404):**
   `{ "error": "Job not found" }` (cached in-process for 10 minutes).
 
@@ -93,6 +94,7 @@ Retrieves aggregated facet counts for filter controls across active jobs.
     "workplaceTypes": [{ "value": "Remote", "count": 2840 }],
     "employmentTypes": [{ "value": "FullTime", "count": 4900 }],
     "countries": [{ "value": "US", "count": 3200 }],
+    "unknownCountry": 1850,
     "hasSalary": { "yes": 12400, "no": 21623 },
     "experience": {
       "0-2": 4200,
@@ -284,7 +286,7 @@ Request ──► [In-Process LRU (30s TTL)] ──(hit)──► Response (0 I/
 | `jc:v1:lock:publish` | `string` | 10-minute mutex preventing concurrent generation publishes. |
 | `jc:v1:gen:<gen>` | `hash` | Precomputed views: `__manifest`, `meta`, `facets`, `companies?page=N`, canonical `jobs?<query>` (default, single `workplaceType`, `employmentType`, `hasSalary=true`, top-20 `country`, 5 `experience` buckets, `clearance=required` / `clearance=exclude`). Values are gzip compressed. |
 | `jc:v1:details:<shard>` | `hash` | Sharded job detail blobs (8 shards, 0..7) partitioned via `CRC32(job.id) % 8`. |
-| `jc:v1:details:index` | `hash` | Job id → `contentHash:attrsFingerprint`; Publisher-only diff index so detail blobs rewrite when content or attributes change. |
+| `jc:v1:details:index` | `hash` | Job id → `contentHash:attrsFingerprint`; Publisher-only diff index so detail blobs rewrite when content, attributes, inferred high-confidence `'US'` country (`\|c:US`), or effective remote override (`\|r:<0\|1>`) change while keeping legacy fingerprints unchanged otherwise. |
 
 ---
 

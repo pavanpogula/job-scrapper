@@ -436,6 +436,11 @@ export async function publishCacheGeneration(
           attrsVersion: job.attrsVersion ?? null,
           experienceMinYears: job.experienceMinYears ?? null,
           clearanceRequired: job.clearanceRequired ?? null,
+          country: job.country ?? null,
+          usEligible: job.usEligible ?? null,
+          usConfidence: job.usConfidence ?? null,
+          workplaceType: job.workplaceType ?? null,
+          isRemote: job.isRemote ?? null,
         })
       );
     }

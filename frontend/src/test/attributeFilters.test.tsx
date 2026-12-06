@@ -29,6 +29,7 @@ const defaultFacets: FacetsData = {
   employmentTypes: [],
   departments: [],
   countries: [],
+  unknownCountry: 0,
   hasSalary: { yes: 1, no: 1 },
   experience: { '0-2': 120, '3-5': 340, '6-9': 210, '10plus': 90, unspecified: 400 },
   clearance: { required: 55, exclude: 1105 },

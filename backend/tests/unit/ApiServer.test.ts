@@ -145,7 +145,7 @@ describe('API Server Contract & Snapshot Tests', () => {
       );
     });
 
-    it('applies country filter', async () => {
+    it('applies country filter (US inferred-high OR, other codes exact)', async () => {
       mockJob.findMany.mockResolvedValueOnce([]);
       mockJob.count.mockResolvedValueOnce(0);
 
@@ -157,10 +157,46 @@ describe('API Server Contract & Snapshot Tests', () => {
       expect(mockJob.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
-            country: 'US',
+            AND: expect.arrayContaining([
+              { OR: [{ country: 'US' }, { country: null, usEligible: true, usConfidence: 'high' }] },
+            ]),
           }),
         })
       );
+      const passedWhere = mockJob.findMany.mock.calls[0][0].where;
+      expect(passedWhere.country).toBeUndefined();
+
+      mockJob.findMany.mockResolvedValueOnce([]);
+      mockJob.count.mockResolvedValueOnce(0);
+      const gbRes = await request(app)
+        .get('/v1/jobs?country=GB')
+        .set('X-Forwarded-For', getNextIp());
+      expect(gbRes.status).toBe(200);
+      expect(mockJob.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            country: 'GB',
+          }),
+        })
+      );
+    });
+
+    it('applies effective isRemote filter via AND without setting top-level OR', async () => {
+      mockJob.findMany.mockResolvedValueOnce([]);
+      mockJob.count.mockResolvedValueOnce(0);
+
+      const res = await request(app)
+        .get('/v1/jobs?isRemote=true&country=US')
+        .set('X-Forwarded-For', getNextIp());
+
+      expect(res.status).toBe(200);
+      const passedWhere = mockJob.findMany.mock.calls[0][0].where;
+      expect(passedWhere.isRemote).toBeUndefined();
+      expect(passedWhere.OR).toBeUndefined();
+      expect(passedWhere.AND).toEqual([
+        { OR: [{ country: 'US' }, { country: null, usEligible: true, usConfidence: 'high' }] },
+        { OR: [{ workplaceType: 'Remote' }, { workplaceType: null, isRemote: true }] },
+      ]);
     });
 
     it('ignores salaryInterval alone when salaryMin is absent', async () => {
@@ -568,6 +604,8 @@ describe('API Server Contract & Snapshot Tests', () => {
       ]);
 
       mockJob.count
+        .mockResolvedValueOnce(3)
+        .mockResolvedValueOnce(2)
         .mockResolvedValueOnce(12)
         .mockResolvedValueOnce(15)
         .mockResolvedValueOnce(6);
@@ -580,7 +618,8 @@ describe('API Server Contract & Snapshot Tests', () => {
       expect(res.body.sources).toEqual([{ value: 'ashby', count: 20 }]);
       expect(res.body.workplaceTypes).toEqual([{ value: 'Remote', count: 10 }]);
       expect(res.body.employmentTypes).toEqual([{ value: 'FullTime', count: 8 }]);
-      expect(res.body.countries).toEqual([{ value: 'US', count: 15 }]);
+      expect(res.body.countries).toEqual([{ value: 'US', count: 18 }]);
+      expect(res.body.unknownCountry).toBe(2);
       expect(res.body.departments).toEqual([
         { value: 'Engineering', count: 25 },
         { value: 'Design', count: 10 },

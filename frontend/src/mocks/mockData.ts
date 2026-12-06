@@ -361,6 +361,7 @@ export const MOCK_FACETS: FacetsData = {
     { value: 'DE', count: 1800 },
     { value: 'FR', count: 1100 },
   ],
+  unknownCountry: 3500,
   departments: [
     { value: 'Engineering', count: 14200 },
     { value: 'Product', count: 3400 },

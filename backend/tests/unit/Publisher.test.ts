@@ -634,6 +634,139 @@ describe('Publisher - publishCacheGeneration (P2-T03)', () => {
     it('missing attribute keys fingerprint like nulls', () => {
       expect(attrsFingerprint({} as unknown as Omit<DetailIndexRow, 'contentHash'>)).toBe('919c9fc98db9');
     });
+
+    it('keeps legacy fingerprint unchanged when country is explicit/null-non-US and effectiveIsRemote matches Boolean(isRemote)', () => {
+      expect(
+        attrsFingerprint({
+          attrsVersion: 1,
+          experienceMinYears: 5,
+          clearanceRequired: true,
+          country: 'US',
+          usEligible: true,
+          usConfidence: 'high',
+          workplaceType: 'Remote',
+          isRemote: true,
+        })
+      ).toBe('0e7e3fdf5922');
+
+      expect(
+        attrsFingerprint({
+          attrsVersion: null,
+          experienceMinYears: null,
+          clearanceRequired: null,
+          country: null,
+          usEligible: true,
+          usConfidence: 'low',
+          workplaceType: 'OnSite',
+          isRemote: false,
+        })
+      ).toBe('919c9fc98db9');
+    });
+
+    it('rewrites cached detail on effective-country flip, workplaceType flip, or isRemote flip without rewriting unrelated rows', async () => {
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate'], now: new Date('2026-01-07T12:00:00Z') });
+
+      const jUs = {
+        ...sampleJobs[0],
+        id: '00000000-0000-4000-8000-000000000201',
+        ashbyId: 'ashby-201',
+        country: null as string | null,
+        usEligible: null as boolean | null,
+        usConfidence: null as string | null,
+        workplaceType: 'Remote',
+        isRemote: true,
+      };
+      const jWorkplace = {
+        ...sampleJobs[0],
+        id: '00000000-0000-4000-8000-000000000202',
+        ashbyId: 'ashby-202',
+        country: 'CA',
+        workplaceType: 'Hybrid',
+        isRemote: true,
+      };
+      const jIsRemote = {
+        ...sampleJobs[1],
+        id: '00000000-0000-4000-8000-000000000203',
+        ashbyId: 'ashby-203',
+        country: 'DE',
+        workplaceType: 'Hybrid' as string | null,
+        isRemote: true,
+      };
+      const jUnrelated = {
+        ...sampleJobs[1],
+        id: '00000000-0000-4000-8000-000000000204',
+        ashbyId: 'ashby-204',
+        country: 'FR',
+        workplaceType: 'OnSite',
+        isRemote: false,
+      };
+
+      for (const j of [jUs, jWorkplace, jIsRemote, jUnrelated]) mockPrisma.seed('job', j);
+      mockPrisma.seed('company', { id: 'acme-id', slug: 'acme', name: 'Acme Corp', status: 'ACTIVE' });
+      mockPrisma.seed('company', { id: 'beta-id', slug: 'beta', name: 'Beta Ltd', status: 'ACTIVE' });
+
+      const baseline = await publishCacheGeneration({
+        runId: 'l5-detail-1',
+        scrapeFinishedAt: '2026-01-07T12:00:00Z',
+        prisma: mockPrisma,
+        redis: fakeRedis,
+      });
+      expect(baseline.detailsWritten).toBe(4);
+      const unrelatedIdxBefore = await fakeRedis.hget(KEY_DETAILS_INDEX, jUnrelated.id);
+
+      // 1. Flip only usEligible/usConfidence -> effective country becomes US
+      mockPrisma.seed('job', { ...jUs, usEligible: true, usConfidence: 'high' });
+      const afterUsFlip = await publishCacheGeneration({
+        runId: 'l5-detail-2',
+        scrapeFinishedAt: '2026-01-07T13:00:00Z',
+        prisma: mockPrisma,
+        redis: fakeRedis,
+      });
+      expect(afterUsFlip.detailsWritten).toBe(1);
+      expect(await fakeRedis.hget(KEY_DETAILS_INDEX, jUnrelated.id)).toBe(unrelatedIdxBefore);
+      const usDetail = JSON.parse(
+        zlib.gunzipSync((await fakeRedis.hgetBuffer(detailsShardKey(jUs.id), jUs.id))!).toString('utf8')
+      );
+      expect(usDetail.data.country).toBe('US');
+
+      // 2. Flip only workplaceType (Hybrid+isRemote:true -> Remote+isRemote:true)
+      mockPrisma.seed('job', { ...jWorkplace, workplaceType: 'Remote' });
+      const afterWpFlip = await publishCacheGeneration({
+        runId: 'l5-detail-3',
+        scrapeFinishedAt: '2026-01-07T14:00:00Z',
+        prisma: mockPrisma,
+        redis: fakeRedis,
+      });
+      expect(afterWpFlip.detailsWritten).toBe(1);
+      const wpDetail = JSON.parse(
+        zlib.gunzipSync((await fakeRedis.hgetBuffer(detailsShardKey(jWorkplace.id), jWorkplace.id))!).toString('utf8')
+      );
+      expect(wpDetail.data.isRemote).toBe(true);
+
+      // 3. Flip only isRemote (workplaceType='Hybrid', isRemote: true -> false clears |r:0 override)
+      mockPrisma.seed('job', { ...jIsRemote, isRemote: false });
+      const afterRemoteFlip = await publishCacheGeneration({
+        runId: 'l5-detail-4',
+        scrapeFinishedAt: '2026-01-07T15:00:00Z',
+        prisma: mockPrisma,
+        redis: fakeRedis,
+      });
+      expect(afterRemoteFlip.detailsWritten).toBe(1);
+      const remDetail = JSON.parse(
+        zlib.gunzipSync((await fakeRedis.hgetBuffer(detailsShardKey(jIsRemote.id), jIsRemote.id))!).toString('utf8')
+      );
+      expect(remDetail.data.isRemote).toBe(false);
+      expect(await fakeRedis.hget(KEY_DETAILS_INDEX, jUnrelated.id)).toBe(unrelatedIdxBefore);
+
+      // 4. Steady state rewrites 0 details
+      const steady = await publishCacheGeneration({
+        runId: 'l5-detail-5',
+        scrapeFinishedAt: '2026-01-07T16:00:00Z',
+        prisma: mockPrisma,
+        redis: fakeRedis,
+      });
+      expect(steady.detailsWritten).toBe(0);
+    });
   });
 
   describe('recordScrapeFinished', () => {

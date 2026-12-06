@@ -157,6 +157,7 @@ const FACETS_DATA_KEYS = [
   'workplaceTypes',
   'employmentTypes',
   'countries',
+  'unknownCountry',
   'departments',
   'hasSalary',
   'experience',
@@ -338,6 +339,7 @@ describe('P8a: Frontend API Contract Parity & Fixture Validation', () => {
       expect(Object.keys(facetsDefault).sort()).toEqual([...FACETS_DATA_KEYS].sort());
       expect(Array.isArray(facetsDefault.workplaceTypes)).toBe(true);
       expect(Array.isArray(facetsDefault.countries)).toBe(true);
+      expect(typeof facetsDefault.unknownCountry).toBe('number');
       expect(typeof facetsDefault.hasSalary.yes).toBe('number');
       expect(typeof facetsDefault.hasSalary.no).toBe('number');
     });

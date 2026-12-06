@@ -119,6 +119,8 @@ describe('GreenhouseClient & normalizeGreenhouseJob (BF-023)', () => {
         isListed: norm.isListed,
         active: true,
         country: norm.country ?? null,
+        usEligible: null,
+        usConfidence: null,
         region: norm.region ?? null,
         city: norm.city ?? null,
         createdAt: new Date(),

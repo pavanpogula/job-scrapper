@@ -53,7 +53,7 @@ exports[`API Server Contract & Snapshot Tests GET /v1/facets returns 200 with fa
   },
   "countries": [
     {
-      "count": 15,
+      "count": 18,
       "value": "US",
     },
   ],
@@ -90,6 +90,7 @@ exports[`API Server Contract & Snapshot Tests GET /v1/facets returns 200 with fa
       "value": "ashby",
     },
   ],
+  "unknownCountry": 2,
   "workplaceTypes": [
     {
       "count": 10,

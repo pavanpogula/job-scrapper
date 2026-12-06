@@ -145,3 +145,61 @@ export function matchesAttributes(
 
   return true;
 }
+
+export interface EffectiveCountryRow {
+  country?: string | null;
+  usEligible?: boolean | null;
+  usConfidence?: string | null;
+}
+
+export interface EffectiveRemoteRow {
+  workplaceType?: string | null;
+  isRemote?: boolean | null;
+}
+
+/**
+ * @summary Computes effective ISO-3166 country: explicit country, else 'US' for high-confidence usEligible rows
+ */
+export function effectiveCountry(row: EffectiveCountryRow): string | null {
+  return row.country ?? (row.usEligible === true && row.usConfidence === 'high' ? 'US' : null);
+}
+
+/**
+ * @summary Computes effective remote flag: workplaceType === 'Remote' when set, else fallback to Boolean(isRemote)
+ */
+export function effectiveIsRemote(row: EffectiveRemoteRow): boolean {
+  return row.workplaceType ? row.workplaceType === 'Remote' : Boolean(row.isRemote);
+}
+
+/**
+ * @summary Builds Prisma AND-condition matching explicit US rows or null-country high-confidence US-eligible rows
+ */
+export function usCountryWhere(): Prisma.JobWhereInput {
+  return {
+    OR: [{ country: 'US' }, { country: null, usEligible: true, usConfidence: 'high' }],
+  };
+}
+
+/**
+ * @summary Builds Prisma AND-condition matching effective remote jobs without overwriting an existing top-level OR
+ */
+export function isRemoteWhere(): Prisma.JobWhereInput {
+  return {
+    OR: [{ workplaceType: 'Remote' }, { workplaceType: null, isRemote: true }],
+  };
+}
+
+/**
+ * @summary Builds Prisma where clause for active listed rows with null country and not high-confidence US-eligible (SQL 3-valued safe)
+ */
+export function unknownCountryWhere(): Prisma.JobWhereInput {
+  return {
+    country: null,
+    OR: [
+      { usEligible: null },
+      { usEligible: false },
+      { usConfidence: null },
+      { usConfidence: { not: 'high' } },
+    ],
+  };
+}

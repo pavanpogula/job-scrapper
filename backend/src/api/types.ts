@@ -286,6 +286,8 @@ export interface FacetsResponseDTO {
   employmentTypes: FacetCountDTO[];
   /** Top country codes sorted by frequency */
   countries: FacetCountDTO[];
+  /** Count of active listed jobs whose effective country is still unknown */
+  unknownCountry: number;
   /** Top departments sorted by frequency */
   departments: FacetCountDTO[];
   /** Counts of jobs with and without specified compensation */

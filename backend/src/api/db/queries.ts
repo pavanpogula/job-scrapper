@@ -13,7 +13,12 @@ import {
   isValidId,
 } from '../contract';
 import { buildSearchWhere, tokenizeSearch } from '../../lib/search';
-import { buildAttributeWhere } from '../../lib/attrFilters';
+import {
+  buildAttributeWhere,
+  isRemoteWhere,
+  unknownCountryWhere,
+  usCountryWhere,
+} from '../../lib/attrFilters';
 import { EXPERIENCE_BUCKETS, type ExperienceBucket, bucketOf } from '../../enrichment/buckets';
 import { boardUrl } from '../../lib/ats/urls';
 import { AtsSource, toAtsSource, toDbAts, tokenFromSlug, API_SOURCES } from '../../lib/ats/source';
@@ -68,11 +73,15 @@ export async function queryJobs(
   }
 
   if (params.country) {
-    where.country = params.country;
+    if (params.country === 'US') {
+      andConditions.push(usCountryWhere());
+    } else {
+      where.country = params.country;
+    }
   }
 
   if (params.isRemote === 'true' || params.isRemote === true) {
-    where.isRemote = true;
+    andConditions.push(isRemoteWhere());
   }
 
   if (params.hasSalary === 'true' || params.hasSalary === true) {
@@ -197,6 +206,8 @@ export async function computeFacets(prisma: PrismaClient): Promise<FacetsRespons
     workplaceGroups,
     employmentGroups,
     countryGroups,
+    inferredUsCount,
+    unknownCountryCount,
     deptRows,
     withSalaryCount,
     totalActive,
@@ -223,6 +234,22 @@ export async function computeFacets(prisma: PrismaClient): Promise<FacetsRespons
         by: ['country'],
         where: { active: true, isListed: true, country: { not: null } },
         _count: { _all: true },
+      }),
+      prisma.job.count({
+        where: {
+          active: true,
+          isListed: true,
+          country: null,
+          usEligible: true,
+          usConfidence: 'high',
+        },
+      }),
+      prisma.job.count({
+        where: {
+          active: true,
+          isListed: true,
+          ...unknownCountryWhere(),
+        },
       }),
       prisma.department.findMany({
         where: { jobs: { some: { active: true, isListed: true } } },
@@ -256,10 +283,23 @@ export async function computeFacets(prisma: PrismaClient): Promise<FacetsRespons
     .map((g) => ({ value: toAtsSource(g.source), count: g._count._all }))
     .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
 
-  const countries = countryGroups
-    .map((g) => ({ value: g.country!, count: g._count._all }))
-    .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value))
-    .slice(0, 20);
+  const countryCounts = new Map<string, number>();
+  for (const g of countryGroups) {
+    if (g.country) {
+      countryCounts.set(g.country, (countryCounts.get(g.country) ?? 0) + g._count._all);
+    }
+  }
+  if (inferredUsCount > 0) {
+    countryCounts.set('US', (countryCounts.get('US') ?? 0) + inferredUsCount);
+  }
+  const sortedCountries = Array.from(countryCounts.entries())
+    .map(([value, count]) => ({ value, count }))
+    .sort((a, b) => b.count - a.count || a.value.localeCompare(b.value));
+  const countries = sortedCountries.slice(0, 20);
+  const usIndex = sortedCountries.findIndex((c) => c.value === 'US');
+  if (usIndex >= 20) {
+    countries[19] = sortedCountries[usIndex];
+  }
 
   const departments = (deptRows || [])
     .map((d) => ({ value: d.name, count: d._count?.jobs ?? 0 }))
@@ -279,6 +319,7 @@ export async function computeFacets(prisma: PrismaClient): Promise<FacetsRespons
     workplaceTypes: workplaceGroups.map((g) => ({ value: g.workplaceType!, count: g._count._all })),
     employmentTypes: employmentGroups.map((g) => ({ value: g.employmentType!, count: g._count._all })),
     countries,
+    unknownCountry: unknownCountryCount,
     departments,
     hasSalary: {
       yes: withSalaryCount,

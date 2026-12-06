@@ -11,13 +11,24 @@ export interface StatefulPrismaData {
     locations?: any[];
 }
 
+const FILTER_CLAUSE_KEYS = new Set([
+    'experienceMinYears',
+    'clearanceRequired',
+    'attrsVersion',
+    'country',
+    'usEligible',
+    'usConfidence',
+    'workplaceType',
+    'isRemote',
+]);
+
 function isAttrClause(clause: unknown): boolean {
     if (!clause || typeof clause !== 'object' || Array.isArray(clause)) return false;
     const obj = clause as Record<string, unknown>;
     const keys = Object.keys(obj);
     if (keys.length === 0) return false;
     for (const key of keys) {
-        if (key === 'experienceMinYears' || key === 'clearanceRequired' || key === 'attrsVersion') {
+        if (FILTER_CLAUSE_KEYS.has(key)) {
             continue;
         }
         if ((key === 'OR' || key === 'AND') && Array.isArray(obj[key])) {
@@ -29,6 +40,22 @@ function isAttrClause(clause: unknown): boolean {
         return false;
     }
     return true;
+}
+
+function matchesScalarOrNot(actualRaw: unknown, val: unknown): boolean {
+    const actual = actualRaw === undefined ? null : actualRaw;
+    if (val === null) {
+        return actual === null;
+    }
+    if (typeof val === 'object' && val !== null && 'not' in val) {
+        const target = (val as { not: unknown }).not;
+        if (target === null) {
+            return actual !== null;
+        }
+        // SQL three-valued logic: NULL <> X evaluates to UNKNOWN (falsy)
+        return actual !== null && actual !== target;
+    }
+    return actual === val;
 }
 
 function matchesAttrClause(jobRow: Record<string, unknown>, clause: Record<string, unknown>): boolean {
@@ -45,20 +72,22 @@ function matchesAttrClause(jobRow: Record<string, unknown>, clause: Record<strin
             }
             continue;
         }
-        if (key === 'clearanceRequired') {
-            const actual = jobRow.clearanceRequired ?? null;
-            if (actual !== val) return false;
+        if (
+            key === 'clearanceRequired' ||
+            key === 'country' ||
+            key === 'usEligible' ||
+            key === 'usConfidence' ||
+            key === 'workplaceType'
+        ) {
+            if (!matchesScalarOrNot(jobRow[key] ?? null, val)) return false;
+            continue;
+        }
+        if (key === 'isRemote') {
+            if (Boolean(jobRow.isRemote) !== val) return false;
             continue;
         }
         if (key === 'attrsVersion') {
-            const actual = jobRow.attrsVersion ?? null;
-            if (val === null) {
-                if (actual !== null) return false;
-            } else if (typeof val === 'object' && val !== null && 'not' in val && (val as { not: unknown }).not === null) {
-                if (actual === null) return false;
-            } else if (actual !== val) {
-                return false;
-            }
+            if (!matchesScalarOrNot(jobRow.attrsVersion ?? null, val)) return false;
             continue;
         }
         if (key === 'experienceMinYears') {
@@ -141,6 +170,21 @@ export function createStatefulPrisma(initialData: StatefulPrismaData = {}) {
                 if (w.clearanceRequired !== undefined) {
                     result = result.filter(j => (j.clearanceRequired ?? null) === w.clearanceRequired);
                 }
+                if (w.country !== undefined) {
+                    result = result.filter(j => matchesScalarOrNot(j.country ?? null, w.country));
+                }
+                if (w.usEligible !== undefined) {
+                    result = result.filter(j => matchesScalarOrNot(j.usEligible ?? null, w.usEligible));
+                }
+                if (w.usConfidence !== undefined) {
+                    result = result.filter(j => matchesScalarOrNot(j.usConfidence ?? null, w.usConfidence));
+                }
+                if (w.workplaceType !== undefined) {
+                    result = result.filter(j => matchesScalarOrNot(j.workplaceType ?? null, w.workplaceType));
+                }
+                if (w.isRemote !== undefined) {
+                    result = result.filter(j => Boolean(j.isRemote) === w.isRemote);
+                }
                 if (w.attrsVersion?.not === null) {
                     result = result.filter(j => j.attrsVersion !== null && j.attrsVersion !== undefined);
                 }
@@ -164,6 +208,9 @@ export function createStatefulPrisma(initialData: StatefulPrismaData = {}) {
                     result = result.filter(j => {
                         return w.OR.some((cond: Record<string, unknown>) => {
                             if (!cond) return false;
+                            if (isAttrClause(cond)) {
+                                return matchesAttrClause(j as Record<string, unknown>, cond);
+                            }
                             if (cond.id && j.id === cond.id) return true;
                             if (cond.ashbyId && j.ashbyId === cond.ashbyId) return true;
                             const sMin = cond.salaryMin as Record<string, unknown> | undefined;

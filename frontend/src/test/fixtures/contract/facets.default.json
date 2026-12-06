@@ -43,6 +43,7 @@
       "count": 2
     }
   ],
+  "unknownCountry": 0,
   "departments": [
     {
       "value": "Engineering",
