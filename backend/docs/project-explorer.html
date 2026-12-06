@@ -91,7 +91,7 @@
     <header class="header">
         <h1><span class="material-icons-round">folder_special</span> Job Scraper Project Explorer</h1>
         <p>Click any file to see details and functions</p>
-        <div class="generated">Auto-generated on 2026-12-05</div>
+        <div class="generated">Auto-generated on 2026-12-06</div>
     </header>
     <div class="main">
         <aside class="sidebar">
@@ -1041,6 +1041,12 @@
                     <div class="tree-item file" onclick="showFile('tests_integration_searchSeed_ts')">
                         <span class="material-icons-round">description</span>
                         <span>searchSeed.ts</span>
+                        
+                    </div>
+                </li><li>
+                    <div class="tree-item file" onclick="showFile('tests_integration_UsFilterApi_test_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>UsFilterApi.test.ts</span>
                         
                     </div>
                 </li></ul>
@@ -2259,7 +2265,7 @@
     "functions": [
       {
         "name": "attrsFingerprint()",
-        "desc": "Computes a 12-char sha256 fingerprint of job attribute columns, normalizing missing/undefined fields to null"
+        "desc": "Computes a 12-char sha256 fingerprint of attribute and effective country/remote overrides while preserving legacy hashes when unchanged"
       },
       {
         "name": "detailIndexValue()",
@@ -5087,7 +5093,7 @@
       },
       {
         "label": "Functions",
-        "value": "5"
+        "value": "10"
       }
     ],
     "functions": [
@@ -5110,6 +5116,26 @@
       {
         "name": "matchesAttributes()",
         "desc": "Evaluates in-memory whether a job row matches experience buckets and clearance filters with identical semantics to buildAttributeWhere"
+      },
+      {
+        "name": "effectiveCountry()",
+        "desc": "Computes effective ISO-3166 country: explicit country, else 'US' for high-confidence usEligible rows"
+      },
+      {
+        "name": "effectiveIsRemote()",
+        "desc": "Computes effective remote flag: workplaceType === 'Remote' when set, else fallback to Boolean(isRemote)"
+      },
+      {
+        "name": "usCountryWhere()",
+        "desc": "Builds Prisma AND-condition matching explicit US rows or null-country high-confidence US-eligible rows"
+      },
+      {
+        "name": "isRemoteWhere()",
+        "desc": "Builds Prisma AND-condition matching effective remote jobs without overwriting an existing top-level OR"
+      },
+      {
+        "name": "unknownCountryWhere()",
+        "desc": "Builds Prisma where clause for active listed rows with null country and not high-confidence US-eligible (SQL 3-valued safe)"
       }
     ]
   },
@@ -6088,6 +6114,34 @@
         "desc": "Walks every page and returns ids in page order, checking the page metadata on the way."
       }
     ]
+  },
+  "tests_integration_UsFilterApi_test_ts": {
+    "name": "UsFilterApi.test.ts",
+    "path": "tests/integration/UsFilterApi.test.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "Proves country=US inferred-high OR filter, effective isRemote OR filter, 3-valued SQL unknownCountry facets, and Publisher cache parity on real Postgres (L5)",
+    "tags": [
+      "tests",
+      "integration",
+      "api",
+      "cache",
+      "location",
+      "us-eligibility",
+      "postgres",
+      "L5"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "0"
+      }
+    ],
+    "functions": []
   },
   "tests_integration_enrichSeed_ts": {
     "name": "enrichSeed.ts",

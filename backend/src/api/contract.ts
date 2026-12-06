@@ -7,7 +7,11 @@
 import type { Prisma } from '@prisma/client';
 import type { JobListItemDTO, JobDetailDTO } from './types';
 import type { ExperienceBucket } from '../enrichment/buckets';
-import type { ClearanceFilter } from '../lib/attrFilters';
+import {
+  type ClearanceFilter,
+  effectiveCountry,
+  effectiveIsRemote,
+} from '../lib/attrFilters';
 import { jobUrl as buildJobUrl, boardUrl } from '../lib/ats/urls';
 import { toAtsSource, tokenFromSlug } from '../lib/ats/source';
 
@@ -47,6 +51,8 @@ export const LIST_SELECT = {
   lastUpdatedSource: true,
   applyUrl: true,
   country: true,
+  usEligible: true,
+  usConfidence: true,
   region: true,
   city: true,
   isListed: true,
@@ -96,6 +102,8 @@ export const DETAIL_SELECT = {
   lastUpdatedSource: true,
   applyUrl: true,
   country: true,
+  usEligible: true,
+  usConfidence: true,
   region: true,
   city: true,
   isListed: true,
@@ -155,10 +163,10 @@ export function toJobListItem(job: JobWithListRelations): JobListItemDTO {
     companyLogoUrl,
     department,
     location,
-    country: job.country ?? null,
+    country: effectiveCountry(job),
     region: job.region ?? null,
     city: job.city ?? null,
-    isRemote: Boolean(job.isRemote),
+    isRemote: effectiveIsRemote(job),
     workplaceType: job.workplaceType ?? null,
     employmentType: job.employmentType ?? null,
     publishedAt: job.publishedAt ? (job.publishedAt instanceof Date ? job.publishedAt.toISOString() : String(job.publishedAt)) : null,
@@ -239,10 +247,10 @@ export function toJobDetail(job: JobWithDetailRelations): JobDetailDTO {
     companyLogoUrl: job.company?.logoUrl ?? null,
     department: job.department?.name ?? null,
     location: job.location?.name ?? null,
-    country: job.country ?? null,
+    country: effectiveCountry(job),
     region: job.region ?? null,
     city: job.city ?? null,
-    isRemote: Boolean(job.isRemote),
+    isRemote: effectiveIsRemote(job),
     workplaceType: job.workplaceType ?? null,
     employmentType: job.employmentType ?? null,
     publishedAt: job.publishedAt ? (job.publishedAt instanceof Date ? job.publishedAt.toISOString() : String(job.publishedAt)) : null,
@@ -298,6 +306,7 @@ export function matchesFilter(item: JobListItemDTO, filter: SingleFilter): boole
   if (filter.employmentType && item.employmentType !== filter.employmentType) {
     return false;
   }
+  // Runs on mapped JobListItemDTO rows, where toJobListItem already resolves high-confidence usEligible to 'US'.
   if (filter.country && item.country !== filter.country) {
     return false;
   }

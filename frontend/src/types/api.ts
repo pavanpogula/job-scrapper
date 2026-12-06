@@ -129,6 +129,7 @@ export interface FacetsData {
   workplaceTypes: FacetCount[];
   employmentTypes: FacetCount[];
   countries: FacetCount[];
+  unknownCountry: number;
   departments: FacetCount[];
   hasSalary: { yes: number; no: number };
   experience?: Record<ExperienceBucket, number>;

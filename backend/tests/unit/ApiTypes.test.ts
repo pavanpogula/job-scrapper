@@ -5,6 +5,8 @@
  */
 
 import {
+  LIST_SELECT,
+  DETAIL_SELECT,
   toJobListItem,
   toJobDetail,
   type JobWithListRelations,
@@ -87,6 +89,7 @@ type _TestCompanyDetailBoardUrl = Expect<Equal<CompanyDetailDTO['boardUrl'], str
 // 5. Facet types
 type _TestFacetsSources = Expect<Equal<FacetsResponseDTO['sources'], FacetCountDTO[]>>;
 type _TestFacetsCountries = Expect<Equal<FacetsResponseDTO['countries'], FacetCountDTO[]>>;
+type _TestFacetsUnknownCountry = Expect<Equal<FacetsResponseDTO['unknownCountry'], number>>;
 type _TestFacetsHasSalary = Expect<Equal<FacetsResponseDTO['hasSalary'], { yes: number; no: number }>>;
 type _TestFacetsExperience = Expect<Equal<FacetsResponseDTO['experience'], Record<ExperienceBucket, number>>>;
 type _TestFacetsClearance = Expect<Equal<FacetsResponseDTO['clearance'], { required: number; exclude: number }>>;
@@ -245,6 +248,8 @@ describe('ApiTypes Runtime Validations (P7)', () => {
         lastUpdatedSource: 'published',
         applyUrl: 'https://jobs.ashbyhq.com/acme/1/application',
         country: 'US',
+        usEligible: null,
+        usConfidence: null,
         region: null,
         city: null,
         isListed: true,
@@ -296,6 +301,86 @@ describe('ApiTypes Runtime Validations (P7)', () => {
       expect('clearanceRequired' in unprocessedDetail).toBe(true);
       expect(unprocessedDetail.experienceMinYears).toBeNull();
       expect(unprocessedDetail.clearanceRequired).toBeNull();
+    });
+
+    it('maps us* and effective isRemote identically for LIST_SELECT and DETAIL_SELECT without exposing us* fields', () => {
+      expect(LIST_SELECT.usEligible).toBe(true);
+      expect(LIST_SELECT.usConfidence).toBe(true);
+      expect(LIST_SELECT.workplaceType).toBe(true);
+      expect(DETAIL_SELECT.usEligible).toBe(true);
+      expect(DETAIL_SELECT.usConfidence).toBe(true);
+      expect(DETAIL_SELECT.workplaceType).toBe(true);
+
+      const now = new Date('2026-03-01T12:00:00.000Z');
+      const cases = [
+        { country: null, usEligible: true, usConfidence: 'high', workplaceType: 'Remote', isRemote: false, expCountry: 'US', expRemote: true },
+        { country: null, usEligible: true, usConfidence: 'low', workplaceType: 'Hybrid', isRemote: true, expCountry: null, expRemote: false },
+        { country: null, usEligible: false, usConfidence: 'high', workplaceType: 'OnSite', isRemote: true, expCountry: null, expRemote: false },
+        { country: 'DE', usEligible: true, usConfidence: 'high', workplaceType: null, isRemote: true, expCountry: 'DE', expRemote: true },
+        { country: null, usEligible: null, usConfidence: null, workplaceType: null, isRemote: false, expCountry: null, expRemote: false },
+      ];
+
+      for (const c of cases) {
+        const listRow = {
+          id: '00000000-0000-4000-8000-000000000099',
+          ashbyId: 'ashby-99',
+          source: 'ASHBY',
+          externalId: 'ashby-99',
+          title: 'Engineer',
+          companySlug: 'acme',
+          departmentId: null,
+          locationId: null,
+          salaryMin: null,
+          salaryMax: null,
+          salaryCurrency: null,
+          salaryInterval: null,
+          experienceMinYears: null,
+          clearanceRequired: null,
+          isRemote: c.isRemote,
+          workplaceType: c.workplaceType,
+          employmentType: 'FullTime',
+          publishedAt: now,
+          lastUpdatedAt: now,
+          lastUpdatedSource: 'published',
+          applyUrl: 'https://jobs.ashbyhq.com/acme/99/application',
+          country: c.country,
+          usEligible: c.usEligible,
+          usConfidence: c.usConfidence,
+          region: null,
+          city: null,
+          isListed: true,
+          createdAt: now,
+          updatedAt: now,
+          company: { name: 'Acme', logoUrl: null },
+          department: null,
+          location: null,
+        } as unknown as JobWithListRelations;
+
+        const detailRow = {
+          ...listRow,
+          active: true,
+          metadata: { descriptionHtml: '', descriptionPlain: '' },
+          company: {
+            name: 'Acme',
+            slug: 'acme',
+            logoUrl: null,
+            source: 'ASHBY',
+            atsToken: 'acme',
+            _count: { jobs: 1 },
+          },
+        } as unknown as JobWithDetailRelations;
+
+        const listDto = toJobListItem(listRow);
+        const detailDto = toJobDetail(detailRow);
+        expect(listDto.country).toBe(c.expCountry);
+        expect(detailDto.country).toBe(c.expCountry);
+        expect(listDto.isRemote).toBe(c.expRemote);
+        expect(detailDto.isRemote).toBe(c.expRemote);
+        expect('usEligible' in listDto).toBe(false);
+        expect('usConfidence' in listDto).toBe(false);
+        expect('usEligible' in detailDto).toBe(false);
+        expect('usConfidence' in detailDto).toBe(false);
+      }
     });
   });
 });
