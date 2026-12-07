@@ -12,7 +12,7 @@ This document details account quotas, secrets management, CI/CD workflows, edge 
 |---|---|---|---|
 | **Vercel** | Hobby (Free tier) | • 1M edge/serverless invocations/month<br>• 4 CPU-hours execution time/month<br>• 1 custom WAF rate limit rule (per region) | Functions region set to `iad1` (US East) matching Neon & Upstash to minimize round-trip latency. Max function duration: 15s. |
 | **Neon** | Serverless PostgreSQL (Free tier) | • Neon compute-hours: 100 Compute Unit (CU) hours/month<br>• 1 GB storage<br>• 5 GB data egress/month | All serverless API connections **must** route through the pgBouncer pooled URL (`*-pooler.*.neon.tech`) with `?sslmode=require&pgbouncer=true`. |
-| **Upstash** | Serverless Redis (Free tier) | • Budget cap: 10,000 commands/day<br>• 256 MB data storage<br>• 1 concurrent connection pool | Uses double-buffered generation swap (`jc:v1:*`) and in-process API LRU caching to keep commands well within the 10,000/day quota. Automatically enters Circuit breaker cooldown on `budget_exhausted`. |
+| **Upstash** | Serverless Redis (Free tier) | • Budget cap: 10,000 commands/day<br>• 256 MB data storage<br>• 1 concurrent connection pool | Optional & currently **not configured** in production (API runs on Postgres `live_db` + Vercel Edge CDN). When enabled, uses double-buffered generation swap (`jc:v1:*`) and LRU caching with Circuit breaker cooldown on `budget_exhausted`. |
 | **GitHub** | Actions (Free tier) | • Public repo (this repo): standard runners are free and unlimited; private repos get 2,000 minutes/month<br>• One job may run up to 6 h, 20 jobs run at once, cache 10 GB per repo (entries unused for 7 days are evicted), scheduled workflows stop after 60 days without repo activity<br>• Standard 2-core runners (`ubuntu-24.04`) *(verify at docs.github.com/actions)* | Scheduled scrape runs 7 times a day (every 3 hours, 5:17 AM to 11:17 PM PST) with 4 worker processes. Recent runs take 2-4 minutes, so about 15-30 runner minutes a day. The repository is public, so standard runners do not count against the 2,000-minute quota. |
 
 ---
@@ -24,7 +24,7 @@ The matrix below documents where every secret is configured and consumed:
 | Secret Name | GitHub `production` Env | GitHub `fixer` Env | Vercel Project Env | Local `.env` | Purpose |
 |---|:---:|:---:|:---:|:---:|---|
 | `DATABASE_URL` | ✅ | — | ✅ | ✅ | PostgreSQL connection string (pooled for Vercel, direct/pooled for scraper). |
-| `REDIS_URL` | ✅ | — | ✅ | Optional | Upstash Redis connection string (`rediss://...`). |
+| `REDIS_URL` | Optional (unset) | — | Optional (unset) | Optional | Upstash Redis connection string (`rediss://...`); not configured in current production (API serves Postgres `generation: "live_db"`). |
 | `ANTHROPIC_API_KEY` | — | ✅ | — | — | API key for automated Claude fixer agent workflow (`P4`). |
 | `FIXER_APP_CLIENT_ID` | — | ✅ | — | — | GitHub App client ID for opening automated pull requests. |
 | `FIXER_APP_PRIVATE_KEY` | — | ✅ | — | — | GitHub App private key for authenticating fix PR pushes. |
@@ -61,7 +61,7 @@ The matrix below documents where every secret is configured and consumed:
   3. Emergency source rollback if requested (`npm run source:deactivate -- <source>` when `inputs.deactivate_source != 'none'`).
   4. Restores historical scrape run cache (`output/run-history.json`).
   5. Runs `npm run enrich:companies -- --sources=<effective>` to update display names and logos (skipped on `enrich_backfill=true`, `us_enrich_backfill=true`, or `location_audit=true`).
-  6. Executes `npm run scrape:parallel -- --workers=4 --sources=<effective>` with automatic cache publishing (skipped on `enrich_backfill=true`, `us_enrich_backfill=true`, or `location_audit=true`).
+  6. Executes `npm run scrape:parallel -- --workers=4 --sources=<effective>` with automatic Redis cache publishing when `REDIS_URL` is configured (skipped on `enrich_backfill=true`, `us_enrich_backfill=true`, or `location_audit=true`).
   7. Classifies error telemetry via `npm run report:classify` and writes metrics (including `summary.bySource`) to GitHub Actions step summary (skipped on `enrich_backfill=true`, `us_enrich_backfill=true`, or `location_audit=true`).
   7b. Enrich job attributes (`vars.ENRICH_ENABLED == 'true'`, `continue-on-error: true`, `--budget-min=10`, `--model-max-calls=300` unless `vars.GEMINI_MAX_CALLS` is set; skipped on `fixture_report`, `deactivate_source`, `publish_only`, `enrich_backfill`, `us_enrich_backfill`, `location_audit`, or scrape exit code `1`). When `inputs.enrich_backfill == true && inputs.location_audit != true && inputs.us_enrich_backfill != true`, runs `Backfill job attributes` (`--all --budget-min=ENRICH_BUDGET_INPUT`) instead. Both steps receive `GEMINI_ENABLED` (`vars.GEMINI_ENABLED`), `GEMINI_MODEL` (`vars.GEMINI_MODEL`, default `gemini-3.1-flash-lite`), `GEMINI_MAX_CALLS_VAR` (`vars.GEMINI_MAX_CALLS`), and `GEMINI_API_KEY` (`secrets.GEMINI_API_KEY` from `environment: production`).
   7c. Location audit (`npm run audit:location`, `if: inputs.location_audit == true`, 10-min timeout, no Gemini env): runs the read-only location/country aggregate audit and writes Markdown tables to the step summary.
@@ -174,7 +174,7 @@ The two `vercel.json` files are the source of truth; `scripts/repo-tests/vercel-
 - **Lists / Facets / Companies / Meta:** `max-age=60, s-maxage=3600` with `Vercel-Cache-Tag: jobs-v1` (data changes only when a scrape finishes, a few times a day). No `stale-while-revalidate` and no `stale-if-error`: after one hour the edge must refetch, so a visitor never sees data older than **1 hour**, and a `source:deactivate` rollback shows within that hour without any purge.
 - **Job Detail:** `s-maxage=3600, stale-while-revalidate=86400` with `Vercel-Cache-Tag: jobs-v1`.
 - **Bypass with a degraded cache** (`circuit_open`, `budget_exhausted`, `no_generation`, `missing_generation`, `redis_error`, `timeout`, `connect_failed`): `s-maxage=60, stale-while-revalidate=600`. Only when Redis is not configured at all (`X-Cache-Reason: not_configured`, today's production state) the long list policy applies, because the edge cache is then the only cache. A configured Redis that cannot connect answers `connect_failed` and keeps the short rule.
-- **Cache Invalidation:** Atomic generation pointer swap in Upstash Redis (`jc:v1:*`) invalidates cache atomically on every publish run; external Vercel Edge API purging via `VERCEL_TOKEN` was retired in P3a.
+- **Cache Invalidation:** When `REDIS_URL` is configured, atomic generation pointer swap in Upstash Redis (`jc:v1:*`) invalidates cache atomically on every publish run; in current production (`REDIS_URL` unset), Edge CDN expiry (`s-maxage=3600`) governs freshness. External Vercel Edge API purging via `VERCEL_TOKEN` was retired in P3a.
 
 ---
 
@@ -226,8 +226,8 @@ the server-side backstop.
 
 ## 6. Operational Runbooks
 
-### Runbook 1: Cache Empty or Corrupted
-**Symptom:** API returns `X-Cache: BYPASS` with `X-Cache-Reason: no_generation` or `missing_generation`.
+### Runbook 1: Cache Empty or Corrupted (when `REDIS_URL` is configured)
+**Symptom:** API returns `X-Cache: BYPASS` with `X-Cache-Reason: no_generation` or `missing_generation` (note: when `REDIS_URL` is unset as in current production, `/health` reports `not_configured`, `publish_only` is a no-op, and the `Classify` step fails on `publish_only`).
 **Remediation:**
 1. Navigate to GitHub Actions → **Daily scrape** workflow.
 2. Click **Run workflow** → Select `main` branch.

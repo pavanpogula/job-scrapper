@@ -44,6 +44,7 @@ The clause-by-clause test mapping and coverage numbers are in [`11-testing-guide
 | BF-026 | HEAD | Job attribute extraction rules (`ATTRS_VERSION = 2`): polygraph/qualified-poly matching (no bare `poly`), expanded non-security clearance false-friend stripping with full agency/active/interim/obtain recall + weak bare `clearance`, spelled-out ranges, age exclusions, multi-level low confidence, sentence-scoped unparsed-years check, and 249-job golden set (ADR-0023) | ✅ (`JobAttributesYears.test.ts`, `JobAttributesClearance.test.ts`, `JobAttributesGolden.test.ts`, `JobAttributesBuckets.test.ts`, `JobAttributesNotExposed.test.ts`) |
 | BF-027 | HEAD | Job attribute enrichment pass + E3 model step: keyset picker, raw `UPDATE … FROM unnest` writer (never mutates `updatedAt`/`contentHash`/`lastUpdated*`), budget/max-jobs stop, `remaining`, isolated report `latest-enrich.json`; E3 model step only for low confidence, validated answers (evidence substring, years 0–30 with number in evidence, clearance keyword), call cap, deadline, transport errors not marked tried, picker drops model rows once exhausted, key never logged (ADR-0023) | ✅ (`ModelValidate`, `ModelPrompt`, `GeminiClient`, `ModelStep`, `ModelEval`, `EnrichPass` unit & integration, `toggles.test.mjs`, `settings-allowlist.test.mjs`, `enrichment-raw-sql.test.mjs`) |
 | BF-029 | HEAD | Enrichment writer: lone UTF-16 surrogate in `attrsEvidence` (evidence sliced mid-emoji) failed the whole batch with Postgres `22P02`; `serializeEvidence` now strips lone surrogates | ✅ (`EnrichEvidenceSurrogate`) |
+| BF-030 | HEAD | US-eligibility inference (`us*` outside `contentHash`), read-path `effectiveCountry`/`effectiveIsRemote`, `unknownCountry` facet/UI count, and detail fingerprint (ADR-0024) | ✅ (`UsFilterApi`, `CacheParity`, `ApiTypes`, `ApiServer`, `Publisher`, `ContractFixtures`, `countryFacets`, `Us*`, `enrichment-raw-sql`) |
 
 ### BF-001: Posting API 404/403 for boards that are live in the browser
 - **Symptom:** Companies return `404`/`403` from `api.ashbyhq.com/posting-api/job-board/<slug>` but show live jobs at `jobs.ashbyhq.com/<slug>`.
@@ -306,6 +307,24 @@ The clause-by-clause test mapping and coverage numbers are in [`11-testing-guide
 - **Implemented in:** `backend/src/enrichment/writer.ts`.
 - **Regression Invariant:** every `attrsEvidence` string written is well-formed UTF-16; one bad evidence string never fails a batch.
 - **Guarding tests:** `backend/tests/unit/EnrichEvidenceSurrogate.test.ts`.
+
+### BF-030: US-eligibility inference, effective country/remote read-path mapping, and unknownCountry facet (ADR-0024)
+- **Symptom / Need:** After L3 parser improvements, ~9,320 active listed jobs still had `country = NULL` (mostly bare `Remote`, global/regional labels, or ambiguous city strings) while `isRemote` disagreed with `workplaceType` for Hybrid Ashby rows; meanwhile writing inferred countries back into `Job.country` or mutating `Job.isRemote` would alter `contentHash` and trigger false `detected` freshness updates or break deterministic scraper semantics.
+- **Root cause & fix:**
+  1. Added nullable `us*` columns (`usEligible`, `usConfidence`, `usSource`, `usEvidence`, `usDescHash`) and `Job_active_usEligible_idx` on `Job` outside `computeJobContentHash`, populated exclusively by `npm run enrich:us` (`backend/src/enrichment/us/`) via raw SQL (`writer.ts`), with `parsePlace` + boilerplate guards in `validate.ts`.
+  2. Added shared read-path helpers (`effectiveCountry`, `effectiveIsRemote`, `usCountryWhere`, `isRemoteWhere`, NULL-safe `unknownCountryWhere`) in `backend/src/lib/attrFilters.ts`; selected `usEligible` and `usConfidence` in `LIST_SELECT` / `DETAIL_SELECT` and mapped `country` and `isRemote` identically in `toJobListItem` / `toJobDetail` (`contract.ts`) without adding new job DTO fields.
+  3. Updated `queryJobs` (`country=US`, `isRemote=true` via `andConditions`) and `computeFacets` (`queries.ts`) to fold inferred-high rows into the `'US'` bucket while preserving the 20-country cap with `'US'` kept in the top 20 and exposing additive `unknownCountry: number`.
+  4. Extended `attrsFingerprint` (`backend/src/cache/detailIndex.ts`) and `Publisher.ts` to append `|c:US` and/or `|r:<0|1>` only when effective values differ from stored ones, keeping unmodified detail hashes byte-identical.
+  5. Extended desktop and mobile Country `<Select>` menus in `frontend/src/components/jobs/JobFiltersBar.tsx` with a disabled, informational `"Country not identified: {n}"` entry (`facets?.unknownCountry ?? 0`, hidden when `<= 0` or omitted).
+- **Implemented in:** `backend/prisma/schema.prisma`, `backend/src/enrichment/us/{rules,prompt,validate,picker,writer,usModelStep,run,report,UsEnrichCli}.ts`, `backend/src/lib/attrFilters.ts`, `backend/src/api/{types,contract,db/queries}.ts`, `backend/src/cache/{detailIndex,Publisher}.ts`, `frontend/src/types/api.ts`, `frontend/src/components/jobs/JobFiltersBar.tsx`.
+- **Regression Invariant:**
+  1. Only high-confidence US inference counts (`low`, `worldwide`, and `unclear` never become `'US'`).
+  2. An explicit non-null `country` always wins over any `us*` verdict.
+  3. `us*` columns are written only by enrichment raw SQL (`backend/src/enrichment/us/writer.ts`), never by the scraper or API.
+  4. `toJobListItem` and `toJobDetail` map `country` and `isRemote` through shared helpers `effectiveCountry` and `effectiveIsRemote`; SQL uses `usCountryWhere`, `isRemoteWhere`, and the NULL-safe `unknownCountryWhere`.
+  5. Detail fingerprint (`attrsFingerprint`) is unchanged for rows whose effective values equal stored ones (`|c:US` and `|r:<0|1>` suffixes appear only when they differ).
+  6. Facets: `US` bucket includes inferred-high rows; 20-country cap is kept with `US` forced into the top 20; `unknownCountry` equals active listed null-country rows that are not inferred-high.
+- **Guarding tests:** `backend/tests/integration/UsFilterApi.test.ts`, `backend/tests/unit/CacheParity.test.ts`, `backend/tests/unit/ApiTypes.test.ts`, `backend/tests/unit/ApiServer.test.ts`, `backend/tests/unit/Publisher.test.ts`, `backend/tests/contract/ContractFixtures.test.ts`, `frontend/src/test/contract.test.ts`, `frontend/src/test/countryFacets.test.tsx`, `backend/tests/unit/{UsRules,UsValidate,UsModelStep,UsEnrichPass}.test.ts`, `scripts/repo-tests/enrichment-raw-sql.test.mjs`.
 
 ---
 
