@@ -1,6 +1,7 @@
 /**
  * @file JobFiltersBar.tsx
  * @summary Top search and filter pills bar with mobile drawer support
+ * @tags Frontend, Filters, UI, Country
  */
 
 import React, { useState, useEffect } from 'react';
@@ -52,6 +53,50 @@ import {
   CLEARANCE_LABELS,
 } from '../../lib/labels';
 
+const UNKNOWN_COUNTRY_VALUE = '__unknown_country__';
+const UNKNOWN_COUNTRY_HELPER = 'These jobs appear under All Countries only.';
+
+/**
+ * @summary Renders a disabled informational MenuItem showing the count of jobs without an identified country when non-zero
+ * @tags Frontend, Filters, Country, Facets
+ */
+function renderUnknownCountryMenuItem(unknownCountry: number): React.ReactNode {
+  if (unknownCountry <= 0) {
+    return null;
+  }
+
+  return (
+    <MenuItem
+      key={UNKNOWN_COUNTRY_VALUE}
+      value={UNKNOWN_COUNTRY_VALUE}
+      disabled
+      title={UNKNOWN_COUNTRY_HELPER}
+      sx={{
+        '&.Mui-disabled': { opacity: 1 },
+        flexDirection: 'column',
+        alignItems: 'flex-start',
+        borderTop: '1px solid',
+        borderColor: 'divider',
+        mt: 0.5,
+        pt: 1,
+        pb: 0.75,
+        cursor: 'default',
+      }}
+    >
+      <Typography
+        component="span"
+        variant="body2"
+        sx={{ color: 'text.secondary', fontVariantNumeric: 'tabular-nums' }}
+      >
+        {`Country not identified: ${unknownCountry.toLocaleString()}`}
+      </Typography>
+      <Typography component="span" variant="caption" sx={{ color: 'text.secondary' }}>
+        {UNKNOWN_COUNTRY_HELPER}
+      </Typography>
+    </MenuItem>
+  );
+}
+
 export interface JobFiltersBarProps {
   filters: JobsQueryParams;
   facets?: FacetsData;
@@ -92,6 +137,12 @@ export const JobFiltersBar: React.FC<JobFiltersBarProps> = ({
     (filters.experience ?? []).includes(bucket)
   );
   const selectedClearance: ClearanceFilter | '' = filters.clearance || '';
+  const unknownCountryCount = facets?.unknownCountry ?? 0;
+
+  const handleCountryChange = (value: string) => {
+    if (value === UNKNOWN_COUNTRY_VALUE) return;
+    onUpdateFilters({ country: value, page: 1 });
+  };
 
   const handleSearchSubmit = () => {
     const trimmed = searchTerm.trim();
@@ -175,7 +226,7 @@ export const JobFiltersBar: React.FC<JobFiltersBarProps> = ({
               id="country-select"
               value={filters.country || ''}
               label="Country"
-              onChange={(e) => onUpdateFilters({ country: e.target.value, page: 1 })}
+              onChange={(e) => handleCountryChange(e.target.value)}
             >
               <MenuItem value="">
                 <em>All Countries</em>
@@ -185,6 +236,7 @@ export const JobFiltersBar: React.FC<JobFiltersBarProps> = ({
                   {formatCountryOption(c.value)}
                 </MenuItem>
               ))}
+              {renderUnknownCountryMenuItem(unknownCountryCount)}
             </Select>
           </FormControl>
         )}
@@ -707,7 +759,7 @@ export const JobFiltersBar: React.FC<JobFiltersBarProps> = ({
               labelId="mobile-country-select-label"
               value={filters.country || ''}
               label="Country"
-              onChange={(e) => onUpdateFilters({ country: e.target.value, page: 1 })}
+              onChange={(e) => handleCountryChange(e.target.value)}
             >
               <MenuItem value="">
                 <em>All Countries</em>
@@ -717,6 +769,7 @@ export const JobFiltersBar: React.FC<JobFiltersBarProps> = ({
                   {formatCountryOption(c.value)}
                 </MenuItem>
               ))}
+              {renderUnknownCountryMenuItem(unknownCountryCount)}
             </Select>
           </FormControl>
 

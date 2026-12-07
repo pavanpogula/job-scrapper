@@ -2,11 +2,12 @@
 
 > **For agentic workers (Antigravity):** each PR has its own self-contained prompt file `L<n>-*.md` in this folder. Run them **in order**; the owner squash-merges each before the next starts. Owner pastes: `Read docs/plans/location-country/L<n>-….md and implement it exactly.` This file is the shared spec; where a prompt file is more specific, the prompt file wins.
 
-## Status (2026-12-03)
+## Status (2026-12-07)
 
 - **Execution order for this plan together with job-attributes E4–E6: `docs/plans/ROADMAP-filters.md`.** L5 and L6 below are *addenda* to E4 and E5: they extend the modules E4/E5 create and never add parallel ones.
 - Revision 3. Re-scoped to **US jobs only**, extended with US-eligibility inference from the job description, and checked by two independent verification agents against the code (findings applied; see "Verification record").
-- **Audit done twice** (`AUDIT.md`: first run 2026-12-03, audit v2 2026-12-04). Prompt files: **L1 merged** (#65), **L2 merged** (#67), **L3 merged** (#69, rolled out and verified by the post-L3 audit), **L4 implemented in the open PR** (`L4-us-eligibility.md`). L5 and L6 are written after job-attributes **E4** (merged, #64) and **E5** merge (same files; line numbers must come from that `main`).
+- **Progress:** **L1 merged** (`#65`), **L2 merged** (`#67`, audit v2), **L3 merged** (`#69`, rolled out), **L4 merged** (`#72`, `#73`, `#74`; `#75` closed as Gemini-only), **L5 merged and live** (`#76`, extending E4 `#64`), **L6 in progress** (`docs/loc-6-ui-and-docs`, extending E5 `#71`).
+- **Production runtime notes (2026-12-07):** `REDIS_URL` is not configured in production (API serves `generation: "live_db"` directly from Postgres; `publish_only` is skipped); `GEMINI_ENABLED=false` since `2026-12-07` (`ENRICH_ENABLED=true`, `US_ENRICH_ENABLED=true` run rules only).
 - Owner decisions: **D3 settled 2026-12-04** (show only high-confidence US jobs).
 
 **Goal:** Picking **United States** in the country filter returns every job that genuinely belongs to the US, including remote jobs whose location text names no country, and never returns a job that is not US. A job whose country cannot be established is left out of the US filter; it is never guessed.
@@ -81,9 +82,9 @@ Scope: **US** = needed for a US-only filter; **Defer** = only helps to say "not 
 | — | owner | — | Dispatch `location_audit`, paste the step summary into `AUDIT.md` | No | L1 merged |
 | L2 | `L2-golden-scope.md` (to write) | `test/loc-2-golden-scope` | Golden set + `parsePlace` `scope` (remote / region group) | No (`scope` not stored) | `AUDIT.md` committed |
 | L3 | `L3-us-first-places.md` (to write) | `fix/loc-3-us-first-places` | Ambiguity guard, `resolveJobPlace` ("US wins"), G4/G8/G9, `_normVersion` bump | **Yes**, at the next scrape (`country`, `contentHash`) | L2 merged |
-| L4 | `L4-us-eligibility.md` | `feat/loc-4-us-eligibility` | Columns, `enrich:us` pass, workflow step + dispatch | Yes (new columns only) | L3 rolled out |
-| L5 | `L5-us-filter-api.md` (to write) | `fix/loc-5-us-filter-api` | Selects, mapper, filter, facets, detail fingerprint, contract sync | No (read path) | L4 backfilled; job-attributes **E4** merged |
-| L6 | `L6-ui-and-docs.md` (to write) | `docs/loc-6-ui-and-docs` | UI count of unknown country, docs, BF-030, ADR-0024 | No | L5 deployed; job-attributes **E5** merged |
+| L4 | **Done (`#72`–`#74`; `#75` closed, Gemini-only)** | `feat/loc-4-us-eligibility` | Columns, `enrich:us` pass, workflow step + dispatch, summary/precision fixes | Yes (new columns only) | L3 rolled out |
+| L5 | **Done (`#76`, live)** | `fix/loc-5-us-filter-api` | Selects, mapper, filter, facets, detail fingerprint, contract sync | No (read path) | L4 backfilled; job-attributes **E4** merged |
+| L6 | **In progress** | `docs/loc-6-ui-and-docs` | UI count of unknown country, docs, BF-030, ADR-0024 | No | L5 deployed; job-attributes **E5** merged |
 
 ### L1 — audit (prompt written: `L1-audit.md`)
 

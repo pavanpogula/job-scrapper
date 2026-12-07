@@ -249,3 +249,14 @@ Findings:
 2. `Darmstadt, DE` (26 jobs) is still US (Delaware's code); it is not in the deny-list. Fixed in L4 Task 0. `Berlin, DE` (4 jobs) is in the list but still US, probably through a US office (`resolveJobPlace` is by design "any US location means US"); L4 Task 0 proves or disproves it with a test.
 3. What is left null is mostly what L4 is for: `Remote` (1,903 Greenhouse + 211 Ashby), `World Wide - Remote` (200), `Home based - Worldwide/EMEA/Americas`, `Remote, Global`, `North America`, `AMER`, `Distributed`, plus genuine non-US places (London 223, Bengaluru 96, Hong Kong, Amsterdam, Seoul …) that a US filter correctly excludes. A small tail of US places is still null (`Miami` 16, `Portland` 16, `Dallas` 12, `Denver` 12, `Boston, MA / Remote` 12, `Beverly Hills LAND, Beverly Hills, CA (HQ-L)` 13, `Downtown Los Angeles` 14, `IL-Northbrook` 12); L4's description pass covers them where the posting names the US.
 4. `isRemote = true` with `Hybrid` is still 8,640 (Ashby 8,459). Unchanged by design; L5 fixes it at read time.
+
+---
+
+## After L5 (2026-12-06 live API check)
+
+Measured from the live production `/v1/facets` API response on `2026-12-06` after L5 (`#76`) deployed (not from `location_audit` — `audit:location` reads the raw `Job.country` column, which L4 and L5 never write):
+
+| Metric | Before L5 | After L5 (2026-12-06 API check) |
+| --- | ---: | ---: |
+| Effective `US` facet count | 116,742 | 118,416 |
+| `facets.unknownCountry` | — | 7,544 |

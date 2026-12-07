@@ -37,12 +37,12 @@ Each Antigravity step is: paste the prompt, send Claude the PR link, Claude revi
 | 3 | done (`#65`) | **L1 — location audit** (read-only CLI + `location_audit` dispatch) | `Read docs/plans/location-country/L1-audit.md and implement it exactly.` | `#62` merged (yes) | Claude reviews, you merge |
 | 4 | done (`AUDIT.md`) | Dispatch **Daily scrape** with `location_audit` ticked; send Claude the step summary | GitHub UI | L1 merged | Claude commits it as `AUDIT.md` and writes L2 |
 | 5 | done | Deploy E4 backend: **Deploy to Vercel**, `app = backend` (live API checked 2026-12-04: `experience=0-2` 23,149 of 180,968; `clearance=exclude` 171,237; facets present) | `ROLLOUT.md` Step 7 | steps 1 and 2 done | — |
-| 6 | Antigravity (started 2026-12-04) | **E5 — UI filters** | `Read docs/plans/job-attributes/E5-ui-filters.md and implement it exactly.` | E4 merged and deployed | Merge, then **Deploy to Vercel** `app = frontend` (`ROLLOUT.md` Step 8). Experience and clearance filters are live. |
+| 6 | done (`#71`) | **E5 — UI filters** (`experience`, `clearance` filters & badges) | `Read docs/plans/job-attributes/E5-ui-filters.md and implement it exactly.` | E4 merged and deployed | Merged and deployed to frontend. Experience and clearance filters are live. |
 | 7 | done (`#67`) | **L2 — golden set, `scope`, audit v2** | `Read docs/plans/location-country/L2-golden-scope.md and implement it exactly.` | step 4 (done) | Merged; audit v2 run, results in `AUDIT.md` |
-| 8 | done (`#69`, audit 2026-12-04: null country 12,573 → 9,320, US 113,192 → 116,590) | **L3 — US-first places** (`(city, code)` deny-list, US city list, text patterns, `resolveJobPlace`, `_normVersion` bump; `isRemote` moved to L5) | `Read docs/plans/location-country/L3-us-first-places.md and implement it exactly.` | L2 merged | Merge. Next scrape rewrites changed rows; check the run summary (no flood of "updated"); dispatch `location_audit` again and compare |
-| 9 | Antigravity | **L4 — US-eligibility pass** (`us*` columns, `enrich:us`, `US_ENRICH_ENABLED`, `us_enrich_backfill`; plus `Darmstadt, DE` deny-list fix) | `Read docs/plans/location-country/L4-us-eligibility.md and implement it exactly.` | L3 rolled out (yes); Gemini credit topped up (about $5) | Merge. Dispatch `us_enrich_backfill` with a 200-call sample, send Claude the summary, then scale up until complete; set `US_ENRICH_ENABLED=true` (steps in the prompt's AFTER MERGE) |
-| 10 | Antigravity | **L5 — API addendum** (extends E4's modules) | prompt written by Claude after E4 merges | E4 merged, L4 backfilled | Merge, **Deploy to Vercel** `app = backend`, then `publish_only` if Redis is configured |
-| 11 | Antigravity | **L6 — UI + docs addendum** (unknown-country count, BF-030, ADR-0024) | prompt written by Claude after E5 merges | E5 merged, L5 deployed | Merge, **Deploy to Vercel** `app = frontend` |
+| 8 | done (`#69`, audit 2026-12-04: null country 12,573 → 9,320, US 113,192 → 116,590) | **L3 — US-first places** (`(city, code)` deny-list, US city list, text patterns, `resolveJobPlace`, `_normVersion` bump; `isRemote` moved to L5) | `Read docs/plans/location-country/L3-us-first-places.md and implement it exactly.` | L2 merged | Merged & rolled out. |
+| 9 | done (`#72`, `#73`, `#74`; `#75` closed, Gemini-only) | **L4 — US-eligibility pass** (`us*` columns, `enrich:us`, `US_ENRICH_ENABLED`, `us_enrich_backfill`, boilerplate/downgrade reporting; `Darmstadt, DE` deny-list fix) | `Read docs/plans/location-country/L4-us-eligibility.md and implement it exactly.` | L3 rolled out (yes) | Merged. `GEMINI_ENABLED=false` since 2026-12-07; `ENRICH_ENABLED=true` & `US_ENRICH_ENABLED=true` run rules only. |
+| 10 | done (`#76`, live) | **L5 — API addendum** (`effectiveCountry`, `effectiveIsRemote`, `unknownCountry` facet, detail fingerprint) | Prompt with L5 overrides implemented and deployed | E4 merged, L4 backfilled | Merged (`#76`) and live on prod (`live_db` Postgres path; Redis unconfigured). |
+| 11 | in progress (`docs/loc-6-ui-and-docs`) | **L6 — UI + docs addendum** (`Country not identified` count, `BF-030`, `ADR-0024`) | Extend Country select, `countryFacets.test.tsx`, `BF-030`, `ADR-0024`, ops/known-issues docs | E5 merged, L5 deployed | Merge, **Deploy to Vercel** `app = frontend` |
 | 12 | Antigravity | **E6 — docs sweep and release cut** (covers both tracks) | `Read docs/plans/job-attributes/E6-rollout-and-release.md …` (Claude first adds the location track to its scope) | steps 6 and 11 deployed | Release |
 
 Steps 1, 2 and 3 can run at the same time (different surfaces). Everything else follows the table order.
@@ -53,10 +53,11 @@ Steps 1, 2 and 3 can run at the same time (different surfaces). Everything else 
 - **L5, L6:** rewritten as addenda when their turn comes: "extend `lib/attrFilters.ts` / `cache/detailIndex.ts` / the facets / `JobFiltersBar` from E4/E5; do not create parallel modules". Line numbers come from the post-E4/E5 `main`.
 - **E6:** gains the location track (BF-030, ADR-0024, the new workflow inputs and flags) before it runs.
 
-## Decisions still open
+## Decisions settled & runtime notes
 
-- **D3 (you):** low-confidence "probably US" jobs: hidden from the US filter (default) or shown? Needed before step 9. Default if you say nothing: hidden.
-- **Deploy E4 before the Gemini backfill is complete?** `ROLLOUT.md` says wait (`remaining = 0`). 16,882 jobs still wait for Gemini, so waiting delays the live filters; the alternative is deploying now and letting those rows keep rules-only values. Your call at step 5.
+- **D3 (settled 2026-12-04, owner):** only high-confidence `"us"` verdicts are shown under the US filter; low-confidence rows stay hidden and count under `unknownCountry`.
+- **Gemini kill switch (2026-12-07):** `GEMINI_ENABLED=false` pending a free-model replacement (real Gemini spend ran ~2.2x estimate); `ENRICH_ENABLED=true` and `US_ENRICH_ENABLED=true` continue rules-only (`#75` closed as Gemini-only).
+- **Redis in production:** `REDIS_URL` is not configured in prod (`generation: "live_db"` from Postgres + Edge CDN), so `publish_only` is skipped.
 
 ## Parked
 
