@@ -324,7 +324,9 @@ describe('API Server Contract & Snapshot Tests', () => {
               expect.objectContaining({
                 OR: expect.arrayContaining([
                   expect.objectContaining({ publishedAt: expect.any(Object) }),
-                  expect.objectContaining({ AND: expect.any(Array) }),
+                  expect.objectContaining({
+                    AND: [{ publishedAt: null }, { createdAt: { gte: expect.any(Date) } }],
+                  }),
                 ]),
               }),
             ]),

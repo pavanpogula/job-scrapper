@@ -9,9 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- **fix(api): "Posted" filter uses the first-publish date; scraper keeps a stored publish date (#69)**
+- **fix(api): "Posted" filter uses the first-publish date; scraper keeps a stored publish date (known issue #69)**
   - Root cause: `postedWithin` matched `COALESCE(lastUpdatedAt, publishedAt)` while the default sort used `publishedAt`, so old postings edited today passed "past 24h" and sank down the list; the scraper's update also wrote `publishedAt: null` over a stored date when a source omitted it.
-  - Changes: `queries.ts` filters on `publishedAt`, else `createdAt` (set once on insert); `Scraper.ts` update skips `publishedAt` when the source sends none; the UI label is "Posted" again ("Posted: past 24h").
+  - Changes: `queries.ts` filters on `publishedAt`, else `createdAt` (set once on insert); `Scraper.ts` update skips `publishedAt` when the source sends none; the UI label is "Posted" again ("Posted: past 24h"); a source date missing on one scrape keeps the stored date and is hashed with it (`withStoredPublishedAt`), so it no longer flips `lastUpdatedAt` or re-runs enrichment. Undated jobs (rare) still sort after dated ones.
   - Tests: `ScraperCore` (no-date update keeps the field out, real date written), `ApiServer` filter shape, `Search` integration (expected set by `COALESCE(publishedAt, createdAt)`; an old posting edited today is excluded), `attributeFilters` labels.
   - Docs: ADR-0019 addendum, `api.md`, `frontend-ui.md`, known issue #69 resolved.
 

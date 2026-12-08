@@ -2521,7 +2521,7 @@
       },
       {
         "label": "Functions",
-        "value": "14"
+        "value": "15"
       }
     ],
     "functions": [
@@ -2540,6 +2540,10 @@
       {
         "name": "isPlaceOnlyChange()",
         "desc": "True when a stored job's contentHash differs only because our parsed country/region/city changed and every unhashed structured place input is unchanged"
+      },
+      {
+        "name": "withStoredPublishedAt()",
+        "desc": "When the source sent no publish date but the stored row has one, keeps the stored date and recomputes the hash"
       },
       {
         "name": "needsExistingRowUpdate()",
