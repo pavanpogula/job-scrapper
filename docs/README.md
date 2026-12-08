@@ -176,6 +176,7 @@ All decisions are recorded under [`docs/decisions/`](./decisions/README.md):
   - L2 Golden set, `scope`, audit v2 (Antigravity prompt): [`docs/plans/location-country/L2-golden-scope.md`](./plans/location-country/L2-golden-scope.md)
   - L4 US-eligibility pass (Antigravity prompt; tested rule prototype [`L4-us-rules-reference.mjs.txt`](./plans/location-country/L4-us-rules-reference.mjs.txt)): [`docs/plans/location-country/L4-us-eligibility.md`](./plans/location-country/L4-us-eligibility.md)
   - L3 US-first places (Antigravity prompt; reference implementation `L3-place-reference.ts.txt`, new rows `L3-new-golden-rows.json`): [`docs/plans/location-country/L3-us-first-places.md`](./plans/location-country/L3-us-first-places.md)
+- **Freshness, place and enrichment-reuse fixes (`docs/plans/fresh-and-place/`):** [`docs/plans/fresh-and-place/00-PLAN.md`](./plans/fresh-and-place/00-PLAN.md)
 - **Greenhouse Multi-Source Implementation Plans (`docs/plans/greenhouse/`):**
   - Overview Plan: [`docs/plans/greenhouse/00-PLAN.md`](./plans/greenhouse/00-PLAN.md)
   - G1 Schema Expand & Backfill: [`docs/plans/greenhouse/G1-schema-expand-and-backfill.md`](./plans/greenhouse/G1-schema-expand-and-backfill.md)

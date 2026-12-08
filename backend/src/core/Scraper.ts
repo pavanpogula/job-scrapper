@@ -128,6 +128,45 @@ export function computeJobContentHash(fields: ContentHashFields): string {
     return crypto.createHash('md5').update(stableStringify(canonical)).digest('hex');
 }
 
+/**
+ * @summary True when a stored job's contentHash differs only because our parsed country/region/city changed (BF-031)
+ */
+export function isPlaceOnlyChange(
+    prev: Pick<PrevJobState, 'contentHash' | 'country' | 'region' | 'city'> | null | undefined,
+    next: { contentHash: string; hashInput?: ContentHashFields }
+): boolean {
+    if (!prev || !next.hashInput || prev.contentHash === next.contentHash) {
+        return false;
+    }
+    const withStoredPlace = computeJobContentHash({
+        ...next.hashInput,
+        country: prev.country ?? null,
+        region: prev.region ?? null,
+        city: prev.city ?? null
+    });
+    return withStoredPlace === prev.contentHash;
+}
+
+/**
+ * @summary Reads _normVersion from a metadata payload, or undefined when absent
+ */
+function normVersionOf(metadata: unknown): unknown {
+    if (metadata && typeof metadata === 'object' && !Array.isArray(metadata)) {
+        return (metadata as Record<string, unknown>)._normVersion;
+    }
+    return undefined;
+}
+
+/**
+ * @summary Decides whether an existing row must be rewritten: hash changed, reactivated, or stored on an older normalizer version (B7 catch-up, BF-031)
+ */
+export function needsExistingRowUpdate(
+    prev: { contentHash: string; active: boolean; metadata?: unknown },
+    next: { contentHash: string; metadata?: unknown }
+): boolean {
+    return prev.contentHash !== next.contentHash || !prev.active || normVersionOf(prev.metadata) !== normVersionOf(next.metadata);
+}
+
 export interface ProcessedJob {
     ashbyId: string;
     externalId: string;
@@ -154,6 +193,8 @@ export interface ProcessedJob {
     metadata: Prisma.InputJsonValue;
     contentHash: string;
     fetchMode?: 'primary' | 'fallback' | 'none';
+    /** Exact fields contentHash was computed from; lets batchUpsertJobs detect place-only changes (BF-031). */
+    hashInput?: ContentHashFields;
 }
 
 export interface AshbyScraperOptions {
@@ -387,7 +428,11 @@ export class AshbyScraper {
         const buildUpsertArgs = (job: ProcessedJob, prev?: PrevJobState | null) => {
             const now = new Date();
             const createResolved = resolveLastUpdated(null, job, now);
-            const updateResolved = resolveLastUpdated(prev, job, now);
+            const updateResolved = resolveLastUpdated(
+                prev,
+                { ...job, placeOnlyChange: isPlaceOnlyChange(prev, job) },
+                now
+            );
             return {
                 where: { ashbyId: job.ashbyId },
                 create: {
@@ -461,9 +506,9 @@ export class AshbyScraper {
 
                 if (typeof findManyFn === 'function' && typeof createManyFn === 'function') {
                     // Fast bulk path: 1 SELECT + 1 INSERT (createMany) for new jobs, only upserting changed existing jobs
-                    const existingRows: { ashbyId: string; contentHash: string; active: boolean; lastUpdatedAt: Date | null; lastUpdatedSource: string | null; metadata?: any }[] = await findManyFn({
+                    const existingRows: { ashbyId: string; contentHash: string; active: boolean; lastUpdatedAt: Date | null; lastUpdatedSource: string | null; metadata?: any; country?: string | null; region?: string | null; city?: string | null }[] = await findManyFn({
                         where: { ashbyId: { in: batch.map(j => j.ashbyId) } },
-                        select: { ashbyId: true, contentHash: true, active: true, lastUpdatedAt: true, lastUpdatedSource: true, metadata: true }
+                        select: { ashbyId: true, contentHash: true, active: true, lastUpdatedAt: true, lastUpdatedSource: true, metadata: true, country: true, region: true, city: true }
                     });
                     const existingMap = new Map(existingRows.map(r => [r.ashbyId, r]));
 
@@ -479,7 +524,7 @@ export class AshbyScraper {
                         if (j.fetchMode === 'fallback' && prevIsRest) {
                             // A GraphQL result arriving over a REST row updates only active and lastSeenAt via raw SQL (updatedAt untouched)
                             toRawTouch.push(j.ashbyId);
-                        } else if (prev.contentHash !== j.contentHash || !prev.active) {
+                        } else if (needsExistingRowUpdate(prev, j)) {
                             toUpdate.push(j);
                         }
                     }
@@ -544,7 +589,7 @@ export class AshbyScraper {
                         if (typeof findUniqueFn === 'function') {
                             existing = await findUniqueFn({
                                 where: { ashbyId: job.ashbyId },
-                                select: { ashbyId: true, contentHash: true, active: true, lastUpdatedAt: true, lastUpdatedSource: true, metadata: true }
+                                select: { ashbyId: true, contentHash: true, active: true, lastUpdatedAt: true, lastUpdatedSource: true, metadata: true, country: true, region: true, city: true }
                             });
                         }
                         if (job.fetchMode === 'fallback' && existing && existing.metadata?._source === 'rest') {
@@ -577,7 +622,7 @@ export class AshbyScraper {
                         if (typeof findUniqueFn === 'function') {
                             existing = await findUniqueFn({
                                 where: { ashbyId: job.ashbyId },
-                                select: { ashbyId: true, contentHash: true, active: true, lastUpdatedAt: true, lastUpdatedSource: true, metadata: true }
+                                select: { ashbyId: true, contentHash: true, active: true, lastUpdatedAt: true, lastUpdatedSource: true, metadata: true, country: true, region: true, city: true }
                             });
                         }
                         if (job.fetchMode === 'fallback' && existing && existing.metadata?._source === 'rest') {
@@ -638,7 +683,7 @@ export class AshbyScraper {
             const publishedAtStr = job.publishedAt ? job.publishedAt.toISOString() : null;
 
             // Generate contentHash AFTER sanitization over explicit field list
-            const hash = computeJobContentHash({
+            const hashInput: ContentHashFields = {
                 title: cleanTitle,
                 location: cleanLoc || null,
                 department: cleanDept || null,
@@ -661,7 +706,8 @@ export class AshbyScraper {
                 descriptionPlain: job.descriptionPlain || '',
                 team: job.team ?? null,
                 secondaryLocations: job.secondaryLocations || []
-            });
+            };
+            const hash = computeJobContentHash(hashInput);
 
             processedJobs.push({
                 ashbyId: job.legacyKey,
@@ -688,6 +734,7 @@ export class AshbyScraper {
                 postalAddress: job.postal ? (sanitizeJsonMetadata(job.postal) ?? Prisma.DbNull) : Prisma.DbNull,
                 metadata: (job.raw || {}) as Prisma.InputJsonValue,
                 contentHash: hash,
+                hashInput,
                 fetchMode
             });
         }

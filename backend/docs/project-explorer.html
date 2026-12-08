@@ -91,7 +91,7 @@
     <header class="header">
         <h1><span class="material-icons-round">folder_special</span> Job Scraper Project Explorer</h1>
         <p>Click any file to see details and functions</p>
-        <div class="generated">Auto-generated on 2026-12-07</div>
+        <div class="generated">Auto-generated on 2026-12-08</div>
     </header>
     <div class="main">
         <aside class="sidebar">
@@ -1399,6 +1399,12 @@
                         
                     </div>
                 </li><li>
+                    <div class="tree-item file" onclick="showFile('tests_unit_PlaceOnlyFreshness_test_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>PlaceOnlyFreshness.test.ts</span>
+                        
+                    </div>
+                </li><li>
                     <div class="tree-item file" onclick="showFile('tests_unit_ProcessCdxData_test_ts')">
                         <span class="material-icons-round">description</span>
                         <span>ProcessCdxData.test.ts</span>
@@ -2479,7 +2485,7 @@
       },
       {
         "label": "Functions",
-        "value": "11"
+        "value": "14"
       }
     ],
     "functions": [
@@ -2490,6 +2496,18 @@
       {
         "name": "computeJobContentHash()",
         "desc": "Computes 32-character MD5 content hash over explicit fields after sanitization"
+      },
+      {
+        "name": "isPlaceOnlyChange()",
+        "desc": "True when a stored job's contentHash differs only because our parsed country/region/city changed (BF-031)"
+      },
+      {
+        "name": "normVersionOf()",
+        "desc": "Reads _normVersion from a metadata payload, or undefined when absent"
+      },
+      {
+        "name": "needsExistingRowUpdate()",
+        "desc": "Decides whether an existing row must be rewritten: hash changed, reactivated, or stored on an older normalizer version (B7 catch-up, BF-031)"
       },
       {
         "name": "getLimiter()",
@@ -7902,6 +7920,31 @@
       "Place",
       "Golden",
       "L2"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "0"
+      }
+    ],
+    "functions": []
+  },
+  "tests_unit_PlaceOnlyFreshness_test_ts": {
+    "name": "PlaceOnlyFreshness.test.ts",
+    "path": "tests/unit/PlaceOnlyFreshness.test.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "Pure tests for isPlaceOnlyChange and needsExistingRowUpdate used by batchUpsertJobs",
+    "tags": [
+      "Unit Test",
+      "Freshness",
+      "LastUpdated",
+      "Scraper",
+      "BF-031"
     ],
     "info": [
       {

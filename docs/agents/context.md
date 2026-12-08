@@ -39,6 +39,7 @@ Authoritative quick context for AI coding agents. Last updated: 2026-12-07 (L6, 
 - **BF-028:** experience/clearance filters + facets; exclude = IS NOT TRUE; detail index = contentHash:attrs (see testing §6).
 - **BF-029:** Enrichment evidence is well-formed UTF-16 before jsonb (lone surrogates stripped in `writer.ts`; guarded: `EnrichEvidenceSurrogate.test.ts`).
 - **BF-030:** Only high-conf `us*` maps `'US'`; explicit `country` wins; shared `effectiveCountry`/`effectiveIsRemote`, `unknownCountry` facet + UI count, `|c:US`/`|r:` fingerprint (ADR-0024).
+- **BF-031:** parser-only `country`/`region`/`city` changes keep `lastUpdatedAt` (rule 7, `isPlaceOnlyChange`); old `_normVersion` rows rewritten once.
 - **Place golden (L3):** `place-golden.json` (0 L3, 2 deferred) + `resolveJobPlace` merges text/structured/offices/secondary; `(city, code)` deny-list, namesake-free US city list.
 
 ## Top Gotchas

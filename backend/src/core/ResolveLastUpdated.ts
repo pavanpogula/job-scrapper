@@ -12,6 +12,9 @@ export interface PrevJobState {
     lastUpdatedAt?: Date | string | null;
     lastUpdatedSource?: string | null;
     metadata?: unknown;
+    country?: string | null;
+    region?: string | null;
+    city?: string | null;
 }
 
 export interface NextJobInput {
@@ -21,6 +24,8 @@ export interface NextJobInput {
     active?: boolean;
     isRawTouch?: boolean;
     metadata?: unknown;
+    /** True when the hash changed only because our own place parsing (country/region/city) changed (BF-031). */
+    placeOnlyChange?: boolean;
 }
 
 export interface LastUpdatedResolution {
@@ -74,6 +79,9 @@ function parseValidDate(d: unknown): Date | null {
  *    - Never change lastUpdatedAt or lastUpdatedSource
  * 5. Monotonicity:
  *    - Never move lastUpdatedAt backwards: final = max(stored, computed) when stored exists
+ * 6. Normalizer version bump (_normVersion differs): keep stored values
+ * 7. Place-only change (BF-031): the hash changed only because our parsed country/region/city changed
+ *    (next.placeOnlyChange) -> keep stored values; if stored is null, initialise per rule 1
  *
  * @param prev Existing job record from database, or null/undefined for new jobs
  * @param next Scraped job data to be stored
@@ -131,6 +139,14 @@ export function resolveLastUpdated(
     const nextNormVersion = extractNormVersion(next.metadata);
     if (prevNormVersion !== nextNormVersion) {
         return { lastUpdatedAt: storedDate, lastUpdatedSource: storedSource };
+    }
+
+    // Rule 7 (BF-031): only our own place parsing changed, not the posting
+    if (next.placeOnlyChange) {
+        if (storedDate) {
+            return { lastUpdatedAt: storedDate, lastUpdatedSource: storedSource };
+        }
+        return resolveLastUpdated(null, next, now);
     }
 
     // Rule 2: Content hash changed
