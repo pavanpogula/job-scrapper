@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **fix(ui): label the recency filter "Posted or updated" (`FP6`)**
+  - Root cause: the "Date posted" pill and mobile select filter on `lastUpdatedAt` (first seen, posted, or last real change), so an updated older posting matched "Past 24h" under a label that promised the posting date.
+  - Changes: desktop pill and mobile select read "Posted or updated"; `postedWithin` semantics and the API are unchanged.
+  - Guards & docs: `attributeFilters.test.tsx` (desktop and mobile label); `frontend/docs/frontend-ui.md`.
+
 - **fix(enrichment): reuse enrichment answers when the input did not change and never replace model answers by low rules results (`BF-032`, `FP2`)**
   - Root cause: `enrich:jobs` / `enrich:us` re-pick on any `contentHash` change (place parser, salary), so a rules-only run overwrote accepted model answers and a model run paid again for unchanged text.
   - Changes: additive `Job.attrsInputHash` / `Job.usInputHash`; `attrsInputHash` / `usInputHash` helpers; carry-forward writers (`carryAttributes`, `carryUsEligibility`) that move only the desc hash; `keepStoredModelAnswers` before the model step and per-row kept `attrsModelVersion`; `ATTRS_RULES_VERSION` / `ATTRS_MODEL_VERSION`; `US_MODEL_VERSION` (part of `usInputHash`, with the workplace type); model-tried-and-rejected rows keep their tried marker; `carried` (rows actually updated) / `modelKept` in reports; one-off `npm run enrich:input-hash [-- --dry-run --max-rows=N]` for rows the model answered or tried (production-affecting, owner only).

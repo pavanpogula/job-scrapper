@@ -49,7 +49,7 @@ All page routes are asynchronously chunked using `React.lazy` and wrapped in `<S
 - **Filter Slice (`src/store/slices/filterSlice.ts`):** Stores normalized filter parameters in memory and synchronizes with URL parameters via `src/hooks/useJobFilters.ts`.
 - **Theme Slice (`src/store/slices/themeSlice.ts`):** Persists dark/light preference in `localStorage` and toggles `.dark` CSS class on `document.documentElement`.
 - **Supported Query Parameters & Sort Orders:**
-  - ATS source (`source`), Search query (`search`), Workplace type (`workplaceType`), Employment type (`employmentType`), Experience buckets (`experience`), Security clearance (`clearance`), Country (`country`), Company slug (`company`), Posted recency (`postedWithin`), Remote flag (`isRemote`), Compensation filters (`hasSalary`, `salaryMin`, `salaryInterval`).
+  - ATS source (`source`), Search query (`search`), Workplace type (`workplaceType`), Employment type (`employmentType`), Experience buckets (`experience`), Security clearance (`clearance`), Country (`country`), Company slug (`company`), Posted recency (`postedWithin`, labelled "Posted or updated": it filters on `lastUpdatedAt`, which moves on a real posting change, FP6), Remote flag (`isRemote`), Compensation filters (`hasSalary`, `salaryMin`, `salaryInterval`).
   - Sort keys: `publishedAt` (default), `salary`, `company`.
 - **Human-Readable Labels (`src/lib/labels.ts`):**
   - Maps raw ATS enums (`FullTime`, `OnSite`, etc.) to human labels (`Full-time`, `On-site`, etc.) and formats salary intervals (`$140k – $180k/yr`).
