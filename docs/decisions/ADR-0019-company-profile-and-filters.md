@@ -32,3 +32,10 @@ Adopt Option 3:
 - Enables full Company Profile page and company-filtered job searches in the frontend.
 - Zero extra memory overhead in Redis; edge CDN caches active profiles for 5 minutes (`s-maxage=300, stale-while-revalidate=3600`).
 - Contract fixtures guarantee API parity and deterministic serialization across frontend and backend.
+
+## Addendum (2026-12-08): `postedWithin` uses the first-publish date
+- **Change:** `postedWithin` now filters on `COALESCE(publishedAt, createdAt) >= now - window` instead of `COALESCE(lastUpdatedAt, publishedAt)`.
+- **Why:** the owner browses for new postings (job hunt). Under the old rule an old posting edited today passed "past 24h" and then sorted far down the list, because the default sort orders by `publishedAt` (known issue #69). Filter and sort now use the same dates.
+- **Fallback:** `createdAt` is set once, on insert, and no scrape path writes it, so it means "first seen by us". Edge case: when a new board is added, its old jobs that have no `publishedAt` look new once.
+- **Guard:** the scraper's update no longer writes `publishedAt: null` over a stored date when a source omits it on one scrape.
+- `lastUpdatedAt` (ADR-0018) is unchanged and still shown on job cards; it just no longer drives this filter.

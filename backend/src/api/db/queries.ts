@@ -113,15 +113,12 @@ export async function queryJobs(
   if (params.postedWithin && (params.postedWithin === '1d' || params.postedWithin === '7d' || params.postedWithin === '30d')) {
     const windowDays = params.postedWithin === '1d' ? 1 : params.postedWithin === '7d' ? 7 : 30;
     const cutoff = new Date(Date.now() - windowDays * 24 * 60 * 60 * 1000);
+    // "Posted within": first-publish date, else when we first saw the job (createdAt is set once, on insert).
+    // Same dates the default sort uses, so filtered results come back newest-posted first (#69).
     andConditions.push({
       OR: [
-        { lastUpdatedAt: { gte: cutoff } },
-        {
-          AND: [
-            { lastUpdatedAt: null },
-            { publishedAt: { gte: cutoff } },
-          ],
-        },
+        { publishedAt: { gte: cutoff } },
+        { AND: [{ publishedAt: null }, { createdAt: { gte: cutoff } }] },
       ],
     });
   }

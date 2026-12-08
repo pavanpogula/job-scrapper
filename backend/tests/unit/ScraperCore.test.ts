@@ -151,6 +151,28 @@ describe('AshbyScraper Unit Tests', () => {
       expect(upsertArg.update.externalId).toBe('test-job-dual-write');
     });
 
+    it('keeps the stored publishedAt when the source sends none, and writes a real one (posted filter)', async () => {
+      const base = {
+        title: 'Dated Job',
+        companySlug: '1password',
+        departmentId: 'd1',
+        locationId: 'l1',
+        applyUrl: 'https://jobs.ashbyhq.com/1password/x/application',
+        metadata: {},
+        contentHash: 'hash-dated',
+      };
+      const published = new Date('2026-12-01T00:00:00.000Z');
+      mockTransaction.mockResolvedValue([]);
+      await (scraper as unknown as { batchUpsertJobs: (jobs: unknown[]) => Promise<unknown> }).batchUpsertJobs([
+        { ...base, ashbyId: 'no-date', publishedAt: null },
+        { ...base, ashbyId: 'dated', publishedAt: published },
+      ]);
+      const byId = new Map(mockJobUpsert.mock.calls.map((c) => [c[0].where.ashbyId, c[0]]));
+      expect('publishedAt' in byId.get('no-date').update).toBe(false);
+      expect(byId.get('no-date').create.publishedAt).toBeNull();
+      expect(byId.get('dated').update.publishedAt).toEqual(published);
+    });
+
     it('should fall back to per-job upserts and isolate failing job when a batch transaction throws', async () => {
       const mockJobs = [
         {

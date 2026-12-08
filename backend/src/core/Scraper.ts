@@ -490,7 +490,8 @@ export class AshbyScraper {
                     isRemote: job.isRemote,
                     workplaceType: job.workplaceType ?? null,
                     employmentType: job.employmentType ?? null,
-                    publishedAt: job.publishedAt ?? null,
+                    // A source that omits the date on one scrape must not wipe the stored first-publish date (posted filter)
+                    ...(job.publishedAt ? { publishedAt: job.publishedAt } : {}),
                     isListed: job.isListed,
                     country: job.country ?? null,
                     region: job.region ?? null,

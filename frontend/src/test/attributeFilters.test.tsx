@@ -308,13 +308,13 @@ describe('Experience & Security clearance attribute filters', () => {
     expect(screen.getByRole('button', { name: /^Experience: 0–2 yrs/ })).toHaveFocus();
   });
 
-  it('FP6: the recency filter is labelled "Posted or updated" (desktop and mobile)', () => {
+  it('the recency filter is labelled "Posted" (first-publish date) (desktop and mobile)', () => {
     const { unmount } = render(
       <ThemeProvider theme={createTheme()}>
         <JobFiltersBar filters={{ experience: [], clearance: '' }} facets={MOCK_FACETS} onUpdateFilters={vi.fn()} onClearFilters={vi.fn()} />
       </ThemeProvider>
     );
-    expect(screen.getByText('Posted or updated')).toBeInTheDocument();
+    expect(screen.getByText('Posted')).toBeInTheDocument();
     expect(screen.queryByText(/date posted/i)).toBeNull();
     unmount();
 
@@ -323,7 +323,7 @@ describe('Experience & Security clearance attribute filters', () => {
         <JobFiltersBar filters={{ experience: [], clearance: '', postedWithin: '1d' }} facets={MOCK_FACETS} onUpdateFilters={vi.fn()} onClearFilters={vi.fn()} />
       </ThemeProvider>
     );
-    expect(screen.getByText('Posted or updated: past 24h')).toBeInTheDocument();
+    expect(screen.getByText('Posted: past 24h')).toBeInTheDocument();
     active.unmount();
 
     const originalMatchMedia = window.matchMedia;
@@ -344,7 +344,7 @@ describe('Experience & Security clearance attribute filters', () => {
         </ThemeProvider>
       );
       fireEvent.click(screen.getByRole('button', { name: /open filter options/i }));
-      expect(screen.getByLabelText('Posted or updated')).toBeInTheDocument();
+      expect(screen.getByLabelText('Posted')).toBeInTheDocument();
       expect(screen.queryByText(/date posted/i)).toBeNull();
     } finally {
       window.matchMedia = originalMatchMedia;
