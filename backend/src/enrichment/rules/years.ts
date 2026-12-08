@@ -59,7 +59,7 @@ const PRE_AGE_RE =
   /\bage(?:\s+(?:of|requirement|limit|minimum))?\s*:?\s*(?:at\s+least\s+|minimum\s+(?:of\s+)?)?$/i;
 
 const REQ_HEADING_RE =
-  /^required\s*:?$|requirements|qualifications|what you(?:'ll| will)? (?:need|bring)|you (?:have|bring)|about you|must have|minimum|basic|who you are|what we(?:'re| are) looking for|what we look for|what we require|ideally you(?:'d| would) have/i;
+  /^required(?:\s+(?:skills?|experience|background|qualifications?))?\s*:?$|requirements|qualifications|what you(?:'ll| will)? (?:need|bring)|you (?:have|bring)|about you|must have|minimum|basic|who you are|what we(?:'re| are) looking for|what we look for|what we require|ideally you(?:'d| would) have/i;
 const PREF_HEADING_RE =
   /preferred\s+(?:qualifications?|skills?|requirements?|experience|background)|^(?:strongly\s+|highly\s+)?preferred\s*:?$|nice to haves?|nice-to-haves?|would be nice to have|good-to-haves?|bonus\s*(?:points|qualifications?|skills?)?:?$|what will set you apart|desired\s+(?:qualifications?|skills?|experience|background)|\b(?:is a plus|added plus|pluses)\s*:?$/i;
 const OTHER_HEADING_RE =
@@ -70,7 +70,7 @@ const EXP_CUE_RE =
 const DEGREE_CUE_RE = /\b(?:BS|MS|B\.?S\.?|M\.?S\.?|bachelor'?s?|master'?s?|degree|PhD)\b/i;
 
 const MONEY_LINE_RE =
-  /[$€£]\s?\d|per (?:year|annum)|salary|compensation|pay range|(?:annual|signing|sign-on|target|performance|cash|quarterly)\s+bonus|bonus\s+(?:eligib|plan|structure|target|program|potential|opportunit)|\d\s*%\s+bonus|bonus\s+of\s+\d|equity|401k|pto|vacation|parental/i;
+  /[$€£]\s?\d|per (?:year|annum)|salary|compensation|pay range|\bbonus(?!\s*(?:points?|qualifications?|skills?|if\b|for\b))|equity|401k|pto|vacation|parental/i;
 const BLURB_LINE_RE =
   /founded|\b(?:our|company|rich)\s+history\b|building on (?:more than )?\d|we(?:'ve| have)|our (?:company|team|customers)|has (?:been|provided|powered)|since \d{4}|anniversary/i;
 const CANDIDATE_PRONOUN_RE = /\b(?:you|your|candidate|applicant)\b/i;

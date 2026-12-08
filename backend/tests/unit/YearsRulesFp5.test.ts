@@ -7,6 +7,10 @@
 import { extractAttributesByRules } from '../../src/enrichment/rules';
 import { ATTRS_MODEL_VERSION, ATTRS_RULES_VERSION } from '../../src/enrichment/version';
 
+/**
+ * @summary Minimum years the rules extract from a description (title fixed)
+ * @tags test-helper, FP5
+ */
 function years(descriptionPlain: string): number | null {
   return extractAttributesByRules({ id: 'x', title: 'Engineer', descriptionPlain }).experienceMinYears;
 }
@@ -21,12 +25,23 @@ describe('FP5 years rules', () => {
   });
 
   it.each([
+    'Yearly bonus. 9 year cliff',
+    'Discretionary bonus and RSUs. Stock vests over 4 years.',
+    'Retention bonus paid over 3 years',
     'Base salary plus annual bonus; 3 years vesting',
     'Bonus eligible, 2 year cliff',
-    '10% bonus target after 1 year',
     'Signing bonus paid over 2 years',
-  ])('still skips the pay line "%s"', (payLine) => {
-    expect(years(`Requirements\n- 4+ years of backend experience\nCompensation\n${payLine}`)).toBe(4);
+  ])('a pay line with "bonus" outside a Compensation heading is still skipped: "%s"', (payLine) => {
+    expect(years(`Requirements\n- 4+ years of backend experience\nWhat we offer\n${payLine}`)).toBe(4);
+  });
+
+  it('a pay-bonus line under requirements keeps high confidence with no years', () => {
+    const out = extractAttributesByRules({ id: 'x', title: 'Engineer', descriptionPlain: 'Requirements\n- Strong SQL\n- Relocation bonus paid over 2 years' });
+    expect(out).toMatchObject({ experienceMinYears: null, confidence: 'high' });
+  });
+
+  it.each(['REQUIRED SKILLS', 'Required Experience:'])('"%s" heading also opens a required section', (heading) => {
+    expect(years(`About us\nWe help executives.\n${heading}\n- 5+ years in data engineering`)).toBe(5);
   });
 
   it('bumps only the rules version', () => {
