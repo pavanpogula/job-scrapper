@@ -16,6 +16,7 @@ import {
   UsValidatedVerdict,
   UsValidationInput,
   UsVerdict,
+  stripPromptLabel,
   validateUsAnswer,
 } from './validate';
 
@@ -62,7 +63,8 @@ export interface UsModelStepOutput {
 const VALID_VERDICT_SET: ReadonlySet<string> = new Set(US_VERDICTS);
 
 /**
- * @summary Classifies why a model response was downgraded by validateUsAnswer without re-implementing validation rules
+ * @summary Classifies why a model response was downgraded by validateUsAnswer without re-implementing validation rules (prompt label stripped first, FP4)
+ * @tags enrichment, us-eligibility, validator, FP4
  */
 export function classifyDowngradeReason(
   input: UsValidationInput,
@@ -71,10 +73,11 @@ export function classifyDowngradeReason(
   if (answer.evidence === null || answer.evidence.trim().length === 0) {
     return 'evidence_missing';
   }
+  const evidence = stripPromptLabel(answer.evidence);
   const haystack = normalizeForMatch(
     `${input.title}\n${input.locationName ?? ''}\n${input.descriptionPlain}`
   );
-  const normalized = normalizeForMatch(answer.evidence);
+  const normalized = normalizeForMatch(evidence);
   if (!haystack.includes(normalized)) {
     return 'not_verbatim';
   }

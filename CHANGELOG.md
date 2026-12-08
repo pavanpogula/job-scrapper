@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Changes: desktop pill and mobile select read "Posted or updated" (active pill "Posted or updated: past 24h" etc.); `postedWithin` semantics and the API are unchanged; known issue #69 records the `publishedAt` sort mismatch.
   - Guards & docs: `attributeFilters.test.tsx` (desktop and mobile label); `frontend/docs/frontend-ui.md`.
 
+- **fix(enrichment): US validator strips prompt labels and ignores time-zone phrases as US cues (`FP4`)**
+  - Root cause: the model often quotes `Location: …` (a label our prompt adds), so the verbatim check rejected true answers; and "U.S. Eastern time zone hours" passed the `us` cue test although it is a working-hours rule, not a location.
+  - Changes: `stripPromptLabel` (`Job title:` / `Location:`) before the verbatim match and in `classifyDowngradeReason`; `stripTimeZonePhrases` before the `us` cue test, so a time-zone-only quote is downgraded with `no_us_cue`; `ET`/`CT`/`MT`/`PT` count only directly before "time"/"hours" or after a clock time, so state codes ("Stamford, CT") are kept; `Workplace:` is not stripped (its value is not in the validation text).
+  - Guards & docs: new `UsValidatorGuards.test.ts`; known issue #68 (answers stored before this fix).
+
 - **fix(enrichment): reuse enrichment answers when the input did not change and never replace model answers by low rules results (`BF-032`, `FP2`)**
   - Root cause: `enrich:jobs` / `enrich:us` re-pick on any `contentHash` change (place parser, salary), so a rules-only run overwrote accepted model answers and a model run paid again for unchanged text.
   - Changes: additive `Job.attrsInputHash` / `Job.usInputHash`; `attrsInputHash` / `usInputHash` helpers; carry-forward writers (`carryAttributes`, `carryUsEligibility`) that move only the desc hash; `keepStoredModelAnswers` before the model step and per-row kept `attrsModelVersion`; `ATTRS_RULES_VERSION` / `ATTRS_MODEL_VERSION`; `US_MODEL_VERSION` (part of `usInputHash`, with the workplace type); model-tried-and-rejected rows keep their tried marker; `carried` (rows actually updated) / `modelKept` in reports; one-off `npm run enrich:input-hash [-- --dry-run --max-rows=N]` for rows the model answered or tried (production-affecting, owner only).
