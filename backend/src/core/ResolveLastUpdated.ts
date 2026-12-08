@@ -15,6 +15,7 @@ export interface PrevJobState {
     country?: string | null;
     region?: string | null;
     city?: string | null;
+    postalAddress?: unknown;
 }
 
 export interface NextJobInput {
@@ -35,10 +36,12 @@ export interface LastUpdatedResolution {
 
 /**
  * Extracts _normVersion from a job metadata payload if present.
+ * @summary Reads metadata._normVersion; shared by rule 6 and the scraper's catch-up check (BF-031)
+ * @tags Freshness, Normalizer, BF-031
  * @param metadata Raw metadata object
  * @returns _normVersion value or undefined
  */
-function extractNormVersion(metadata: unknown): unknown {
+export function extractNormVersion(metadata: unknown): unknown {
     if (metadata && typeof metadata === 'object' && !Array.isArray(metadata)) {
         return (metadata as Record<string, unknown>)._normVersion;
     }
@@ -81,7 +84,8 @@ function parseValidDate(d: unknown): Date | null {
  *    - Never move lastUpdatedAt backwards: final = max(stored, computed) when stored exists
  * 6. Normalizer version bump (_normVersion differs): keep stored values
  * 7. Place-only change (BF-031): the hash changed only because our parsed country/region/city changed
- *    (next.placeOnlyChange) -> keep stored values; if stored is null, initialise per rule 1
+ *    (next.placeOnlyChange) -> keep stored values unless the source reports a newer update time;
+ *    if stored is null, initialise per rule 1
  *
  * @param prev Existing job record from database, or null/undefined for new jobs
  * @param next Scraped job data to be stored
@@ -144,6 +148,11 @@ export function resolveLastUpdated(
     // Rule 7 (BF-031): only our own place parsing changed, not the posting
     if (next.placeOnlyChange) {
         if (storedDate) {
+            // A newer update time from the source itself still wins (as in rule 2)
+            const sourceDate = parseValidDate(next.updatedAt);
+            if (sourceDate && sourceDate.getTime() > storedDate.getTime()) {
+                return { lastUpdatedAt: sourceDate, lastUpdatedSource: 'ashby' };
+            }
             return { lastUpdatedAt: storedDate, lastUpdatedSource: storedSource };
         }
         return resolveLastUpdated(null, next, now);

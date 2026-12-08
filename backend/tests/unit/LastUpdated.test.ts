@@ -410,6 +410,17 @@ describe('resolveLastUpdated', () => {
       expect(result.lastUpdatedSource).toBe('detected');
     });
 
+    it('uses a newer source update time over the stored date (source ashby)', () => {
+      const sourceDate = new Date('2026-10-20T00:00:00.000Z');
+      const result = resolveLastUpdated(
+        prev,
+        { contentHash: 'hash-new-parser', updatedAt: sourceDate, metadata: { _source: 'rest' }, placeOnlyChange: true },
+        baseNow
+      );
+      expect(result.lastUpdatedAt).toEqual(sourceDate);
+      expect(result.lastUpdatedSource).toBe('ashby');
+    });
+
     it('ignores placeOnlyChange when the hash did not change', () => {
       const result = resolveLastUpdated(
         prev,

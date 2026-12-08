@@ -2453,7 +2453,7 @@
     "functions": [
       {
         "name": "extractNormVersion()",
-        "desc": "Extracts _normVersion from a job metadata payload if present."
+        "desc": "Reads metadata._normVersion; shared by rule 6 and the scraper's catch-up check (BF-031)"
       },
       {
         "name": "parseValidDate()",
@@ -2498,12 +2498,12 @@
         "desc": "Computes 32-character MD5 content hash over explicit fields after sanitization"
       },
       {
-        "name": "isPlaceOnlyChange()",
-        "desc": "True when a stored job's contentHash differs only because our parsed country/region/city changed (BF-031)"
+        "name": "placeInputsKey()",
+        "desc": "Stable key over the structured place inputs that are not hashed (Ashby postal address, Greenhouse offices, Lever country)"
       },
       {
-        "name": "normVersionOf()",
-        "desc": "Reads _normVersion from a metadata payload, or undefined when absent"
+        "name": "isPlaceOnlyChange()",
+        "desc": "True when a stored job's contentHash differs only because our parsed country/region/city changed and every unhashed structured place input is unchanged"
       },
       {
         "name": "needsExistingRowUpdate()",

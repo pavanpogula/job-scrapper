@@ -18,7 +18,7 @@ import {
 import { toIsoCountry } from '../lib/Country';
 import { ErrorTracker, ErrorReportDocument } from '../lib/ErrorTracker';
 import { publishCacheGeneration, recordScrapeFinished } from '../cache/Publisher';
-import { resolveLastUpdated, PrevJobState } from './ResolveLastUpdated';
+import { resolveLastUpdated, PrevJobState, extractNormVersion } from './ResolveLastUpdated';
 import { AtsClient, BoardRef, NormalizedJob } from '../lib/ats/AtsClient';
 import { AtsSource, DbAts, parseAtsSources, toAtsSource, ATS_SOURCES } from '../lib/ats/source';
 import { DEFAULT_CLIENT_SOURCES, createAtsClient } from '../lib/ats/registry';
@@ -129,13 +129,34 @@ export function computeJobContentHash(fields: ContentHashFields): string {
 }
 
 /**
- * @summary True when a stored job's contentHash differs only because our parsed country/region/city changed (BF-031)
+ * @summary Stable key over the structured place inputs that are not hashed (Ashby postal address, Greenhouse offices, Lever country)
+ * @tags Freshness, Place, BF-031
+ */
+export function placeInputsKey(postalAddress: unknown, metadata: unknown): string {
+    const isPlainObject = (v: unknown): v is Record<string, unknown> =>
+        typeof v === 'object' && v !== null && !Array.isArray(v);
+    // Prisma.DbNull / JsonNull are class instances, not plain JSON objects
+    const postal = isPlainObject(postalAddress) && Object.getPrototypeOf(postalAddress) === Object.prototype ? postalAddress : null;
+    const meta = isPlainObject(metadata) ? metadata : {};
+    return stableStringify({
+        postal,
+        offices: meta.offices ?? null,
+        country: meta.country ?? null
+    });
+}
+
+/**
+ * @summary True when a stored job's contentHash differs only because our parsed country/region/city changed and every unhashed structured place input is unchanged
+ * @tags Freshness, Place, BF-031
  */
 export function isPlaceOnlyChange(
-    prev: Pick<PrevJobState, 'contentHash' | 'country' | 'region' | 'city'> | null | undefined,
-    next: { contentHash: string; hashInput?: ContentHashFields }
+    prev: (Pick<PrevJobState, 'contentHash' | 'country' | 'region' | 'city' | 'metadata'> & { postalAddress?: unknown }) | null | undefined,
+    next: { contentHash: string; hashInput?: ContentHashFields; postalAddress?: unknown; metadata?: unknown }
 ): boolean {
     if (!prev || !next.hashInput || prev.contentHash === next.contentHash) {
+        return false;
+    }
+    if (placeInputsKey(prev.postalAddress, prev.metadata) !== placeInputsKey(next.postalAddress, next.metadata)) {
         return false;
     }
     const withStoredPlace = computeJobContentHash({
@@ -148,23 +169,14 @@ export function isPlaceOnlyChange(
 }
 
 /**
- * @summary Reads _normVersion from a metadata payload, or undefined when absent
- */
-function normVersionOf(metadata: unknown): unknown {
-    if (metadata && typeof metadata === 'object' && !Array.isArray(metadata)) {
-        return (metadata as Record<string, unknown>)._normVersion;
-    }
-    return undefined;
-}
-
-/**
  * @summary Decides whether an existing row must be rewritten: hash changed, reactivated, or stored on an older normalizer version (B7 catch-up, BF-031)
+ * @tags Freshness, Normalizer, BF-031
  */
 export function needsExistingRowUpdate(
     prev: { contentHash: string; active: boolean; metadata?: unknown },
     next: { contentHash: string; metadata?: unknown }
 ): boolean {
-    return prev.contentHash !== next.contentHash || !prev.active || normVersionOf(prev.metadata) !== normVersionOf(next.metadata);
+    return prev.contentHash !== next.contentHash || !prev.active || extractNormVersion(prev.metadata) !== extractNormVersion(next.metadata);
 }
 
 export interface ProcessedJob {
@@ -506,9 +518,9 @@ export class AshbyScraper {
 
                 if (typeof findManyFn === 'function' && typeof createManyFn === 'function') {
                     // Fast bulk path: 1 SELECT + 1 INSERT (createMany) for new jobs, only upserting changed existing jobs
-                    const existingRows: { ashbyId: string; contentHash: string; active: boolean; lastUpdatedAt: Date | null; lastUpdatedSource: string | null; metadata?: any; country?: string | null; region?: string | null; city?: string | null }[] = await findManyFn({
+                    const existingRows: { ashbyId: string; contentHash: string; active: boolean; lastUpdatedAt: Date | null; lastUpdatedSource: string | null; metadata?: any; country?: string | null; region?: string | null; city?: string | null; postalAddress?: unknown }[] = await findManyFn({
                         where: { ashbyId: { in: batch.map(j => j.ashbyId) } },
-                        select: { ashbyId: true, contentHash: true, active: true, lastUpdatedAt: true, lastUpdatedSource: true, metadata: true, country: true, region: true, city: true }
+                        select: { ashbyId: true, contentHash: true, active: true, lastUpdatedAt: true, lastUpdatedSource: true, metadata: true, country: true, region: true, city: true, postalAddress: true }
                     });
                     const existingMap = new Map(existingRows.map(r => [r.ashbyId, r]));
 
@@ -589,7 +601,7 @@ export class AshbyScraper {
                         if (typeof findUniqueFn === 'function') {
                             existing = await findUniqueFn({
                                 where: { ashbyId: job.ashbyId },
-                                select: { ashbyId: true, contentHash: true, active: true, lastUpdatedAt: true, lastUpdatedSource: true, metadata: true, country: true, region: true, city: true }
+                                select: { ashbyId: true, contentHash: true, active: true, lastUpdatedAt: true, lastUpdatedSource: true, metadata: true, country: true, region: true, city: true, postalAddress: true }
                             });
                         }
                         if (job.fetchMode === 'fallback' && existing && existing.metadata?._source === 'rest') {
@@ -622,7 +634,7 @@ export class AshbyScraper {
                         if (typeof findUniqueFn === 'function') {
                             existing = await findUniqueFn({
                                 where: { ashbyId: job.ashbyId },
-                                select: { ashbyId: true, contentHash: true, active: true, lastUpdatedAt: true, lastUpdatedSource: true, metadata: true, country: true, region: true, city: true }
+                                select: { ashbyId: true, contentHash: true, active: true, lastUpdatedAt: true, lastUpdatedSource: true, metadata: true, country: true, region: true, city: true, postalAddress: true }
                             });
                         }
                         if (job.fetchMode === 'fallback' && existing && existing.metadata?._source === 'rest') {

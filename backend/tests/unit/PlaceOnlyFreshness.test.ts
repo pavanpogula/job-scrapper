@@ -4,7 +4,7 @@
  * @tags Unit Test, Freshness, LastUpdated, Scraper, BF-031
  */
 
-import { computeJobContentHash, isPlaceOnlyChange, needsExistingRowUpdate } from '../../src/core/Scraper';
+import { computeJobContentHash, isPlaceOnlyChange, needsExistingRowUpdate, placeInputsKey } from '../../src/core/Scraper';
 
 const fields = {
   title: 'Software Engineer',
@@ -42,6 +42,28 @@ describe('isPlaceOnlyChange (BF-031)', () => {
     expect(isPlaceOnlyChange(prev, { contentHash: prev.contentHash, hashInput })).toBe(false);
     expect(isPlaceOnlyChange(null, { contentHash: 'x', hashInput })).toBe(false);
     expect(isPlaceOnlyChange(prev, { contentHash: 'x' })).toBe(false);
+  });
+
+  it('is false when a structured place input the hash does not cover changed (employer edit)', () => {
+    const hashInput = { ...fields, country: 'CA', region: null, city: null };
+    const contentHash = computeJobContentHash(hashInput);
+    const prevWithPostal = { ...prev, postalAddress: { addressCountry: 'US' }, metadata: { _source: 'rest' } };
+    // Ashby structured address moved US -> CA
+    expect(isPlaceOnlyChange(prevWithPostal, { contentHash, hashInput, postalAddress: { addressCountry: 'CA' }, metadata: { _source: 'rest' } })).toBe(false);
+    // Greenhouse offices changed
+    const ghPrev = { ...prev, postalAddress: null, metadata: { offices: [{ name: 'New York' }] } };
+    expect(isPlaceOnlyChange(ghPrev, { contentHash, hashInput, postalAddress: null, metadata: { offices: [{ name: 'Toronto' }] } })).toBe(false);
+    // Lever explicit country changed
+    const lvPrev = { ...prev, postalAddress: null, metadata: { country: 'US' } };
+    expect(isPlaceOnlyChange(lvPrev, { contentHash, hashInput, postalAddress: null, metadata: { country: 'CA' } })).toBe(false);
+    // Same structured inputs (key order differs after a jsonb round trip) -> still place-only
+    const same = { ...prev, postalAddress: { addressRegion: 'ON', addressCountry: 'CA' }, metadata: { offices: [{ name: 'Toronto', id: 1 }] } };
+    expect(isPlaceOnlyChange(same, { contentHash, hashInput, postalAddress: { addressCountry: 'CA', addressRegion: 'ON' }, metadata: { offices: [{ id: 1, name: 'Toronto' }] } })).toBe(true);
+  });
+
+  it('placeInputsKey treats null, undefined and a Prisma DbNull-like object alike', () => {
+    expect(placeInputsKey(null, undefined)).toBe(placeInputsKey(undefined, {}));
+    expect(placeInputsKey({ addressCountry: 'US' }, null)).not.toBe(placeInputsKey(null, null));
   });
 
   it('treats a missing stored place as null', () => {

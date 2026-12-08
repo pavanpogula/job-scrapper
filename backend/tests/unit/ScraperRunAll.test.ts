@@ -735,7 +735,9 @@ describe('AshbyScraper runAll() Harness (P1-T03)', () => {
         });
 
         // 1. Old parser: no country for this location
-        const spy = jest.spyOn(place, 'resolveJobPlace').mockImplementation(() => ({
+        const spy = jest.spyOn(place, 'resolveJobPlace');
+        try {
+        spy.mockImplementation(() => ({
             postal: null, country: null, region: null, city: null, scope: null
         }));
         (fetchAshbyBoardWithFallback as jest.Mock).mockResolvedValueOnce(board(posting()));
@@ -779,7 +781,9 @@ describe('AshbyScraper runAll() Harness (P1-T03)', () => {
         expect(moved.lastUpdatedSource).toBe('detected');
         expect(moved.lastUpdatedAt.getTime()).toBeGreaterThan(editedAt.getTime());
 
-        spy.mockRestore();
+        } finally {
+            spy.mockRestore();
+        }
         expect(place.resolveJobPlace).toBe(realResolve);
     });
 });
