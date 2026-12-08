@@ -710,4 +710,80 @@ describe('AshbyScraper runAll() Harness (P1-T03)', () => {
         expect(jobGraphQLOnly.lastUpdatedSource).toBe('firstSeen');
         expect(jobGraphQLOnly.lastUpdatedAt).toBeInstanceOf(Date);
     });
+
+    test('BF-031: a change in our own place parsing keeps lastUpdatedAt; real edits still bump it', async () => {
+        const place = require('../../src/lib/ats/place');
+        const realResolve = place.resolveJobPlace;
+        const scraper = new AshbyScraper();
+        const testCompany = 'place-only-corp';
+        statefulPrisma._data.companies.set(testCompany, { slug: testCompany, status: 'ACTIVE' });
+        const pubDateStr = '2026-09-01T00:00:00.000Z';
+        const posting = (overrides: Record<string, unknown> = {}) => ({
+            id: 'place-only-job',
+            title: 'Software Engineer',
+            department: 'Engineering',
+            location: 'SF | NYC',
+            employmentType: 'FullTime',
+            applyUrl: 'https://jobs.ashbyhq.com/place-only-corp/place-only-job',
+            isRemote: false,
+            publishedAt: pubDateStr,
+            descriptionPlain: 'Build things',
+            ...overrides
+        });
+        const board = (job: Record<string, unknown>) => ({
+            slug: testCompany, jobs: [job], source: 'rest', rateLimited: false, notFound: false, validationIssues: []
+        });
+
+        // 1. Old parser: no country for this location
+        const spy = jest.spyOn(place, 'resolveJobPlace');
+        try {
+        spy.mockImplementation(() => ({
+            postal: null, country: null, region: null, city: null, scope: null
+        }));
+        (fetchAshbyBoardWithFallback as jest.Mock).mockResolvedValueOnce(board(posting()));
+        await scraper.runAll({ slugs: [testCompany], concurrency: 1, saveTelemetry: false, skipPublish: true });
+        const created = statefulPrisma._data.jobs.get('place-only-job');
+        expect(created.country).toBeNull();
+        expect(created.lastUpdatedSource).toBe('published');
+
+        // 2. New parser resolves US: country and hash are stored, the date is kept
+        spy.mockImplementation(() => ({
+            postal: { addressCountry: 'US' }, country: 'US', region: null, city: null, scope: 'country'
+        }));
+        (fetchAshbyBoardWithFallback as jest.Mock).mockResolvedValueOnce(board(posting()));
+        await scraper.runAll({ slugs: [testCompany], concurrency: 1, saveTelemetry: false, skipPublish: true });
+        const reparsed = statefulPrisma._data.jobs.get('place-only-job');
+        expect(reparsed.country).toBe('US');
+        expect(reparsed.contentHash).not.toBe(created.contentHash);
+        expect(reparsed.lastUpdatedAt).toEqual(new Date(pubDateStr));
+        expect(reparsed.lastUpdatedSource).toBe('published');
+
+        // 3. Employer edits the description: bumped to detected
+        (fetchAshbyBoardWithFallback as jest.Mock).mockResolvedValueOnce(board(posting({ descriptionPlain: 'Build more things' })));
+        await scraper.runAll({ slugs: [testCompany], concurrency: 1, saveTelemetry: false, skipPublish: true });
+        const edited = statefulPrisma._data.jobs.get('place-only-job');
+        expect(edited.lastUpdatedSource).toBe('detected');
+        expect(edited.lastUpdatedAt.getTime()).toBeGreaterThan(new Date(pubDateStr).getTime());
+        const editedAt = edited.lastUpdatedAt;
+
+        // 4. Employer edits the location text (place changes with it): bumped again, not treated as place-only
+        spy.mockImplementation(() => ({
+            postal: { addressCountry: 'US', addressRegion: 'TX', addressLocality: 'Austin' },
+            country: 'US', region: 'TX', city: 'Austin', scope: 'country'
+        }));
+        (fetchAshbyBoardWithFallback as jest.Mock).mockResolvedValueOnce(
+            board(posting({ descriptionPlain: 'Build more things', location: 'Austin, TX' }))
+        );
+        await new Promise((r) => setTimeout(r, 5));
+        await scraper.runAll({ slugs: [testCompany], concurrency: 1, saveTelemetry: false, skipPublish: true });
+        const moved = statefulPrisma._data.jobs.get('place-only-job');
+        expect(moved.city).toBe('Austin');
+        expect(moved.lastUpdatedSource).toBe('detected');
+        expect(moved.lastUpdatedAt.getTime()).toBeGreaterThan(editedAt.getTime());
+
+        } finally {
+            spy.mockRestore();
+        }
+        expect(place.resolveJobPlace).toBe(realResolve);
+    });
 });

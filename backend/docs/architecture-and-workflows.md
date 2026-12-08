@@ -200,7 +200,8 @@ sequenceDiagram
   and stops starting new Lever boards after `leverDeadlineMs` (default 11 minutes, recording `bySource.lever.skippedByDeadline`) so workers finish before CI/cluster watchdogs.
   `Scraper.ts` dispatches by company `source`, filters DB queries by enabled sources, and keys all job deactivation, empty-board checks,
   and DB lookups by `NormalizedJob.legacyKey` (`ashbyId`, e.g. `greenhouse:<id>`, `lever:<uuid>`).
-  `resolveLastUpdated` includes the `_normVersion` rule so bumping `metadata._normVersion` in a normalizer updates stored rows without marking every job's `lastUpdatedAt` as newly `'detected'`.
+  `resolveLastUpdated` includes the `_normVersion` rule so bumping `metadata._normVersion` in a normalizer updates stored rows without marking every job's `lastUpdatedAt` as newly `'detected'`; rows whose stored `_normVersion` differs from the scraped one are rewritten once even when the hash is unchanged (`needsExistingRowUpdate`), so the version catches up and the next real edit is detected (BF-031).
+  Rule 7 (BF-031): when the hash changed only because our parsed `country`/`region`/`city` changed (`isPlaceOnlyChange` re-hashes the new fields with the stored place and compares to the stored hash), the stored `lastUpdatedAt`/`lastUpdatedSource` are kept while the new place and hash are written.
   `ErrorTracker` records optional `source` on events and `summary.bySource[source]` counters (merged across workers by `mergeReports`), while keeping Ashby telemetry message strings byte-identical.
 - **Concurrency:** `CONCURRENCY_LIMIT = 15` (`src/core/Scraper.ts`), overridable via `runAll({ concurrency })`. Uses the
   adaptive `createLimiter()` (`src/lib/Concurrency.ts`): `onRateLimit()` halves concurrency (floor `minConcurrency = 2`)

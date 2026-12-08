@@ -366,4 +366,84 @@ describe('resolveLastUpdated', () => {
       expect(result.lastUpdatedSource).toBe('published');
     });
   });
+
+  describe('Rule 7: place-only change from our own parser (BF-031)', () => {
+    const storedDate = new Date('2026-09-01T00:00:00.000Z');
+    const prev: PrevJobState = {
+      active: true,
+      contentHash: 'hash-old-parser',
+      lastUpdatedAt: storedDate,
+      lastUpdatedSource: 'published',
+      metadata: { _source: 'rest' },
+    };
+
+    it('keeps the stored lastUpdatedAt and source when only our parsed place changed', () => {
+      const next: NextJobInput = {
+        contentHash: 'hash-new-parser',
+        publishedAt: storedDate,
+        metadata: { _source: 'rest' },
+        placeOnlyChange: true,
+      };
+      const result = resolveLastUpdated(prev, next, baseNow);
+      expect(result.lastUpdatedAt).toEqual(storedDate);
+      expect(result.lastUpdatedSource).toBe('published');
+    });
+
+    it('initialises per rule 1 when the stored date is null', () => {
+      const pub = new Date('2026-08-01T00:00:00.000Z');
+      const result = resolveLastUpdated(
+        { ...prev, lastUpdatedAt: null, lastUpdatedSource: null },
+        { contentHash: 'hash-new-parser', publishedAt: pub, placeOnlyChange: true },
+        baseNow
+      );
+      expect(result.lastUpdatedAt).toEqual(pub);
+      expect(result.lastUpdatedSource).toBe('published');
+    });
+
+    it('still bumps to detected when the hash changed and placeOnlyChange is false', () => {
+      const result = resolveLastUpdated(
+        prev,
+        { contentHash: 'hash-employer-edit', publishedAt: storedDate, metadata: { _source: 'rest' }, placeOnlyChange: false },
+        baseNow
+      );
+      expect(result.lastUpdatedAt).toEqual(baseNow);
+      expect(result.lastUpdatedSource).toBe('detected');
+    });
+
+    it('uses a newer source update time over the stored date (source ashby)', () => {
+      const sourceDate = new Date('2026-10-20T00:00:00.000Z');
+      const result = resolveLastUpdated(
+        prev,
+        { contentHash: 'hash-new-parser', updatedAt: sourceDate, metadata: { _source: 'rest' }, placeOnlyChange: true },
+        baseNow
+      );
+      expect(result.lastUpdatedAt).toEqual(sourceDate);
+      expect(result.lastUpdatedSource).toBe('ashby');
+    });
+
+    it('ignores placeOnlyChange when the hash did not change', () => {
+      const result = resolveLastUpdated(
+        prev,
+        { contentHash: 'hash-old-parser', placeOnlyChange: true, metadata: { _source: 'rest' } },
+        baseNow
+      );
+      expect(result.lastUpdatedAt).toEqual(storedDate);
+    });
+  });
+
+  describe('B7: a real edit after the row caught up to the new _normVersion (BF-031)', () => {
+    it('bumps to detected once stored and scraped versions match', () => {
+      const storedDate = new Date('2026-10-01T00:00:00.000Z');
+      const prev: PrevJobState = {
+        active: true,
+        contentHash: 'h-old',
+        lastUpdatedAt: storedDate,
+        lastUpdatedSource: 'published',
+        metadata: { _normVersion: 3 },
+      };
+      const result = resolveLastUpdated(prev, { contentHash: 'h-employer-edited', metadata: { _normVersion: 3 } }, baseNow);
+      expect(result.lastUpdatedAt).toEqual(baseNow);
+      expect(result.lastUpdatedSource).toBe('detected');
+    });
+  });
 });
