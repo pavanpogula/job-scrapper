@@ -49,6 +49,43 @@ const BOILERPLATE_EVIDENCE_RE =
 /**
  * @summary Returns true when locationName is missing or a generic non-geographic label such as Remote or Hybrid
  */
+/** Labels `buildUsUserPrompt` puts before the title, location and workplace lines. */
+const PROMPT_LABEL_RE = /^\s*(?:job\s+title|location|workplace)\s*:\s*/i;
+
+const TZ_ZONE = '(?:eastern|central|mountain|pacific)';
+const TZ_US = '(?:U\\.S\\.?|USA?|United\\s+States)';
+const TIME_ZONE_RES: RegExp[] = [
+  // "U.S. Eastern time zone(s)", "Pacific Standard Time", "Central time"
+  new RegExp(`(?:${TZ_US}\\s+)?${TZ_ZONE}(?:\\s+(?:standard|daylight))?\\s+time(?:\\s*zones?)?`, 'gi'),
+  // "US time zone(s)", "U.S. business hours"
+  new RegExp(`${TZ_US}\\s+(?:time\\s*zones?|business\\s+hours|working\\s+hours|hours)`, 'gi'),
+  // EST / EDT / CST / CDT / MST / MDT / PST / PDT
+  /\b[ECMP][SD]T\b/g,
+  // ET / CT / MT / PT only next to "time" or "hours"
+  /\b[ECMP]T\b(?=[^.\n]{0,20}\b(?:time|hours)\b)/gi,
+  /(?<=\b(?:time|hours)\b[^.\n]{0,20})\b[ECMP]T\b/gi,
+];
+
+/**
+ * @summary Removes a leading prompt label (`Job title:`, `Location:`, `Workplace:`) the model may copy into its quote (FP4)
+ * @tags enrichment, us-eligibility, validator, FP4
+ */
+export function stripPromptLabel(evidence: string): string {
+  return evidence.replace(PROMPT_LABEL_RE, '');
+}
+
+/**
+ * @summary Removes US time-zone phrases so a working-hours requirement is not read as a US location cue (FP4)
+ * @tags enrichment, us-eligibility, validator, FP4
+ */
+export function stripTimeZonePhrases(text: string): string {
+  let out = text;
+  for (const re of TIME_ZONE_RES) {
+    out = out.replace(re, ' ');
+  }
+  return out === text ? text : out.replace(/\s+/g, ' ').trim();
+}
+
 export function isGenericLocation(locationName?: string | null): boolean {
   if (!locationName || locationName.trim().length === 0) {
     return true;
@@ -89,7 +126,7 @@ function matchesNormalizedPosting(haystack: string, rawEvidence: string): boolea
 }
 
 /**
- * @summary Checks verdict-specific cue requirements on the candidate evidence quote and posting location
+ * @summary Checks verdict-specific cue requirements on the candidate evidence quote and posting location; for `us`, time-zone phrases are removed first (FP4)
  */
 function satisfiesVerdictCue(
   verdict: Exclude<UsVerdict, 'unclear'>,
@@ -97,6 +134,7 @@ function satisfiesVerdictCue(
   locationName?: string | null
 ): boolean {
   if (verdict === 'us') {
+    trimmedEvidence = stripTimeZonePhrases(trimmedEvidence);
     if (!isGenericLocation(locationName) && parsePlace(locationName).country !== 'US') {
       return (
         extractUsEligibility({ descriptionPlain: trimmedEvidence }) !== null ||
@@ -121,8 +159,10 @@ function satisfiesVerdictCue(
  */
 export function validateUsAnswer(
   input: UsValidationInput,
-  answer: UsModelAnswer
+  rawAnswer: UsModelAnswer
 ): UsValidatedVerdict {
+  const answer: UsModelAnswer =
+    rawAnswer.evidence === null ? rawAnswer : { ...rawAnswer, evidence: stripPromptLabel(rawAnswer.evidence) };
   const fullText = `${input.title}\n${input.locationName ?? ''}\n${input.descriptionPlain}`;
   const haystack = normalizeForMatch(fullText);
 

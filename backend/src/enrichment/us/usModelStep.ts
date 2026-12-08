@@ -16,6 +16,7 @@ import {
   UsValidatedVerdict,
   UsValidationInput,
   UsVerdict,
+  stripPromptLabel,
   validateUsAnswer,
 } from './validate';
 
@@ -71,10 +72,11 @@ export function classifyDowngradeReason(
   if (answer.evidence === null || answer.evidence.trim().length === 0) {
     return 'evidence_missing';
   }
+  const evidence = stripPromptLabel(answer.evidence);
   const haystack = normalizeForMatch(
     `${input.title}\n${input.locationName ?? ''}\n${input.descriptionPlain}`
   );
-  const normalized = normalizeForMatch(answer.evidence);
+  const normalized = normalizeForMatch(evidence);
   if (!haystack.includes(normalized)) {
     return 'not_verbatim';
   }
