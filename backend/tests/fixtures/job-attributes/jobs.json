@@ -1990,5 +1990,29 @@
     "title": "System Test Engineer",
     "descriptionPlain": "Autonomous vehicles have some of the largest, most complex software ever shipped in a safety-critical environment. Solving that problem is one of the most exciting technical challenges of our lifetime.\n\n Zoox is seeking a highly motivated System Test Engineer to be a technical contributor supporting the System Integration and Validation team. You will be leading the integration and validation of autonomy, robotics, and autonomous behaviors to ensure the product meets safety, customer needs, and milestone readiness. You will be responsible for designing and developing test efforts at the highest level of integration, including feature validation, functional, and regression testing, toward the successful execution and reporting of these efforts.\n\n In this role, you will:\n  Develop test plans and test cases that are abstracted to the highest level of integration\n\n Focus on automating testing utilizing internal Hardware in the Loop (HIL) and Software in the Loop (SIL) assets\n\n Review data, collect metrics, and provide quantitative evidence to report on milestone readiness\n\n Analyze vehicle logs and test data using in-house tools to trace failures for root cause analysis, documentation, and communication\n\n Support the defect management process from recognition to resolution\n\n Qualifications:\n  Bachelor’s or Master’s degree in Computer Science, Aerospace Engineering, Electrical Engineering, or STEM-related field\n\n 3+ years of industry experience in testing complex systems (autonomy, robotics, and autonomous behaviors)\n\n Experience with designing, developing, and executing test methodologies that scale across multiple teams\n\n Strong software development experience with high-level language (e.g. Python, Pytest, REST API), along with version control systems (e.g Git)\n\n Integrated systems troubleshooting experience\n\n Bonus Qualifications:\n  Experience with Hardware in the Loop (HIL) and/or Software in the Loop (SIL)\n\n Experience with issue reporting tools (e.g. Jira, Azure Dev Ops)\n\n Experience with Linux and Unix based systems\n\n  Base Salary Range\n\n  There are three major components to compensation for this position: salary, Amazon Restricted Stock Units (RSUs), and Zoox Stock Appreciation Rights. A sign-on bonus may be offered as part of the compensation package. The listed range applies only to the base salary. Compensation will vary based on geographic location and level. Leveling, as well as positioning within a level, is determined by a range of factors, including, but not limited to, a candidate's relevant years of experience, domain knowledge, and interview performance. The salary range listed in this posting is representative of the range of levels Zoox is considering for this position.\n\n  Zoox also offers a comprehensive package of benefits, including paid time off (e.g. sick leave, vacation, bereavement), unpaid time off, Zoox Stock Appreciation Rights, Amazon RSUs, health insurance, long-term care insurance, long-term and short-term disability insurance, and life insurance.\n\n  About Zoox\n Zoox is developing the first ground-up, fully autonomous vehicle fleet and the supporting ecosystem required to bring this technology to market. Sitting at the intersection of robotics, machine learning, and design, Zoox aims to provide the next generation of mobility-as-a-service in urban environments. We’re looking for top talent that shares our passion and wants to be part of a fast-moving and highly execution-oriented team.\n\n  Follow us on LinkedIn\n\n  Accommodations\n If you need an accommodation to participate in the application or interview process please reach out to accommodations@zoox.com or your assigned recruiter.\n\n   A Final Note:\n  You do not need to match every listed expectation to apply for this position. Here at Zoox, we know that diverse perspectives foster the innovation we need to be successful, and we are committed to building a team that encompasses a variety of backgrounds, experiences, and skills.",
     "fetchedAt": "2026-11-24T10:28:54.272Z"
+  },
+  {
+    "id": "synthetic:fp5-render-bonus-points",
+    "source": "synthetic",
+    "board": "fp5",
+    "title": "Senior Software Engineer, Platform",
+    "descriptionPlain": "About the role\nYou will build the platform that runs our customers' apps.\nWhat you'll need\n6+ years of experience building distributed systems in Go or Rust. Bonus points if you have worked on container orchestration.\nBenefits\nCompetitive salary and equity.",
+    "fetchedAt": "2026-12-08T00:00:00.000Z"
+  },
+  {
+    "id": "synthetic:fp5-chief-required-heading",
+    "source": "synthetic",
+    "board": "fp5",
+    "title": "Senior Data Engineer",
+    "descriptionPlain": "About us\nWe help executives grow.\nREQUIRED\n- 5+ years in data engineering\n- Strong SQL and Python\nNICE TO HAVE\n- dbt experience",
+    "fetchedAt": "2026-12-08T00:00:00.000Z"
+  },
+  {
+    "id": "synthetic:fp5-annual-bonus-pay-line",
+    "source": "synthetic",
+    "board": "fp5",
+    "title": "Backend Engineer",
+    "descriptionPlain": "Requirements\n- 4+ years of backend experience\nCompensation\nBase salary plus annual bonus; equity vests over 4 years",
+    "fetchedAt": "2026-12-08T00:00:00.000Z"
   }
 ]

@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **fix(enrichment): read years next to "Bonus points" and under a bare REQUIRED heading (`FP5`, `BF-026`)**
+  - Root cause: `MONEY_LINE_RE` treated any line with "bonus" as a pay line, so "6+ years … Bonus points if …" was skipped (a years cue sharing the sentence with "bonus points" is still read as preferred, unchanged); `REQ_HEADING_RE` did not accept a bare `REQUIRED` heading, so "- 5+ years in data engineering" under it was not read as required.
+  - Changes: `bonus` still marks a pay line except in "bonus points / qualifications / skills", "bonus if", "bonus for"; bare `REQUIRED` and `Required Skills / Experience / Background / Qualifications` headings; `ATTRS_RULES_VERSION` 2 → 3 (model version unchanged).
+  - Owner steps: after deploy, run one local rules-only backfill: `cd backend && GEMINI_ENABLED=false npm run enrich:jobs -- --all --budget-min=60` (re-reads every active row, about 1.5 GB per 250k rows; stored model answers are kept by BF-032).
+  - Guards & docs: new `YearsRulesFp5.test.ts`; three `synthetic:fp5-*` golden tune rows (holdout P/R ≥ 0.90 unchanged); `JobAttributesBuckets` version test; BF-026 note in `docs/bug-fix-log.md`.
+
 - **fix(ui): label the recency filter "Posted or updated" (`FP6`)**
   - Root cause: the "Date posted" pill and mobile select filter on `lastUpdatedAt` (first seen, posted, or last real change), so an updated older posting matched "Past 24h" under a label that promised the posting date.
   - Changes: desktop pill and mobile select read "Posted or updated" (active pill "Posted or updated: past 24h" etc.); `postedWithin` semantics and the API are unchanged; known issue #69 records the `publishedAt` sort mismatch.
