@@ -7,7 +7,7 @@
 import { execSync } from 'child_process';
 import path from 'path';
 import { PrismaClient } from '@prisma/client';
-import { ATTRS_VERSION } from '../../src/enrichment/version';
+import { ATTRS_MODEL_VERSION, ATTRS_VERSION } from '../../src/enrichment/version';
 import { getDescriptionText } from '../../src/enrichment/text';
 import { pickJobsForEnrichment, countPickable } from '../../src/enrichment/picker';
 import { carryAttributes, writeAttributes } from '../../src/enrichment/writer';
@@ -407,7 +407,7 @@ describeIfDb('BF-027: Job attribute enrichment pass on real PostgreSQL', () => {
     expect(firstWrite).toBe(2);
     const m1First = await prisma.job.findUniqueOrThrow({ where: { id: 'm1' } });
     const m2First = await prisma.job.findUniqueOrThrow({ where: { id: 'm2' } });
-    expect(m1First.attrsModelVersion).toBe(ATTRS_VERSION);
+    expect(m1First.attrsModelVersion).toBe(ATTRS_MODEL_VERSION);
     expect(m2First.attrsModelVersion).toBeNull();
 
     // Rewriting m1 without calling the model resets attrsModelVersion to null
