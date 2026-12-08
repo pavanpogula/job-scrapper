@@ -278,15 +278,15 @@ export const JobFiltersBar: React.FC<JobFiltersBarProps> = ({
       {/* Desktop Filter Pills */}
       {!isMobile && (
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
-          {/* Posted-or-updated pill: postedWithin filters on lastUpdatedAt (first seen, posted or last change) */}
+          {/* Posted-or-updated pill: postedWithin filters on COALESCE(lastUpdatedAt, publishedAt), i.e. first seen, posted, or last detected change */}
           <Chip
             label={
               filters.postedWithin === '1d'
-                ? 'Past 24h'
+                ? 'Posted or updated: past 24h'
                 : filters.postedWithin === '7d'
-                ? 'Past week'
+                ? 'Posted or updated: past week'
                 : filters.postedWithin === '30d'
-                ? 'Past month'
+                ? 'Posted or updated: past month'
                 : 'Posted or updated'
             }
             onClick={(e) => setDateAnchor(e.currentTarget)}

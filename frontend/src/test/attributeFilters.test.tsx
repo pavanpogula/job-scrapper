@@ -318,6 +318,14 @@ describe('Experience & Security clearance attribute filters', () => {
     expect(screen.queryByText(/date posted/i)).toBeNull();
     unmount();
 
+    const active = render(
+      <ThemeProvider theme={createTheme()}>
+        <JobFiltersBar filters={{ experience: [], clearance: '', postedWithin: '1d' }} facets={MOCK_FACETS} onUpdateFilters={vi.fn()} onClearFilters={vi.fn()} />
+      </ThemeProvider>
+    );
+    expect(screen.getByText('Posted or updated: past 24h')).toBeInTheDocument();
+    active.unmount();
+
     const originalMatchMedia = window.matchMedia;
     window.matchMedia = vi.fn((query: string) => ({
       matches: query.includes('max-width'),
@@ -337,6 +345,7 @@ describe('Experience & Security clearance attribute filters', () => {
       );
       fireEvent.click(screen.getByRole('button', { name: /open filter options/i }));
       expect(screen.getByLabelText('Posted or updated')).toBeInTheDocument();
+      expect(screen.queryByText(/date posted/i)).toBeNull();
     } finally {
       window.matchMedia = originalMatchMedia;
     }

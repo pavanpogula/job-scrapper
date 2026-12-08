@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **fix(ui): label the recency filter "Posted or updated" (`FP6`)**
   - Root cause: the "Date posted" pill and mobile select filter on `lastUpdatedAt` (first seen, posted, or last real change), so an updated older posting matched "Past 24h" under a label that promised the posting date.
-  - Changes: desktop pill and mobile select read "Posted or updated"; `postedWithin` semantics and the API are unchanged.
+  - Changes: desktop pill and mobile select read "Posted or updated" (active pill "Posted or updated: past 24h" etc.); `postedWithin` semantics and the API are unchanged; known issue #69 records the `publishedAt` sort mismatch.
   - Guards & docs: `attributeFilters.test.tsx` (desktop and mobile label); `frontend/docs/frontend-ui.md`.
 
 - **fix(enrichment): reuse enrichment answers when the input did not change and never replace model answers by low rules results (`BF-032`, `FP2`)**

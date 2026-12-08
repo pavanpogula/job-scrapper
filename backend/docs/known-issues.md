@@ -86,6 +86,7 @@ Evidence from the latest run (`output/latest-error-report.json`, cluster `db_scr
 | 65 | `/health` returns `data.lastScrapeAt: null` while `/v1/meta` reports `lastUpdatedAt` (to investigate) | `src/api/Server.ts`, `src/api/cache/ReadThrough.ts` |
 | 67 | An Ashby board that flips between the Posting API and the GraphQL fallback changes `contentHash` (the fallback carries no description), so the next REST fetch over a GraphQL-created row stamps `lastUpdatedSource = 'detected'` and re-picks enrichment; BF-031 covers only parser-driven place changes. Also, rule 6 (`_normVersion`) still hides a genuine edit that lands in the same scrape as a version bump | `src/core/{Scraper,ResolveLastUpdated}.ts` |
 | 66 | With `GEMINI_ENABLED=false` in production (since 2026-12-07), low-confidence `enrich:jobs` attribute rows keep the deterministic rules answer and `enrich:us` rows that rules cannot decide stay unwritten in the `"Country not identified"` bucket until a model is enabled | `.github/workflows/scrape-daily.yml`, `src/enrichment/` |
+| 69 | The recency filter (`postedWithin`) matches on `COALESCE(lastUpdatedAt, publishedAt)` but the default "Most recent" sort orders by `publishedAt`, so an old posting updated today passes "past 24h" and then sorts far down the list (pre-existing; FP6 only relabels) | `src/api/db/queries.ts` |
 
 ## 🟡 Inconsistencies & docs drift (open)
 
