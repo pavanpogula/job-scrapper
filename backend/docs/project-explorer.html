@@ -3074,7 +3074,7 @@
     "path": "src/enrichment/InputHashCli.ts",
     "icon": "📝",
     "iconClass": "blue",
-    "summary": "One-off backfill of attrsInputHash / usInputHash for stored model answers whose desc hash still equals contentHash (BF-032)",
+    "summary": "One-off backfill of attrsInputHash / usInputHash for rows the model answered or tried whose desc hash still equals contentHash (BF-032)",
     "tags": [
       "enrichment",
       "cli",
@@ -3099,7 +3099,7 @@
       },
       {
         "name": "backfillWhere()",
-        "desc": "Rows with a model answer (attributes or US) whose stored desc hash equals contentHash and whose input hash is still empty"
+        "desc": "Rows the model answered or tried (attributes: attrsModelVersion set; US: usSource model) whose stored desc hash equals contentHash and whose input hash is still empty"
       },
       {
         "name": "runInputHashBackfill()",
@@ -3424,7 +3424,7 @@
       },
       {
         "label": "Functions",
-        "value": "4"
+        "value": "5"
       }
     ],
     "functions": [
@@ -3439,6 +3439,10 @@
       {
         "name": "toStoredAttrs()",
         "desc": "Maps the stored attribute columns of a picked row (BF-032)"
+      },
+      {
+        "name": "pickJobsForEnrichment()",
+        "desc": "Keyset-picks a batch of active jobs needing enrichment, projecting only the description key needed, with the stored answer and input hash (BF-032)"
       },
       {
         "name": "countPickable()",
@@ -3685,7 +3689,7 @@
       },
       {
         "name": "keepStoredModelAnswers()",
-        "desc": "Keeps a stored current-version model answer for the same input when the rules still give low, so neither a rules-only run nor the model step replaces it (BF-032)"
+        "desc": "For rows whose input is unchanged and whose rules result is still low, reuses what the current model version already did: a stored model answer replaces the low result; a row the model tried and rejected keeps its tried marker. Neither is sent to the model again (BF-032)"
       },
       {
         "name": "runEnrichment()",
@@ -3774,7 +3778,7 @@
       },
       {
         "name": "usInputHash()",
-        "desc": "Hash of exactly what the US steps read (title + location name + description text) (BF-032)"
+        "desc": "Hash of exactly what the US steps read (title, location name, workplace type, description text) plus the US model version (BF-032)"
       }
     ]
   },

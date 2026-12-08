@@ -59,9 +59,6 @@ function toAttrsConfidence(raw: string | null): AttrsConfidence | null {
 }
 
 /**
- * @summary Keyset-picks a batch of active jobs needing enrichment, projecting only the description key needed
- */
-/**
  * @summary Maps the stored attribute columns of a picked row (BF-032)
  * @tags enrichment, picker, BF-032
  */
@@ -85,6 +82,10 @@ function toStoredAttrs(row: PickedRow): StoredAttrs {
   };
 }
 
+/**
+ * @summary Keyset-picks a batch of active jobs needing enrichment, projecting only the description key needed, with the stored answer and input hash (BF-032)
+ * @tags enrichment, picker, BF-032
+ */
 export async function pickJobsForEnrichment(
   prisma: PrismaClient,
   opts: { limit: number; afterId?: string; modelEnabled: boolean }

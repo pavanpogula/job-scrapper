@@ -319,12 +319,14 @@ export async function runUsEnrichment(
       }
     }
 
-    carried += carryRows.length;
+    if (opts.dryRun) {
+      carried += carryRows.length;
+    }
     if (!opts.dryRun && writes.length > 0) {
       written += await write(prisma, writes);
     }
     if (!opts.dryRun && carryRows.length > 0) {
-      await carry(prisma, carryRows);
+      carried += await carry(prisma, carryRows);
     }
 
     afterId = batch[batch.length - 1].id;

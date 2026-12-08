@@ -1,6 +1,6 @@
 /**
  * @file InputHashCli.ts
- * @summary One-off backfill of attrsInputHash / usInputHash for stored model answers whose desc hash still equals contentHash (BF-032)
+ * @summary One-off backfill of attrsInputHash / usInputHash for rows the model answered or tried whose desc hash still equals contentHash (BF-032)
  * @tags enrichment, cli, backfill, sql, BF-032
  */
 
@@ -25,6 +25,7 @@ interface BackfillRow {
   title: string;
   contentHash: string;
   locationName: string | null;
+  workplaceType: string | null;
   needsAttrs: boolean;
   needsUs: boolean;
   metadata: unknown;
@@ -59,12 +60,12 @@ export function parseInputHashArgs(argv: string[]): InputHashArgs {
 }
 
 /**
- * @summary Rows with a model answer (attributes or US) whose stored desc hash equals contentHash and whose input hash is still empty
+ * @summary Rows the model answered or tried (attributes: attrsModelVersion set; US: usSource model) whose stored desc hash equals contentHash and whose input hash is still empty
  * @tags enrichment, sql, BF-032
  */
 function backfillWhere(): Prisma.Sql {
   return Prisma.sql`
-    (j."attrsSource" = 'model' AND j."attrsDescHash" = j."contentHash" AND j."attrsInputHash" IS NULL)
+    (j."attrsModelVersion" IS NOT NULL AND j."attrsDescHash" = j."contentHash" AND j."attrsInputHash" IS NULL)
     OR (j."usSource" = 'model' AND j."usDescHash" = j."contentHash" AND j."usInputHash" IS NULL)
   `;
 }
@@ -86,8 +87,8 @@ export async function runInputHashBackfill(
       break;
     }
     const rows = await prisma.$queryRaw<BackfillRow[]>`
-      SELECT j."id", j."title", j."contentHash", l."name" AS "locationName",
-             (j."attrsSource" = 'model' AND j."attrsDescHash" = j."contentHash" AND j."attrsInputHash" IS NULL) AS "needsAttrs",
+      SELECT j."id", j."title", j."contentHash", j."workplaceType", l."name" AS "locationName",
+             (j."attrsModelVersion" IS NOT NULL AND j."attrsDescHash" = j."contentHash" AND j."attrsInputHash" IS NULL) AS "needsAttrs",
              (j."usSource" = 'model' AND j."usDescHash" = j."contentHash" AND j."usInputHash" IS NULL) AS "needsUs",
              CASE WHEN COALESCE(btrim(j."metadata"->>'descriptionPlain'), '') <> ''
                   THEN jsonb_build_object('descriptionPlain', j."metadata"->'descriptionPlain')
@@ -113,7 +114,7 @@ export async function runInputHashBackfill(
       ids.push(row.id);
       contentHashes.push(row.contentHash);
       attrsHashes.push(row.needsAttrs ? attrsInputHash(row.title, desc) : null);
-      usHashes.push(row.needsUs ? usInputHash(row.title, row.locationName, desc) : null);
+      usHashes.push(row.needsUs ? usInputHash(row.title, row.locationName, row.workplaceType, desc) : null);
     }
     result.attrsFilled += attrsHashes.filter((h) => h !== null).length;
     result.usFilled += usHashes.filter((h) => h !== null).length;

@@ -68,9 +68,9 @@ export function canCarryForward(job: PickedJob, modelEnabled: boolean): boolean 
 }
 
 /**
- * @summary Keeps a stored current-version model answer for the same input when the rules still give low, so neither a rules-only run nor the model step replaces it (BF-032)
+ * @summary For rows whose input is unchanged and whose rules result is still low, reuses what the current model version already did: a stored model answer replaces the low result; a row the model tried and rejected keeps its tried marker. Neither is sent to the model again (BF-032)
  * @tags enrichment, model, BF-032
- * @returns number of answers kept
+ * @returns number of stored model answers kept (rejected rows are marked in `kept` but not counted)
  */
 export function keepStoredModelAnswers(
   jobs: PickedJob[],
@@ -85,11 +85,14 @@ export function keepStoredModelAnswers(
       !stored ||
       !current ||
       current.confidence !== 'low' ||
-      stored.source !== 'model' ||
       stored.modelVersion !== ATTRS_MODEL_VERSION ||
       !job.inputHash ||
       stored.inputHash !== job.inputHash
     ) {
+      continue;
+    }
+    kept.set(job.id, stored.modelVersion);
+    if (stored.source !== 'model') {
       continue;
     }
     prior.set(job.id, {
@@ -99,7 +102,6 @@ export function keepStoredModelAnswers(
       source: 'model',
       evidence: { ...stored.evidence },
     });
-    kept.set(job.id, stored.modelVersion);
     n += 1;
   }
   return n;
@@ -169,7 +171,9 @@ export async function runEnrichment(
     for (const job of batch) {
       (canCarryForward(job, modelEnabled) ? carried : toRun).push(job);
     }
-    counts.carried += carried.length;
+    if (opts.dryRun) {
+      counts.carried += carried.length;
+    }
 
     const ctx: StepRunContext = {
       counts,
@@ -188,7 +192,8 @@ export async function runEnrichment(
         counts.modelKept += keepStoredModelAnswers(toRun, prior, kept);
         keptApplied = true;
       }
-      const stepResults = await step.run(toRun, prior, ctx);
+      const stepJobs = step.name === 'model' ? toRun.filter((job) => !kept.has(job.id)) : toRun;
+      const stepResults = await step.run(stepJobs, prior, ctx);
       for (const [id, attrs] of stepResults) {
         prior.set(id, attrs);
       }
@@ -217,7 +222,7 @@ export async function runEnrichment(
         counts.written += await write(prisma, rows);
       }
       if (carried.length > 0) {
-        await carry(
+        counts.carried += await carry(
           prisma,
           carried.map((job) => ({ id: job.id, descHash: job.descHash }))
         );

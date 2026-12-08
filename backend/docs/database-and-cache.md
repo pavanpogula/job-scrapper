@@ -164,7 +164,7 @@ Empty names (`""`) are not stored → `departmentId`/`locationId = null`.
 | `usSource` | `String?` | US-eligibility source (`'rules'` \| `'model'`) |
 | `usEvidence` | `String?` | Verbatim supporting quote (`<= 200` chars) from title, location, or description (`null` for `unclear`) |
 | `usDescHash` | `String?` | The job's `contentHash` at the time the US verdict was written |
-| `usInputHash` | `String?` | sha256 of title + location name + description text of the stored verdict; model verdicts with equal input are carried forward (BF-032) |
+| `usInputHash` | `String?` | sha256 of `US_MODEL_VERSION` + title + location name + workplace type + description text of the stored verdict; model verdicts with equal input are carried forward (BF-032) |
 | `active` | `Boolean` | `@default(true)`; `true` on every create/update, `false` via `deactivateStaleJobs()` |
 | `createdAt` | `DateTime` | `@default(now())` |
 | `updatedAt` | `DateTime` | `@updatedAt` (also set explicitly to `new Date()` on update) |

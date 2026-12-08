@@ -98,9 +98,10 @@ describe('BF-032: input hashes', () => {
     expect(attrsInputHash('A', 'x y')).not.toBe(attrsInputHash('A', 'x z'));
   });
 
-  it('US hash also covers the location name', () => {
-    expect(usInputHash('A', 'NYC', 'd')).not.toBe(usInputHash('A', 'Remote', 'd'));
-    expect(usInputHash('A', null, 'd')).toBe(usInputHash('A', '', 'd'));
+  it('US hash also covers the location name and the workplace type', () => {
+    expect(usInputHash('A', 'NYC', null, 'd')).not.toBe(usInputHash('A', 'Remote', null, 'd'));
+    expect(usInputHash('A', null, null, 'd')).toBe(usInputHash('A', '', '', 'd'));
+    expect(usInputHash('A', 'NYC', 'Onsite', 'd')).not.toBe(usInputHash('A', 'NYC', 'Remote', 'd'));
   });
 });
 
@@ -197,7 +198,7 @@ describe('BF-032: runEnrichment', () => {
     expect(h.deps.write).not.toHaveBeenCalled();
   });
 
-  it('keepStoredModelAnswers ignores rejected (rules-sourced) and old-version model rows', () => {
+  it('keepStoredModelAnswers marks rejected rows as tried (low answer kept) and ignores old-version rows', () => {
     const prior = new Map<string, JobAttributes>();
     const low: JobAttributes = { experienceMinYears: null, clearanceRequired: false, confidence: 'low', source: 'rules', evidence: {} };
     prior.set('r', low);
@@ -209,14 +210,36 @@ describe('BF-032: runEnrichment', () => {
       kept
     );
     expect(n).toBe(0);
-    expect(kept.size).toBe(0);
+    expect([...kept.entries()]).toEqual([['r', ATTRS_MODEL_VERSION]]);
+    expect(prior.get('r')).toBe(low);
+  });
+
+  it('after a rules bump, a row the model tried and rejected is not re-asked and keeps its tried marker', async () => {
+    const asked: string[] = [];
+    const rejected = job('rej', {
+      attrsConfidence: 'low',
+      stored: stored({ version: ATTRS_RULES_VERSION - 1, source: 'rules', experienceMinYears: null, evidence: {} }),
+    });
+    const h = harness([rejected], [createRulesStep(), fakeModel(asked)]);
+    const res = await runEnrichment({} as PrismaClient, opts, h.deps);
+    expect(asked).toEqual([]);
+    expect(h.writes[0]).toMatchObject({ modelTried: false, keptModelVersion: ATTRS_MODEL_VERSION });
+    expect(h.writes[0].attrs).toMatchObject({ confidence: 'low', source: 'rules' });
+    expect(res.modelKept).toBe(0);
+  });
+
+  it('carried counts the rows the guarded UPDATE changed', async () => {
+    const h = harness([job('a'), job('b')], [createRulesStep()]);
+    h.deps.carry.mockResolvedValueOnce(1);
+    const res = await runEnrichment({} as PrismaClient, opts, h.deps);
+    expect(res.carried).toBe(1);
   });
 });
 
 describe('BF-032: US carry-forward', () => {
   const desc = 'We build things.';
   function usJob(id: string, over: Partial<UsPickedJob> = {}): UsPickedJob {
-    const inputHash = usInputHash('Engineer', 'Somewhere', desc);
+    const inputHash = usInputHash('Engineer', 'Somewhere', null, desc);
     return {
       id,
       title: 'Engineer',

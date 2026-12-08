@@ -20,3 +20,9 @@ export const ATTRS_MODEL_VERSION = 2;
  * Backward-compatible alias for the rules version.
  */
 export const ATTRS_VERSION = ATTRS_RULES_VERSION;
+
+/**
+ * US-eligibility prompt/validator version. It is part of `usInputHash`, so bumping it stops stored
+ * model verdicts from being carried forward and the next pick asks the model again (BF-032).
+ */
+export const US_MODEL_VERSION = 1;

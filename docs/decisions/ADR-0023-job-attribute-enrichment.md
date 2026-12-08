@@ -43,5 +43,6 @@ Implement a phased hybrid enrichment architecture (PRs E1–E6) following `docs/
 
 ## Addendum (2026-12-08, BF-032)
 - Pickers still key on `contentHash`, but a picked row whose **input** (title + description text; US: + location name) is unchanged reuses its stored answer: only `attrsDescHash` / `usDescHash` moves. Inputs are recorded in `attrsInputHash` / `usInputHash`.
-- A stored model answer for the same input is never replaced by a `low` rules result; a `high` rules result still wins.
+- A stored model answer for the same input is never replaced by a `low` rules result; a `high` rules result still wins. A row the current model version already tried and rejected is not re-asked.
+- `usInputHash` also covers the workplace type and `US_MODEL_VERSION`; bump that constant when the US prompt or validator changes.
 - `ATTRS_VERSION` is split: `ATTRS_RULES_VERSION` (stored in `attrsVersion`) and `ATTRS_MODEL_VERSION` (stored in `attrsModelVersion`). Bump only the one that changed; a rules bump re-runs the free rules and keeps model answers.

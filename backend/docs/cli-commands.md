@@ -232,7 +232,7 @@ Interactive `readline` loop (`Select an option [1-8]`). Runs on import (no `requ
 - **Localhost DB safety:** Always export and guard a localhost `DATABASE_URL` in the same shell (same guard as `enrich:jobs` above).
 
 ### `npm run enrich:input-hash [-- --dry-run] [-- --max-rows=N] [-- --batch-size=N]` — `src/enrichment/InputHashCli.ts`
-- **One-off backfill (BF-032, owner only, production-affecting):** fills `attrsInputHash` / `usInputHash` only for rows whose stored answer came from the model (`attrsSource` / `usSource = 'model'`) and whose desc hash still equals `contentHash`; other rows fill on their next enrichment. Raw SQL guarded by `contentHash`; never touches `updatedAt`.
+- **One-off backfill (BF-032, owner only, production-affecting):** fills `attrsInputHash` / `usInputHash` only for rows the model answered or tried (`attrsModelVersion IS NOT NULL` / `usSource = 'model'`) and whose desc hash still equals `contentHash`; other rows fill on their next enrichment. Raw SQL guarded by `contentHash`; never touches `updatedAt`.
 - Run `npx prisma db push --skip-generate` first if the columns do not exist yet. Prints counts only (`scanned`, `attrsFilled`, `usFilled`).
 
 ### `npm run enrich:model-eval [-- --set=holdout|tune|all] [-- --limit=N] [-- --all-jobs] [-- --max-calls=N] [-- --price-in=N] [-- --price-out=N]` — `src/enrichment/model/ModelEvalCli.ts`

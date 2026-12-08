@@ -6,6 +6,7 @@
 
 import { createHash } from 'node:crypto';
 import { sanitizeJobDescriptionPlain } from '../lib/Sanitizer';
+import { US_MODEL_VERSION } from './version';
 
 /**
  * @summary Extracts plain description text from Job.metadata without double-decoding already-sanitized descriptionPlain
@@ -44,9 +45,16 @@ export function attrsInputHash(title: string, descriptionPlain: string): string 
 }
 
 /**
- * @summary Hash of exactly what the US steps read (title + location name + description text) (BF-032)
+ * @summary Hash of exactly what the US steps read (title, location name, workplace type, description text) plus the US model version (BF-032)
  * @tags enrichment, us-eligibility, hash, BF-032
  */
-export function usInputHash(title: string, locationName: string | null, descriptionPlain: string): string {
-  return hashDescription(`${title}\n${locationName ?? ''}\n${descriptionPlain}`);
+export function usInputHash(
+  title: string,
+  locationName: string | null,
+  workplaceType: string | null,
+  descriptionPlain: string
+): string {
+  return hashDescription(
+    `us-model-v${US_MODEL_VERSION}\n${title}\n${locationName ?? ''}\n${workplaceType ?? ''}\n${descriptionPlain}`
+  );
 }

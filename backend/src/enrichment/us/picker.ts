@@ -87,7 +87,7 @@ export async function pickJobsForUs(
       workplaceType: row.workplaceType,
       locationName: row.locationName,
       descriptionPlain,
-      inputHash: usInputHash(row.title, row.locationName, descriptionPlain),
+      inputHash: usInputHash(row.title, row.locationName, row.workplaceType, descriptionPlain),
       storedInputHash: row.usInputHash,
       storedSource: row.usSource,
     };

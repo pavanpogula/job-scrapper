@@ -281,15 +281,16 @@ describeIfDb('BF-027: Job attribute enrichment pass on real PostgreSQL', () => {
     expect(after.updatedAt.getTime()).toBe(before.updatedAt.getTime());
   });
 
-  it('BF-032: enrich:input-hash fills model rows whose desc hash equals contentHash only', async () => {
-    await seedEnrichJob(prisma, 'b1', { contentHash: 'h', attrsDescHash: 'h' });
-    await seedEnrichJob(prisma, 'b2', { contentHash: 'h', attrsDescHash: 'old' });
-    await seedEnrichJob(prisma, 'b3', { contentHash: 'h', attrsDescHash: 'h' });
+  it('BF-032: enrich:input-hash fills model-tried rows whose desc hash equals contentHash only', async () => {
+    await seedEnrichJob(prisma, 'b1', { contentHash: 'h', attrsDescHash: 'h', attrsModelVersion: 2 });
+    await seedEnrichJob(prisma, 'b2', { contentHash: 'h', attrsDescHash: 'old', attrsModelVersion: 2 });
+    await seedEnrichJob(prisma, 'b3', { contentHash: 'h', attrsDescHash: 'h', attrsModelVersion: null });
+    await seedEnrichJob(prisma, 'b4', { contentHash: 'h', attrsDescHash: 'h', attrsModelVersion: 2, attrsConfidence: 'low' });
     await prisma.$executeRawUnsafe(`UPDATE "Job" SET "attrsSource" = 'model' WHERE "id" IN ('b1','b2')`);
-    await prisma.$executeRawUnsafe(`UPDATE "Job" SET "attrsSource" = 'rules' WHERE "id" = 'b3'`);
+    await prisma.$executeRawUnsafe(`UPDATE "Job" SET "attrsSource" = 'rules' WHERE "id" IN ('b3','b4')`);
 
     const dry = await runInputHashBackfill(prisma, { maxRows: null, dryRun: true, batchSize: 500 });
-    expect(dry).toEqual({ scanned: 1, attrsFilled: 1, usFilled: 0 });
+    expect(dry).toEqual({ scanned: 2, attrsFilled: 2, usFilled: 0 });
     expect((await prisma.job.findUniqueOrThrow({ where: { id: 'b1' } })).attrsInputHash).toBeNull();
 
     await runInputHashBackfill(prisma, { maxRows: null, dryRun: false, batchSize: 500 });
@@ -297,6 +298,7 @@ describeIfDb('BF-027: Job attribute enrichment pass on real PostgreSQL', () => {
     expect(b1.attrsInputHash).toBe(attrsInputHash(b1.title, getDescriptionText(b1.metadata)));
     expect((await prisma.job.findUniqueOrThrow({ where: { id: 'b2' } })).attrsInputHash).toBeNull();
     expect((await prisma.job.findUniqueOrThrow({ where: { id: 'b3' } })).attrsInputHash).toBeNull();
+    expect((await prisma.job.findUniqueOrThrow({ where: { id: 'b4' } })).attrsInputHash).not.toBeNull();
   });
 
   it('writer stores null years and false clearance', async () => {
