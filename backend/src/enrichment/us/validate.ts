@@ -47,6 +47,47 @@ const BOILERPLATE_EVIDENCE_RE =
   /\b(?:e-?verify|equal(?:\s+employment)?\s+opportunity|eeo|benefits|stipends?|401\s*(?:\(k\)|k)|health\s+insurance|headquartered\s+in|offices\s+in)(?!\w)/i;
 
 /**
+ * Labels `buildUsUserPrompt` puts before the title and location lines. `Workplace:` is not stripped:
+ * the workplace value is not part of the validation haystack, so a bare value would match unrelated text.
+ */
+const PROMPT_LABEL_RE = /^\s*(?:job\s+title|location)\s*:\s*/i;
+
+const TZ_ZONE = '(?:eastern|central|mountain|pacific)';
+const TZ_US = '(?:U\\.S\\.?|USA?|United\\s+States)';
+const TIME_ZONE_RES: RegExp[] = [
+  // "U.S. Eastern time zone(s)", "Pacific Standard Time", "Central time": a working-hours rule, not a location
+  new RegExp(`(?:${TZ_US}\\s+)?${TZ_ZONE}(?:\\s+(?:standard|daylight))?\\s+time(?:\\s*zones?)?`, 'gi'),
+  // "US time zone(s)", "U.S. business/working hours"
+  new RegExp(`${TZ_US}\\s+(?:time\\s*zones?|business\\s+hours|working\\s+hours)`, 'gi'),
+  // EST / EDT / CST / CDT / MST / MDT / PST / PDT (upper case only)
+  /\b[ECMP][SD]T\b/g,
+  // ET / CT / MT / PT (upper case) only directly before "time"/"hours" or right after a clock time,
+  // so state codes such as "Stamford, CT" or "Helena, MT" are kept
+  /\b[ECMP]T(?=\s+(?:time|hours)\b)/g,
+  /(?<=\d\s?(?:am|pm|AM|PM)?\s)[ECMP]T\b/g,
+];
+
+/**
+ * @summary Removes a leading prompt label (`Job title:`, `Location:`) the model may copy into its quote (FP4)
+ * @tags enrichment, us-eligibility, validator, FP4
+ */
+export function stripPromptLabel(evidence: string): string {
+  return evidence.replace(PROMPT_LABEL_RE, '');
+}
+
+/**
+ * @summary Removes US time-zone phrases so a working-hours requirement is not read as a US location cue (FP4)
+ * @tags enrichment, us-eligibility, validator, FP4
+ */
+export function stripTimeZonePhrases(text: string): string {
+  let out = text;
+  for (const re of TIME_ZONE_RES) {
+    out = out.replace(re, ' ');
+  }
+  return out === text ? text : out.replace(/\s+/g, ' ').trim();
+}
+
+/**
  * @summary Returns true when locationName is missing or a generic non-geographic label such as Remote or Hybrid
  */
 export function isGenericLocation(locationName?: string | null): boolean {
@@ -89,7 +130,7 @@ function matchesNormalizedPosting(haystack: string, rawEvidence: string): boolea
 }
 
 /**
- * @summary Checks verdict-specific cue requirements on the candidate evidence quote and posting location
+ * @summary Checks verdict-specific cue requirements on the candidate evidence quote and posting location; for `us`, time-zone phrases are removed first (FP4)
  */
 function satisfiesVerdictCue(
   verdict: Exclude<UsVerdict, 'unclear'>,
@@ -97,6 +138,7 @@ function satisfiesVerdictCue(
   locationName?: string | null
 ): boolean {
   if (verdict === 'us') {
+    trimmedEvidence = stripTimeZonePhrases(trimmedEvidence);
     if (!isGenericLocation(locationName) && parsePlace(locationName).country !== 'US') {
       return (
         extractUsEligibility({ descriptionPlain: trimmedEvidence }) !== null ||
@@ -121,8 +163,10 @@ function satisfiesVerdictCue(
  */
 export function validateUsAnswer(
   input: UsValidationInput,
-  answer: UsModelAnswer
+  rawAnswer: UsModelAnswer
 ): UsValidatedVerdict {
+  const answer: UsModelAnswer =
+    rawAnswer.evidence === null ? rawAnswer : { ...rawAnswer, evidence: stripPromptLabel(rawAnswer.evidence) };
   const fullText = `${input.title}\n${input.locationName ?? ''}\n${input.descriptionPlain}`;
   const haystack = normalizeForMatch(fullText);
 
