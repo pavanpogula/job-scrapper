@@ -12,6 +12,7 @@ import {
   formatLocationAudit,
   summarizeLocationGroups,
 } from '../../src/utils/LocationAudit';
+import { fetchPlaceDiff } from '../../src/utils/PlaceDiff';
 
 const TEST_DATABASE_URL = process.env.TEST_DATABASE_URL;
 const describeIfDb = TEST_DATABASE_URL ? describe : describe.skip;
@@ -144,5 +145,31 @@ describeIfDb('LocationAudit SQL integration on real PostgreSQL', () => {
     const md = formatLocationAudit(report);
     expect(md).toContain('Tel Aviv, IL');
     expect(md).not.toMatch(/http/i);
+  });
+
+  it('FP3: fetchPlaceDiff reads place inputs read-only and pages over active jobs', async () => {
+    await prisma.company.create({ data: { slug: 'diff-co', name: 'Diff Co', source: 'ASHBY', atsToken: 'diff-co' } });
+    const nyc = await prisma.location.create({ data: { name: 'NYC' } });
+    const base = { source: 'ASHBY' as const, title: 'Engineer', companySlug: 'diff-co', isRemote: false, isListed: true, contentHash: 'h' };
+    for (const [i, active] of [[1, true], [2, true], [3, false]] as const) {
+      await prisma.job.create({
+        data: {
+          ...base,
+          id: `diff-${i}`,
+          ashbyId: `diff-${i}`,
+          applyUrl: `https://example.com/d${i}`,
+          locationId: nyc.id,
+          active,
+          country: null,
+          metadata: { location: 'NYC', descriptionPlain: 'never read', secondaryLocations: [] },
+        },
+      });
+    }
+    const before = await prisma.job.findMany({ orderBy: { id: 'asc' } });
+    const report = await fetchPlaceDiff(prisma, { maxRows: null, batchSize: 1 });
+    expect(report).toMatchObject({ scanned: 2, countryChanged: 2 });
+    expect(report.pairs[0]).toMatchObject({ from: '(none)', to: 'US', count: 2, examples: ['[ashby] NYC'] });
+    const after = await prisma.job.findMany({ orderBy: { id: 'asc' } });
+    expect(after).toEqual(before);
   });
 });

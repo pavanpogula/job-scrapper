@@ -1884,5 +1884,262 @@
     },
     "scope": "country",
     "note": "real Delaware town must stay US (L4)"
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "NYC",
+    "expect": {
+      "country": "US",
+      "region": "NY",
+      "city": "New York City"
+    },
+    "scope": "country",
+    "note": "city alias (FP3)"
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "SF",
+    "expect": {
+      "country": "US",
+      "region": "CA",
+      "city": "San Francisco"
+    },
+    "scope": "country",
+    "note": "city alias (FP3)"
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "Bay Area",
+    "expect": {
+      "country": "US",
+      "region": "CA",
+      "city": null
+    },
+    "scope": "country",
+    "note": "region alias (FP3)"
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "SF Bay Area",
+    "expect": {
+      "country": "US",
+      "region": "CA",
+      "city": null
+    },
+    "scope": "country",
+    "note": "region alias (FP3)"
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "New York Metropolitan Area",
+    "expect": {
+      "country": "US",
+      "region": "NY",
+      "city": null
+    },
+    "scope": "country",
+    "note": "region alias (FP3)"
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "SF | NYC",
+    "expect": {
+      "country": "US",
+      "region": null,
+      "city": null
+    },
+    "scope": "country",
+    "note": "multi-place, US wins (FP3)"
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "Hybrid - SF, NYC",
+    "expect": {
+      "country": "US",
+      "region": null,
+      "city": null
+    },
+    "scope": "country",
+    "note": "hybrid prefix + comma list of known US cities (FP3)"
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "San Francisco / New York",
+    "expect": {
+      "country": "US",
+      "region": null,
+      "city": null
+    },
+    "scope": "country",
+    "note": "slash list (FP3)"
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "San Francisco; New York",
+    "expect": {
+      "country": "US",
+      "region": null,
+      "city": null
+    },
+    "scope": "country",
+    "note": "semicolon list (FP3)"
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "Seattle or San Francisco",
+    "expect": {
+      "country": "US",
+      "region": null,
+      "city": null
+    },
+    "scope": "country",
+    "note": "\"or\" list (FP3)"
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "London or New York",
+    "expect": {
+      "country": "US",
+      "region": null,
+      "city": null
+    },
+    "scope": "country",
+    "note": "mixed list, US wins (FP3)"
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "Austin & Denver",
+    "expect": {
+      "country": "US",
+      "region": null,
+      "city": null
+    },
+    "scope": "country",
+    "note": "ampersand list (FP3)"
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "Hybrid: New York, NY",
+    "expect": {
+      "country": "US",
+      "region": "NY",
+      "city": "New York"
+    },
+    "scope": "country",
+    "note": "hybrid prefix stripped (FP3)"
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "Onsite - Austin, TX",
+    "expect": {
+      "country": "US",
+      "region": "TX",
+      "city": "Austin"
+    },
+    "scope": "country",
+    "note": "onsite prefix stripped (FP3)"
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "San Francisco, CA (SF HQ)",
+    "expect": {
+      "country": "US",
+      "region": "CA",
+      "city": "San Francisco"
+    },
+    "scope": "country",
+    "note": "HQ parenthetical dropped (FP3)"
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "New York, New York - Stamford, Connecticut",
+    "expect": {
+      "country": "US",
+      "region": "Connecticut",
+      "city": "Stamford"
+    },
+    "scope": "country",
+    "note": "last state name counts when another part is a US state (FP3)"
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "Remote, IN",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "note": "ambiguous code after Remote: India or Indiana, US step decides (FP3)"
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "Remote, DE",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "note": "ambiguous code after Remote: Germany or Delaware (FP3)"
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "Paris, TX",
+    "expect": {
+      "country": "US",
+      "region": "TX",
+      "city": "Paris"
+    },
+    "scope": "country",
+    "note": "negative: stays US (FP3)"
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "Mexico City",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "note": "negative: never US (FP3)",
+    "notUs": true
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "London / Berlin",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "note": "negative: non-US list stays unresolved (FP3)",
+    "notUs": true
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "Georgia, Tbilisi",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "note": "negative: comma split never turns a bare state name into US (FP3)",
+    "notUs": true
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "Westport, CT & New York City",
+    "expect": {
+      "country": "US",
+      "region": null,
+      "city": null
+    },
+    "scope": "country",
+    "note": "known issue #63 compound list (FP3)"
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "Austin, TX / Remote",
+    "expect": {
+      "country": "US",
+      "region": null,
+      "city": null
+    },
+    "scope": "country",
+    "note": "known issue #63 \"City, ST / Remote\" (FP3)"
   }
 ]
