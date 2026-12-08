@@ -9,9 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **fix(ui): label the recency filter "Posted or updated" (`FP6`)**
+  - Root cause: the "Date posted" pill and mobile select filter on `lastUpdatedAt` (first seen, posted, or last real change), so an updated older posting matched "Past 24h" under a label that promised the posting date.
+  - Changes: desktop pill and mobile select read "Posted or updated" (active pill "Posted or updated: past 24h" etc.); `postedWithin` semantics and the API are unchanged; known issue #69 records the `publishedAt` sort mismatch.
+  - Guards & docs: `attributeFilters.test.tsx` (desktop and mobile label); `frontend/docs/frontend-ui.md`.
+
 - **fix(enrichment): US validator strips prompt labels and ignores time-zone phrases as US cues (`FP4`)**
   - Root cause: the model often quotes `Location: …` (a label our prompt adds), so the verbatim check rejected true answers; and "U.S. Eastern time zone hours" passed the `us` cue test although it is a working-hours rule, not a location.
-  - Changes: `stripPromptLabel` (`Job title:` / `Location:` / `Workplace:`) before the verbatim match and in `classifyDowngradeReason`; `stripTimeZonePhrases` before the `us` cue test, so a time-zone-only quote is downgraded with `no_us_cue`; `ET`/`CT`/`MT`/`PT` count only directly before "time"/"hours" or after a clock time, so state codes ("Stamford, CT") are kept; `Workplace:` is not stripped (its value is not in the validation text).
+  - Changes: `stripPromptLabel` (`Job title:` / `Location:`) before the verbatim match and in `classifyDowngradeReason`; `stripTimeZonePhrases` before the `us` cue test, so a time-zone-only quote is downgraded with `no_us_cue`; `ET`/`CT`/`MT`/`PT` count only directly before "time"/"hours" or after a clock time, so state codes ("Stamford, CT") are kept; `Workplace:` is not stripped (its value is not in the validation text).
   - Guards & docs: new `UsValidatorGuards.test.ts`; known issue #68 (answers stored before this fix).
 
 - **fix(enrichment): reuse enrichment answers when the input did not change and never replace model answers by low rules results (`BF-032`, `FP2`)**
