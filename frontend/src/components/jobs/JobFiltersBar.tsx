@@ -278,16 +278,16 @@ export const JobFiltersBar: React.FC<JobFiltersBarProps> = ({
       {/* Desktop Filter Pills */}
       {!isMobile && (
         <Stack direction="row" spacing={1} sx={{ alignItems: 'center', flexWrap: 'wrap', gap: 1 }}>
-          {/* Date Posted Pill */}
+          {/* Posted-or-updated pill: postedWithin filters on COALESCE(lastUpdatedAt, publishedAt), i.e. first seen, posted, or last detected change */}
           <Chip
             label={
               filters.postedWithin === '1d'
-                ? 'Past 24h'
+                ? 'Posted or updated: past 24h'
                 : filters.postedWithin === '7d'
-                ? 'Past week'
+                ? 'Posted or updated: past week'
                 : filters.postedWithin === '30d'
-                ? 'Past month'
-                : 'Date posted'
+                ? 'Posted or updated: past month'
+                : 'Posted or updated'
             }
             onClick={(e) => setDateAnchor(e.currentTarget)}
             onDelete={filters.postedWithin ? () => onUpdateFilters({ postedWithin: undefined, page: 1 }) : undefined}
@@ -796,11 +796,11 @@ export const JobFiltersBar: React.FC<JobFiltersBarProps> = ({
           </FormControl>
 
           <FormControl size="small" fullWidth>
-            <InputLabel id="mobile-date-label">Date Posted</InputLabel>
+            <InputLabel id="mobile-date-label">Posted or updated</InputLabel>
             <Select
               labelId="mobile-date-label"
               value={filters.postedWithin || ''}
-              label="Date Posted"
+              label="Posted or updated"
               onChange={(e) =>
                 onUpdateFilters({
                   postedWithin: (e.target.value as '1d' | '7d' | '30d') || undefined,

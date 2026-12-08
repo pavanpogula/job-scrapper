@@ -307,4 +307,47 @@ describe('Experience & Security clearance attribute filters', () => {
     await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
     expect(screen.getByRole('button', { name: /^Experience: 0–2 yrs/ })).toHaveFocus();
   });
+
+  it('FP6: the recency filter is labelled "Posted or updated" (desktop and mobile)', () => {
+    const { unmount } = render(
+      <ThemeProvider theme={createTheme()}>
+        <JobFiltersBar filters={{ experience: [], clearance: '' }} facets={MOCK_FACETS} onUpdateFilters={vi.fn()} onClearFilters={vi.fn()} />
+      </ThemeProvider>
+    );
+    expect(screen.getByText('Posted or updated')).toBeInTheDocument();
+    expect(screen.queryByText(/date posted/i)).toBeNull();
+    unmount();
+
+    const active = render(
+      <ThemeProvider theme={createTheme()}>
+        <JobFiltersBar filters={{ experience: [], clearance: '', postedWithin: '1d' }} facets={MOCK_FACETS} onUpdateFilters={vi.fn()} onClearFilters={vi.fn()} />
+      </ThemeProvider>
+    );
+    expect(screen.getByText('Posted or updated: past 24h')).toBeInTheDocument();
+    active.unmount();
+
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn((query: string) => ({
+      matches: query.includes('max-width'),
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    })) as unknown as typeof window.matchMedia;
+    try {
+      render(
+        <ThemeProvider theme={createTheme()}>
+          <JobFiltersBar filters={{ experience: [], clearance: '' }} facets={MOCK_FACETS} onUpdateFilters={vi.fn()} onClearFilters={vi.fn()} />
+        </ThemeProvider>
+      );
+      fireEvent.click(screen.getByRole('button', { name: /open filter options/i }));
+      expect(screen.getByLabelText('Posted or updated')).toBeInTheDocument();
+      expect(screen.queryByText(/date posted/i)).toBeNull();
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
+  });
 });
