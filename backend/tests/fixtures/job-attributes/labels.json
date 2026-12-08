@@ -1789,6 +1789,27 @@
       "years": 3,
       "clearance": false,
       "yearsEvidence": "3+ years of industry experience in testing complex systems (autonomy, robotics, and autonomous behaviors)"
+    },
+    "synthetic:fp5-render-bonus-points": {
+      "split": "tune",
+      "labelled": true,
+      "years": 6,
+      "clearance": false,
+      "yearsEvidence": "6+ years of experience building distributed systems in Go or Rust"
+    },
+    "synthetic:fp5-chief-required-heading": {
+      "split": "tune",
+      "labelled": true,
+      "years": 5,
+      "clearance": false,
+      "yearsEvidence": "5+ years in data engineering"
+    },
+    "synthetic:fp5-annual-bonus-pay-line": {
+      "split": "tune",
+      "labelled": true,
+      "years": 4,
+      "clearance": false,
+      "yearsEvidence": "4+ years of backend experience"
     }
   }
 }

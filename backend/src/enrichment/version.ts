@@ -8,7 +8,7 @@
  * Rules version stored in `attrsVersion`. Bump when the rules change: every job is re-processed by the
  * picker (attrsVersion < ATTRS_RULES_VERSION) and stored model answers are kept when their input is unchanged.
  */
-export const ATTRS_RULES_VERSION = 2;
+export const ATTRS_RULES_VERSION = 3;
 
 /**
  * Model prompt/validator version stored in `attrsModelVersion`. Bump only when the prompt or validator
