@@ -5029,7 +5029,7 @@
       },
       {
         "name": "isUsMultiPlace()",
-        "desc": "True when a multi-place string (\"SF | NYC\", \"London or New York\", \"SF, NYC\") names a US place in one segment;"
+        "desc": "True when a multi-place string (\"SF | NYC\", \"London or New York\", \"SF, NYC\") names a US place in one segment."
       },
       {
         "name": "placeScope()",
@@ -5550,7 +5550,7 @@
       },
       {
         "label": "Functions",
-        "value": "2"
+        "value": "3"
       }
     ],
     "functions": [
@@ -5561,6 +5561,10 @@
       {
         "name": "parseLocationAuditArgs()",
         "desc": "Parses `--diff` and `--max-rows=N` (FP3); rejects unknown flags"
+      },
+      {
+        "name": "runLocationAuditCli()",
+        "desc": "Runs the read-only location audit against Prisma, printing Markdown and appending GITHUB_STEP_SUMMARY when configured;"
       }
     ]
   },
@@ -5584,10 +5588,14 @@
       },
       {
         "label": "Functions",
-        "value": "4"
+        "value": "5"
       }
     ],
     "functions": [
+      {
+        "name": "record()",
+        "desc": "Narrows an unknown JSON value to a plain object (arrays and null become {})"
+      },
       {
         "name": "recomputeStoredPlace()",
         "desc": "Recomputes a stored job's place with the same inputs its client uses: Ashby = location + secondaryLocations + raw postalAddress; Greenhouse = location + secondaryLocations + offices; Lever = location + secondaryLocations + explicit country"

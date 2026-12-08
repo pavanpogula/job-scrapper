@@ -2141,5 +2141,84 @@
     },
     "scope": "country",
     "note": "known issue #63 \"City, ST / Remote\" (FP3)"
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "Remote (US Office)",
+    "expect": {
+      "country": "US"
+    },
+    "scope": "country",
+    "note": "country kept inside an office parenthetical (FP3 review)"
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "London (UK HQ)",
+    "expect": {
+      "country": "GB",
+      "city": "London"
+    },
+    "scope": "country",
+    "note": "country kept inside an HQ parenthetical (FP3 review)"
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "Paris (Office: France)",
+    "expect": {
+      "country": "FR",
+      "city": "Paris"
+    },
+    "scope": "country",
+    "note": "country kept inside an office parenthetical (FP3 review)"
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "Boston, Lincolnshire",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "note": "notUs: US city namesake with a foreign county (FP3 review)",
+    "notUs": true
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "Houston, Renfrewshire",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "note": "notUs: US city namesake with a foreign county (FP3 review)",
+    "notUs": true
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "Georgia or Armenia",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "note": "notUs: Georgia the country in a list (FP3 review)",
+    "notUs": true
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "Remote - IN",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "note": "India or Indiana, left to the US step (FP3 review)"
+  },
+  {
+    "group": "fp3-gaps",
+    "text": "SF | London",
+    "expect": {
+      "country": "US",
+      "region": null,
+      "city": null
+    },
+    "scope": "country",
+    "note": "SF alias inside a separator list (FP3 review)"
   }
 ]

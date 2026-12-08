@@ -23,9 +23,6 @@ export function sanitizeAuditError(err: unknown): string {
 }
 
 /**
- * @summary Runs the read-only location audit against Prisma, printing Markdown and appending GITHUB_STEP_SUMMARY when configured
- */
-/**
  * @summary Parses `--diff` and `--max-rows=N` (FP3); rejects unknown flags
  * @tags audit, cli, FP3
  */
@@ -48,6 +45,11 @@ export function parseLocationAuditArgs(argv: string[]): { diff: boolean; maxRows
   return { diff, maxRows };
 }
 
+/**
+ * @summary Runs the read-only location audit against Prisma, printing Markdown and appending GITHUB_STEP_SUMMARY when configured;
+ * `--diff` prints the stored vs recomputed place diff instead (FP3)
+ * @tags audit, cli, read-only
+ */
 export async function runLocationAuditCli(argv: string[] = process.argv.slice(2)): Promise<void> {
   dotenv.config({ quiet: true });
   const args = parseLocationAuditArgs(argv);

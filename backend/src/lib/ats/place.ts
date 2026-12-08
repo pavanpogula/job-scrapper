@@ -81,7 +81,11 @@ function normalise(raw: string): string {
   let t = sanitizeText(raw).replace(/_/g, ' ');
   // qualifiers in parentheses, and any parenthetical naming an HQ or office ("(SF HQ)", FP3)
   t = t.replace(/\s*\((?:headquarters|hq|hybrid|remote|onsite|on-site|office|preferred)\)/gi, '');
-  t = t.replace(/\s*\([^()]*\b(?:hq|headquarters|office)\b[^()]*\)/gi, '');
+  // keep a country inside it ("(US Office)" -> "(US)", "(Office: France)" -> "(France)"), drop the rest
+  t = t.replace(/\s*\(([^()]*\b(?:hq|headquarters|office)\b[^()]*)\)/gi, (_m, inner: string) => {
+    const rest = inner.replace(/\b(?:hq|headquarters|office)\b\s*:?/gi, ' ').replace(/\s+/g, ' ').trim();
+    return rest && toIsoCountry(rest) ? ` (${rest})` : '';
+  });
   // "Hybrid - ", "Hybrid: ", "Onsite - " prefixes are read like "Remote - " (FP3)
   t = t.replace(/^\s*(?:hybrid|on-?site|in[- ]office)\s*[-–:]\s*/i, '');
   // office/HQ prefix with company: keep last dash segment
@@ -127,19 +131,24 @@ function normalise(raw: string): string {
 }
 
 /**
- * @summary True when a multi-place string ("SF | NYC", "London or New York", "SF, NYC") names a US place in one segment;
- * separator segments are parsed in full (bare 2-letter codes ignored), comma segments count only as known US city names (FP3)
+ * @summary True when a multi-place string ("SF | NYC", "London or New York", "SF, NYC") names a US place in one segment.
+ * Separator segments are parsed in full, skipping bare 2-letter codes (unless a city alias like SF) and segments that
+ * are a country name ("Georgia or Armenia"); a comma list counts only when every part is a known US city ("SF, NYC"),
+ * so "Boston, Lincolnshire" stays unresolved (FP3)
+ * @tags place, parser, multi-location, FP3
  */
 function isUsMultiPlace(norm: string): boolean {
+  const isUsCity = (seg: string): boolean => Boolean(US_CITY_LIST[foldCityName(seg)]?.[0]);
   const segments = norm.split(MULTI_PLACE_SPLIT_RE).map((s) => s.trim()).filter((s) => s.length > 0);
   if (segments.length >= 2) {
     for (const seg of segments) {
-      if (/^[A-Za-z]{2}$/.test(seg)) continue;
+      if (/^[A-Za-z]{2}$/.test(seg) && !isUsCity(seg)) continue;
+      if (!seg.includes(',') && toIsoCountry(seg) && toIsoCountry(seg) !== 'US') continue;
       if (parsePlace(seg).country === 'US') return true;
     }
   }
   const commaSegments = norm.split(',').map((s) => s.trim()).filter((s) => s.length > 0);
-  return commaSegments.length >= 2 && commaSegments.some((seg) => Boolean(US_CITY_LIST[foldCityName(seg)]?.[0]));
+  return commaSegments.length >= 2 && commaSegments.every(isUsCity);
 }
 
 /**
@@ -165,6 +174,9 @@ export function parsePlace(text: string | null | undefined): ResolvedPlace {
   if (typeof text !== 'string') return empty;
 
   const norm = normalise(text);
+  // "Remote - IN" / "Remote (DE)": India or Indiana, Germany or Delaware (FP3)
+  const remoteCode = /^remote\s*[-–:(]\s*([A-Za-z]{2})\)?$/i.exec(norm.trim());
+  if (remoteCode && REMOTE_AMBIGUOUS_CODES.has(remoteCode[1].toUpperCase())) return empty;
   const parts = norm
     .split(',')
     // "Remote - California" / "Remote (U.S.)" -> "California" / "U.S."
