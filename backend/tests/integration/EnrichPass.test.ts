@@ -10,7 +10,9 @@ import { PrismaClient } from '@prisma/client';
 import { ATTRS_VERSION } from '../../src/enrichment/version';
 import { getDescriptionText } from '../../src/enrichment/text';
 import { pickJobsForEnrichment, countPickable } from '../../src/enrichment/picker';
-import { writeAttributes } from '../../src/enrichment/writer';
+import { carryAttributes, writeAttributes } from '../../src/enrichment/writer';
+import { attrsInputHash } from '../../src/enrichment/text';
+import { runInputHashBackfill } from '../../src/enrichment/InputHashCli';
 import { runEnrichment } from '../../src/enrichment/run';
 import { seedEnrichJob, seedEnrichJobs } from './enrichSeed';
 
@@ -250,6 +252,53 @@ describeIfDb('BF-027: Job attribute enrichment pass on real PostgreSQL', () => {
       attrsModelVersion: null,
       attrsEvidence: { years: '5+ years', clearance: 'TS/SCI' },
     });
+  });
+
+  it('BF-032: writer stores the input hash; carry moves only attrsDescHash and keeps the answer', async () => {
+    await seedEnrichJob(prisma, 'c1', { contentHash: 'h1' });
+    await writeAttributes(prisma, [
+      {
+        id: 'c1',
+        descHash: 'h1',
+        modelTried: false,
+        keptModelVersion: 2,
+        inputHash: 'in-1',
+        attrs: { experienceMinYears: 6, clearanceRequired: false, confidence: 'high', source: 'model', evidence: { years: '6' } },
+      },
+    ]);
+    await prisma.$executeRawUnsafe(`UPDATE "Job" SET "contentHash" = 'h2' WHERE "id" = 'c1'`);
+    const before = await prisma.job.findUniqueOrThrow({ where: { id: 'c1' } });
+    expect(await carryAttributes(prisma, [{ id: 'c1', descHash: 'h-stale' }])).toBe(0);
+    expect(await carryAttributes(prisma, [{ id: 'c1', descHash: 'h2' }])).toBe(1);
+    const after = await prisma.job.findUniqueOrThrow({ where: { id: 'c1' } });
+    expect(after).toMatchObject({
+      attrsDescHash: 'h2',
+      attrsInputHash: 'in-1',
+      attrsModelVersion: 2,
+      attrsSource: 'model',
+      experienceMinYears: 6,
+    });
+    expect(after.updatedAt.getTime()).toBe(before.updatedAt.getTime());
+  });
+
+  it('BF-032: enrich:input-hash fills model-tried rows whose desc hash equals contentHash only', async () => {
+    await seedEnrichJob(prisma, 'b1', { contentHash: 'h', attrsDescHash: 'h', attrsModelVersion: 2 });
+    await seedEnrichJob(prisma, 'b2', { contentHash: 'h', attrsDescHash: 'old', attrsModelVersion: 2 });
+    await seedEnrichJob(prisma, 'b3', { contentHash: 'h', attrsDescHash: 'h', attrsModelVersion: null });
+    await seedEnrichJob(prisma, 'b4', { contentHash: 'h', attrsDescHash: 'h', attrsModelVersion: 2, attrsConfidence: 'low' });
+    await prisma.$executeRawUnsafe(`UPDATE "Job" SET "attrsSource" = 'model' WHERE "id" IN ('b1','b2')`);
+    await prisma.$executeRawUnsafe(`UPDATE "Job" SET "attrsSource" = 'rules' WHERE "id" IN ('b3','b4')`);
+
+    const dry = await runInputHashBackfill(prisma, { maxRows: null, dryRun: true, batchSize: 500 });
+    expect(dry).toEqual({ scanned: 2, attrsFilled: 2, usFilled: 0 });
+    expect((await prisma.job.findUniqueOrThrow({ where: { id: 'b1' } })).attrsInputHash).toBeNull();
+
+    await runInputHashBackfill(prisma, { maxRows: null, dryRun: false, batchSize: 500 });
+    const b1 = await prisma.job.findUniqueOrThrow({ where: { id: 'b1' } });
+    expect(b1.attrsInputHash).toBe(attrsInputHash(b1.title, getDescriptionText(b1.metadata)));
+    expect((await prisma.job.findUniqueOrThrow({ where: { id: 'b2' } })).attrsInputHash).toBeNull();
+    expect((await prisma.job.findUniqueOrThrow({ where: { id: 'b3' } })).attrsInputHash).toBeNull();
+    expect((await prisma.job.findUniqueOrThrow({ where: { id: 'b4' } })).attrsInputHash).not.toBeNull();
   });
 
   it('writer stores null years and false clearance', async () => {

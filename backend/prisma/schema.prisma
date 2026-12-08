@@ -110,6 +110,7 @@ model Job {
   attrsVersion       Int?
   attrsModelVersion  Int?
   attrsDescHash      String?
+  attrsInputHash     String?   // hash of title + description at the time of the stored answer (BF-032)
   attrsSource        String?   // 'rules' | 'model'
   attrsConfidence    String?   // 'high' | 'low'
   attrsEvidence      Json?     // { years?: string; clearance?: string }
@@ -120,6 +121,7 @@ model Job {
   usSource      String?   // 'rules' | 'model'
   usEvidence    String?   // verbatim quote, at most 200 chars
   usDescHash    String?   // contentHash at the time of the verdict
+  usInputHash   String?   // hash of title + location name + description at the time of the verdict (BF-032)
 
   // Index for efficient filtering
   @@unique([source, externalId])

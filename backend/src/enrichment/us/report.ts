@@ -75,6 +75,8 @@ export interface UsEnrichReport {
     modelTokensOut: number;
     estimatedCostUsd: number;
     written: number;
+    /** model verdicts carried forward because the input was unchanged (BF-032); absent in older reports */
+    carried?: number;
     remaining: number;
     durationMs: number;
     stoppedBy: UsStopReason;
@@ -159,6 +161,7 @@ export function formatUsEnrichSummary(report: UsEnrichReport): string {
     `| Model | ${modelStatus === 'off' ? 'model: off' : modelStatus} |`,
     `| Tokens (in / out) | ${c.modelTokensIn} / ${c.modelTokensOut} |`,
     `| Estimated cost (estimate, $0.10/M in, $0.40/M out) | $${c.estimatedCostUsd.toFixed(4)} |`,
+    `| Carried forward (input unchanged) | ${c.carried ?? 0} |`,
     `| Duration (ms) | ${c.durationMs} |`,
     `| Dry run | ${dry} |`,
   ];

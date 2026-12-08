@@ -16,7 +16,7 @@ import {
   UsModelStepCandidate,
 } from './usModelStep';
 import type { UsVerdict } from './validate';
-import { UsEligibilityWrite, UsVerdictSource, writeUsEligibility } from './writer';
+import { carryUsEligibility, UsEligibilityWrite, UsVerdictSource, writeUsEligibility } from './writer';
 
 export const US_ENRICH_BATCH_SIZE = 500;
 export const US_SAMPLE_LIMIT = 20;
@@ -54,6 +54,7 @@ export interface UsEnrichOptions {
 export interface UsEnrichDeps {
   pick: typeof pickJobsForUs;
   write: typeof writeUsEligibility;
+  carry: typeof carryUsEligibility;
   count: typeof countPendingUs;
   modelStep: UsModelStep | null;
   now: () => number;
@@ -71,6 +72,8 @@ export interface UsEnrichResult {
   modelTokensIn: number;
   modelTokensOut: number;
   written: number;
+  /** model verdicts kept because title, location name and description were unchanged (BF-032) */
+  carried: number;
   remaining: number;
   durationMs: number;
   stoppedBy: UsStopReason;
@@ -147,6 +150,18 @@ function pushDowngradeSample(
 }
 
 /**
+ * @summary True when a picked job's stored verdict came from the model and its title, location name and description are unchanged; rules-decided rows are always recomputed (BF-032)
+ * @tags enrichment, us-eligibility, BF-032
+ */
+export function canCarryUsVerdict(job: UsPickedJob): boolean {
+  return (
+    job.storedSource === 'model' &&
+    typeof job.inputHash === 'string' &&
+    job.storedInputHash === job.inputHash
+  );
+}
+
+/**
  * @summary Runs keyset-paginated US-eligibility enrichment (rules first, model second) with budget and cap guards
  */
 export async function runUsEnrichment(
@@ -162,6 +177,7 @@ export async function runUsEnrichment(
 
   const pick = deps?.pick ?? pickJobsForUs;
   const write = deps?.write ?? writeUsEligibility;
+  const carry = deps?.carry ?? carryUsEligibility;
   const count = deps?.count ?? countPendingUs;
   const modelStep =
     deps && 'modelStep' in deps
@@ -177,6 +193,7 @@ export async function runUsEnrichment(
   let downgraded = 0;
   let modelErrors = 0;
   let written = 0;
+  let carried = 0;
   let decidedSeen = 0;
   let downgradesSeen = 0;
   let afterId: string | undefined;
@@ -212,6 +229,7 @@ export async function runUsEnrichment(
     picked += batch.length;
     const writes: UsEligibilityWrite[] = [];
     const unresolved: UsModelStepCandidate[] = [];
+    const carryRows: Array<{ id: string; descHash: string }> = [];
     const jobById = new Map<string, UsPickedJob>();
 
     for (const job of batch) {
@@ -244,7 +262,10 @@ export async function runUsEnrichment(
           source: 'rules',
           evidence: ruleMatch.evidence,
           descHash: job.descHash,
+          inputHash: job.inputHash ?? null,
         });
+      } else if (canCarryUsVerdict(job)) {
+        carryRows.push({ id: job.id, descHash: job.descHash });
       } else {
         unresolved.push({
           id: job.id,
@@ -293,12 +314,19 @@ export async function runUsEnrichment(
           source: 'model',
           evidence: validated.evidence,
           descHash: job.descHash,
+          inputHash: job.inputHash ?? null,
         });
       }
     }
 
+    if (opts.dryRun) {
+      carried += carryRows.length;
+    }
     if (!opts.dryRun && writes.length > 0) {
       written += await write(prisma, writes);
+    }
+    if (!opts.dryRun && carryRows.length > 0) {
+      carried += await carry(prisma, carryRows);
     }
 
     afterId = batch[batch.length - 1].id;
@@ -321,6 +349,7 @@ export async function runUsEnrichment(
     modelTokensIn: usage.promptTokens,
     modelTokensOut: usage.outputTokens,
     written,
+    carried,
     remaining,
     durationMs,
     stoppedBy,

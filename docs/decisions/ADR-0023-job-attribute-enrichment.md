@@ -40,3 +40,9 @@ Implement a phased hybrid enrichment architecture (PRs E1–E6) following `docs/
 - Future E2 enrichment writes use raw SQL so Prisma `@updatedAt` / `lastUpdatedAt` (ADR-0018) is never mutated.
 - All automated enrichment and model flags default off in E1; nothing calls the extractor in production yet.
 - Guarded by new invariant **BF-026** (E1), with **BF-027** (E2) and **BF-028** (E4) planned next.
+
+## Addendum (2026-12-08, BF-032)
+- Pickers still key on `contentHash`, but a picked row whose **input** (title + description text; US: + location name) is unchanged reuses its stored answer: only `attrsDescHash` / `usDescHash` moves. Inputs are recorded in `attrsInputHash` / `usInputHash`.
+- A stored model answer for the same input is never replaced by a `low` rules result; a `high` rules result still wins. A row the current model version already tried and rejected is not re-asked.
+- `usInputHash` also covers the workplace type and `US_MODEL_VERSION`; bump that constant when the US prompt or validator changes.
+- `ATTRS_VERSION` is split: `ATTRS_RULES_VERSION` (stored in `attrsVersion`) and `ATTRS_MODEL_VERSION` (stored in `attrsModelVersion`). Bump only the one that changed; a rules bump re-runs the free rules and keeps model answers.

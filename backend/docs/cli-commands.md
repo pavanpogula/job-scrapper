@@ -231,6 +231,10 @@ Interactive `readline` loop (`Select an option [1-8]`). Runs on import (no `requ
 - Writes `output/latest-enrich-us.json` and `output/reports/<YYYY-MM>/enrich-us-<runId>.json` (`schemaVersion: 'enrich-us-1'`), prints Markdown counts + estimated token cost + deterministic seeded 20-row evidence sample (`locationName`, `verdict`, `source`, `<=120`-char `evidence`), and appends it to `$GITHUB_STEP_SUMMARY`.
 - **Localhost DB safety:** Always export and guard a localhost `DATABASE_URL` in the same shell (same guard as `enrich:jobs` above).
 
+### `npm run enrich:input-hash [-- --dry-run] [-- --max-rows=N] [-- --batch-size=N]` — `src/enrichment/InputHashCli.ts`
+- **One-off backfill (BF-032, owner only, production-affecting):** fills `attrsInputHash` / `usInputHash` only for rows the model answered or tried (`attrsModelVersion IS NOT NULL` / `usSource = 'model'`) and whose desc hash still equals `contentHash`; other rows fill on their next enrichment. Raw SQL guarded by `contentHash`; never touches `updatedAt`.
+- Run `npx prisma db push --skip-generate` first if the columns do not exist yet. Prints counts only (`scanned`, `attrsFilled`, `usFilled`).
+
 ### `npm run enrich:model-eval [-- --set=holdout|tune|all] [-- --limit=N] [-- --all-jobs] [-- --max-calls=N] [-- --price-in=N] [-- --price-out=N]` — `src/enrichment/model/ModelEvalCli.ts`
 - **Owner-only, paid evaluation tool (never run in CI or by agents):** Scores rules-only vs rules+validated-model precision/recall on the local golden set (`tests/fixtures/job-attributes/{jobs,labels}.json`) and prints estimated cost per call and per 2,000 calls.
 - Opens **no database connection** and does **not** load `.env`; requires `GEMINI_API_KEY` exported in the caller's own shell (exits `1` without sending any request when unset). Writes summary lines to stdout only (no files, never prints descriptions or keys).
