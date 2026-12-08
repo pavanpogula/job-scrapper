@@ -107,23 +107,24 @@ export async function runInputHashBackfill(
 
     const ids: string[] = [];
     const contentHashes: string[] = [];
-    const attrsHashes: Array<string | null> = [];
-    const usHashes: Array<string | null> = [];
+    // '' sentinel instead of null (Prisma raw-array type inference, 22P03)
+    const attrsHashes: string[] = [];
+    const usHashes: string[] = [];
     for (const row of rows) {
       const desc = getDescriptionText(row.metadata);
       ids.push(row.id);
       contentHashes.push(row.contentHash);
-      attrsHashes.push(row.needsAttrs ? attrsInputHash(row.title, desc) : null);
-      usHashes.push(row.needsUs ? usInputHash(row.title, row.locationName, row.workplaceType, desc) : null);
+      attrsHashes.push(row.needsAttrs ? attrsInputHash(row.title, desc) : '');
+      usHashes.push(row.needsUs ? usInputHash(row.title, row.locationName, row.workplaceType, desc) : '');
     }
-    result.attrsFilled += attrsHashes.filter((h) => h !== null).length;
-    result.usFilled += usHashes.filter((h) => h !== null).length;
+    result.attrsFilled += attrsHashes.filter((h) => h !== '').length;
+    result.usFilled += usHashes.filter((h) => h !== '').length;
 
     if (!args.dryRun) {
       await prisma.$executeRaw`
         UPDATE "Job" AS j SET
-          "attrsInputHash" = COALESCE(v.attrs_hash, j."attrsInputHash"),
-          "usInputHash"    = COALESCE(v.us_hash, j."usInputHash")
+          "attrsInputHash" = COALESCE(NULLIF(v.attrs_hash, ''), j."attrsInputHash"),
+          "usInputHash"    = COALESCE(NULLIF(v.us_hash, ''), j."usInputHash")
         FROM unnest(
           ${ids}::text[], ${contentHashes}::text[], ${attrsHashes}::text[], ${usHashes}::text[]
         ) AS v(id, content_hash, attrs_hash, us_hash)

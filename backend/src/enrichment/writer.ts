@@ -52,8 +52,10 @@ export async function writeAttributes(
   const sources: string[] = [];
   const confidences: string[] = [];
   const evidence: string[] = [];
-  const modelVersions: Array<number | null> = [];
-  const inputHashes: Array<string | null> = [];
+  // Non-null sentinels (-1, ''): Prisma infers raw-array parameter types from the values, so
+  // null elements can be sent in the wrong binary format (22P03); NULLIF restores NULL in SQL.
+  const modelVersions: number[] = [];
+  const inputHashes: string[] = [];
 
   for (const row of rows) {
     ids.push(row.id);
@@ -63,8 +65,8 @@ export async function writeAttributes(
     sources.push(row.attrs.source);
     confidences.push(row.attrs.confidence);
     evidence.push(serializeEvidence(row.attrs.evidence));
-    modelVersions.push(row.modelTried ? ATTRS_MODEL_VERSION : (row.keptModelVersion ?? null));
-    inputHashes.push(row.inputHash ?? null);
+    modelVersions.push(row.modelTried ? ATTRS_MODEL_VERSION : (row.keptModelVersion ?? -1));
+    inputHashes.push(row.inputHash ?? '');
   }
 
   return prisma.$executeRaw`
@@ -73,11 +75,11 @@ export async function writeAttributes(
       "clearanceRequired"  = v.clearance,
       "attrsVersion"       = ${ATTRS_RULES_VERSION}::int,
       "attrsDescHash"      = v.desc_hash,
-      "attrsInputHash"     = v.input_hash,
+      "attrsInputHash"     = NULLIF(v.input_hash, ''),
       "attrsSource"        = v.source,
       "attrsConfidence"    = v.confidence,
       "attrsEvidence"      = v.evidence::jsonb,
-      "attrsModelVersion"  = v.model_version
+      "attrsModelVersion"  = NULLIF(v.model_version, -1)
     FROM unnest(
       ${ids}::text[], ${years}::int[], ${clearance}::boolean[], ${descHashes}::text[],
       ${sources}::text[], ${confidences}::text[], ${evidence}::text[], ${modelVersions}::int[],

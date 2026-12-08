@@ -50,7 +50,8 @@ export async function writeUsEligibility(
   const source: string[] = [];
   const evidence: Array<string | null> = [];
   const descHashes: string[] = [];
-  const inputHashes: Array<string | null> = [];
+  // '' sentinel instead of null (Prisma raw-array type inference, 22P03); NULLIF restores NULL
+  const inputHashes: string[] = [];
 
   for (const row of rows) {
     ids.push(row.id);
@@ -59,7 +60,7 @@ export async function writeUsEligibility(
     source.push(row.source);
     evidence.push(cleanEvidence(row.evidence));
     descHashes.push(row.descHash);
-    inputHashes.push(row.inputHash ?? null);
+    inputHashes.push(row.inputHash ?? '');
   }
 
   return prisma.$executeRaw`
@@ -69,7 +70,7 @@ export async function writeUsEligibility(
       "usSource"     = v.source,
       "usEvidence"   = v.evidence,
       "usDescHash"   = v.desc_hash,
-      "usInputHash"  = v.input_hash
+      "usInputHash"  = NULLIF(v.input_hash, '')
     FROM unnest(
       ${ids}::text[],
       ${eligible}::boolean[],
