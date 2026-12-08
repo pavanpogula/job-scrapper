@@ -553,6 +553,12 @@
                         
                     </div>
                 </li><li>
+                    <div class="tree-item file" onclick="showFile('src_enrichment_InputHashCli_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>InputHashCli.ts</span>
+                        
+                    </div>
+                </li><li>
                     <div class="tree-item file" onclick="showFile('src_enrichment_picker_ts')">
                         <span class="material-icons-round">description</span>
                         <span>picker.ts</span>
@@ -1207,6 +1213,12 @@
                         
                     </div>
                 </li><li>
+                    <div class="tree-item file" onclick="showFile('tests_unit_EnrichInputHash_test_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>EnrichInputHash.test.ts</span>
+                        
+                    </div>
+                </li><li>
                     <div class="tree-item file" onclick="showFile('tests_unit_EnrichmentDispatch_test_ts')">
                         <span class="material-icons-round">description</span>
                         <span>EnrichmentDispatch.test.ts</span>
@@ -1647,7 +1659,7 @@
       },
       {
         "name": "Job",
-        "desc": "• id: String\\n• ashbyId: String\\n• source: Ats\\n• externalId: String\\n• title: String\\n• applyUrl: String\\n• companySlug: String\\n• company: Company\\n• departmentId: String\\n• department: Department\\n• locationId: String\\n• location: Location\\n• salaryMin: Float\\n• salaryMax: Float\\n• salaryCurrency: String\\n• salaryInterval: String\\n• isRemote: Boolean\\n• workplaceType: String\\n• employmentType: String\\n• publishedAt: DateTime\\n• isListed: Boolean\\n• country: String\\n• region: String\\n• city: String\\n• postalAddress: Json\\n• metadata: Json\\n• contentHash: String\\n• active: Boolean\\n• lastSeenAt: DateTime\\n• lastUpdatedAt: DateTime\\n• lastUpdatedSource: String\\n• createdAt: DateTime\\n• updatedAt: DateTime\\n• experienceMinYears: Int\\n• clearanceRequired: Boolean\\n• attrsVersion: Int\\n• attrsModelVersion: Int\\n• attrsDescHash: String\\n• attrsSource: String\\n• attrsConfidence: String\\n• attrsEvidence: Json"
+        "desc": "• id: String\\n• ashbyId: String\\n• source: Ats\\n• externalId: String\\n• title: String\\n• applyUrl: String\\n• companySlug: String\\n• company: Company\\n• departmentId: String\\n• department: Department\\n• locationId: String\\n• location: Location\\n• salaryMin: Float\\n• salaryMax: Float\\n• salaryCurrency: String\\n• salaryInterval: String\\n• isRemote: Boolean\\n• workplaceType: String\\n• employmentType: String\\n• publishedAt: DateTime\\n• isListed: Boolean\\n• country: String\\n• region: String\\n• city: String\\n• postalAddress: Json\\n• metadata: Json\\n• contentHash: String\\n• active: Boolean\\n• lastSeenAt: DateTime\\n• lastUpdatedAt: DateTime\\n• lastUpdatedSource: String\\n• createdAt: DateTime\\n• updatedAt: DateTime\\n• experienceMinYears: Int\\n• clearanceRequired: Boolean\\n• attrsVersion: Int\\n• attrsModelVersion: Int\\n• attrsDescHash: String\\n• attrsInputHash: String\\n• attrsSource: String\\n• attrsConfidence: String\\n• attrsEvidence: Json"
       }
     ]
   },
@@ -3057,6 +3069,48 @@
       }
     ]
   },
+  "src_enrichment_InputHashCli_ts": {
+    "name": "InputHashCli.ts",
+    "path": "src/enrichment/InputHashCli.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "One-off backfill of attrsInputHash / usInputHash for stored model answers whose desc hash still equals contentHash (BF-032)",
+    "tags": [
+      "enrichment",
+      "cli",
+      "backfill",
+      "sql",
+      "BF-032"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "4"
+      }
+    ],
+    "functions": [
+      {
+        "name": "parseInputHashArgs()",
+        "desc": "Parses --max-rows=N, --batch-size=N and --dry-run; rejects unknown flags"
+      },
+      {
+        "name": "backfillWhere()",
+        "desc": "Rows with a model answer (attributes or US) whose stored desc hash equals contentHash and whose input hash is still empty"
+      },
+      {
+        "name": "runInputHashBackfill()",
+        "desc": "Keyset-paginated backfill: computes input hashes from the same text the steps read and writes them with raw SQL guarded by contentHash"
+      },
+      {
+        "name": "main()",
+        "desc": "CLI entry: runs the backfill and prints counts only (no row values)"
+      }
+    ]
+  },
   "src_enrichment_buckets_ts": {
     "name": "buckets.ts",
     "path": "src/enrichment/buckets.ts",
@@ -3383,8 +3437,8 @@
         "desc": "Normalizes database attrsConfidence values to the AttrsConfidence union or null"
       },
       {
-        "name": "pickJobsForEnrichment()",
-        "desc": "Keyset-picks a batch of active jobs needing enrichment, projecting only the description key needed"
+        "name": "toStoredAttrs()",
+        "desc": "Maps the stored attribute columns of a picked row (BF-032)"
       },
       {
         "name": "countPickable()",
@@ -3621,10 +3675,18 @@
       },
       {
         "label": "Functions",
-        "value": "1"
+        "value": "3"
       }
     ],
     "functions": [
+      {
+        "name": "canCarryForward()",
+        "desc": "True when a picked job's title + description and the rules version are unchanged and no model retry is due, so the stored answer is carried forward (BF-032)"
+      },
+      {
+        "name": "keepStoredModelAnswers()",
+        "desc": "Keeps a stored current-version model answer for the same input when the rules still give low, so neither a rules-only run nor the model step replaces it (BF-032)"
+      },
       {
         "name": "runEnrichment()",
         "desc": "Runs sequential keyset batches of job attribute enrichment until exhausted, capped, or budget expires"
@@ -3694,7 +3756,7 @@
       },
       {
         "label": "Functions",
-        "value": "2"
+        "value": "4"
       }
     ],
     "functions": [
@@ -3705,6 +3767,14 @@
       {
         "name": "hashDescription()",
         "desc": "Computes a 64-char hex SHA-256 hash of whitespace-collapsed description text"
+      },
+      {
+        "name": "attrsInputHash()",
+        "desc": "Hash of exactly what the attribute steps read (title + description text); place, salary and other fields are excluded (BF-032)"
+      },
+      {
+        "name": "usInputHash()",
+        "desc": "Hash of exactly what the US steps read (title + location name + description text) (BF-032)"
       }
     ]
   },
@@ -3950,7 +4020,7 @@
       },
       {
         "label": "Functions",
-        "value": "4"
+        "value": "5"
       }
     ],
     "functions": [
@@ -3965,6 +4035,10 @@
       {
         "name": "pushDowngradeSample()",
         "desc": "Reservoir-samples up to US_DOWNGRADE_SAMPLE_LIMIT downgraded model outputs with evidence capped at 240 chars"
+      },
+      {
+        "name": "canCarryUsVerdict()",
+        "desc": "True when a picked job's stored verdict came from the model and its title, location name and description are unchanged; rules-decided rows are always recomputed (BF-032)"
       },
       {
         "name": "runUsEnrichment()",
@@ -4095,7 +4169,7 @@
       },
       {
         "label": "Functions",
-        "value": "2"
+        "value": "3"
       }
     ],
     "functions": [
@@ -4106,6 +4180,10 @@
       {
         "name": "writeUsEligibility()",
         "desc": "Persists a batch of US-eligibility verdicts via raw UPDATE FROM unnest, guarding active, country IS NULL, and contentHash"
+      },
+      {
+        "name": "carryUsEligibility()",
+        "desc": "Moves usDescHash forward for model verdicts whose title, location name and description did not change (BF-032)"
       }
     ]
   },
@@ -4114,12 +4192,13 @@
     "path": "src/enrichment/version.ts",
     "icon": "📝",
     "iconClass": "blue",
-    "summary": "Bump when rules change; every job is re-processed by E2's picker (attrsVersion < ATTRS_VERSION).",
+    "summary": "Rules and model versions for job attributes; bump only the one that changed (BF-032)",
     "tags": [
       "enrichment",
       "version",
       "job-attributes",
-      "ADR-0023"
+      "ADR-0023",
+      "BF-032"
     ],
     "info": [
       {
@@ -4155,7 +4234,7 @@
       },
       {
         "label": "Functions",
-        "value": "2"
+        "value": "3"
       }
     ],
     "functions": [
@@ -4166,6 +4245,10 @@
       {
         "name": "writeAttributes()",
         "desc": "Persists a batch of enrichment results via raw UPDATE FROM unnest, guarding active and contentHash"
+      },
+      {
+        "name": "carryAttributes()",
+        "desc": "Moves attrsDescHash forward for rows whose title + description did not change, keeping the stored answer (BF-032)"
       }
     ]
   },
@@ -7111,6 +7194,35 @@
       {
         "name": "captureClient()",
         "desc": "Builds a mock Prisma whose tagged $executeRaw captures every interpolated value."
+      }
+    ]
+  },
+  "tests_unit_EnrichInputHash_test_ts": {
+    "name": "EnrichInputHash.test.ts",
+    "path": "tests/unit/EnrichInputHash.test.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "BF-032: enrichment reuses stored answers when title/description (and US location) did not change, keeps model answers over low rules results, and still retries never-tried low rows",
+    "tags": [
+      "unit",
+      "enrichment",
+      "us-eligibility",
+      "BF-032"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "1"
+      }
+    ],
+    "functions": [
+      {
+        "name": "fakeModel()",
+        "desc": "Fake model step: records the ids it would ask about (prior confidence low) and answers 3 years."
       }
     ]
   },

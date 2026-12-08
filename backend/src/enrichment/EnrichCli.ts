@@ -137,6 +137,8 @@ export async function main(argv: string[] = process.argv.slice(2)): Promise<void
         modelTokensIn: result.modelTokensIn,
         modelTokensOut: result.modelTokensOut,
         written: result.written,
+        carried: result.carried,
+        modelKept: result.modelKept,
         remaining: result.remaining,
         durationMs: result.durationMs,
         stoppedBy: result.stoppedBy,

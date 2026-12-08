@@ -34,3 +34,19 @@ export function hashDescription(text: string): string {
   const normalized = text.replace(/\s+/g, ' ').trim();
   return createHash('sha256').update(normalized, 'utf8').digest('hex');
 }
+
+/**
+ * @summary Hash of exactly what the attribute steps read (title + description text); place, salary and other fields are excluded (BF-032)
+ * @tags enrichment, hash, BF-032
+ */
+export function attrsInputHash(title: string, descriptionPlain: string): string {
+  return hashDescription(`${title}\n${descriptionPlain}`);
+}
+
+/**
+ * @summary Hash of exactly what the US steps read (title + location name + description text) (BF-032)
+ * @tags enrichment, us-eligibility, hash, BF-032
+ */
+export function usInputHash(title: string, locationName: string | null, descriptionPlain: string): string {
+  return hashDescription(`${title}\n${locationName ?? ''}\n${descriptionPlain}`);
+}

@@ -1,10 +1,22 @@
 /**
  * @file Job Attribute Extractor Version
- * @summary Bump when rules change; every job is re-processed by E2's picker (attrsVersion < ATTRS_VERSION).
- * @tags enrichment, version, job-attributes, ADR-0023
+ * @summary Rules and model versions for job attributes; bump only the one that changed (BF-032)
+ * @tags enrichment, version, job-attributes, ADR-0023, BF-032
  */
 
 /**
- * Bump when rules change; every job is re-processed by E2's picker (attrsVersion < ATTRS_VERSION).
+ * Rules version stored in `attrsVersion`. Bump when the rules change: every job is re-processed by the
+ * picker (attrsVersion < ATTRS_RULES_VERSION) and stored model answers are kept when their input is unchanged.
  */
-export const ATTRS_VERSION = 2;
+export const ATTRS_RULES_VERSION = 2;
+
+/**
+ * Model prompt/validator version stored in `attrsModelVersion`. Bump only when the prompt or validator
+ * changes: low rows whose model version is older are asked again when the model is enabled.
+ */
+export const ATTRS_MODEL_VERSION = 2;
+
+/**
+ * Backward-compatible alias for the rules version.
+ */
+export const ATTRS_VERSION = ATTRS_RULES_VERSION;

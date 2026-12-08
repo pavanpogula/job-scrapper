@@ -36,6 +36,10 @@ export interface EnrichReport {
     modelTokensIn: number;
     modelTokensOut: number;
     written: number;
+    /** unchanged-input rows carried forward (BF-032); absent in older reports */
+    carried?: number;
+    /** stored model answers kept over a low rules result (BF-032) */
+    modelKept?: number;
     remaining: number;
     durationMs: number;
     stoppedBy: StopReason;
@@ -86,6 +90,8 @@ export function formatEnrichSummary(report: EnrichReport): string {
     `| Model stopped by | ${c.modelStoppedBy ?? 'off'} |`,
     `| Model tokens in | ${c.modelTokensIn} |`,
     `| Model tokens out | ${c.modelTokensOut} |`,
+    `| Carried forward (input unchanged) | ${c.carried ?? 0} |`,
+    `| Model answers kept | ${c.modelKept ?? 0} |`,
     '',
     `Backfill complete: ${complete} (\`remaining\` = ${c.remaining}). Dry run: ${dry}. Description bytes read: ${mb} MB.`,
   ].join('\n');

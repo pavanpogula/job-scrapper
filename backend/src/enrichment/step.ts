@@ -4,13 +4,31 @@
  * @tags enrichment, step, pipeline, registry, BF-027
  */
 
-import { AttrsConfidence, EnrichmentInput, JobAttributes } from './types';
+import { AttrsConfidence, AttrsSource, EnrichmentInput, JobAttributes } from './types';
 import { buildModelStep } from './model/modelStep';
 import { createRulesStep } from './rulesStep';
+
+/**
+ * @summary The stored attribute answer of a picked job, used to carry it forward or keep a model answer (BF-032)
+ * @tags enrichment, BF-032
+ */
+export interface StoredAttrs {
+  inputHash: string | null;
+  version: number | null;
+  modelVersion: number | null;
+  source: AttrsSource | null;
+  experienceMinYears: number | null;
+  clearanceRequired: boolean;
+  evidence: JobAttributes['evidence'];
+}
 
 export interface PickedJob extends EnrichmentInput {
   attrsConfidence: AttrsConfidence | null;
   descHash: string;
+  /** attrsInputHash of the current title + description (BF-032); absent in older callers */
+  inputHash?: string;
+  /** stored answer (BF-032); absent in older callers */
+  stored?: StoredAttrs;
 }
 
 export interface EnrichCounts {
@@ -24,6 +42,10 @@ export interface EnrichCounts {
   modelTokensIn: number;
   modelTokensOut: number;
   written: number;
+  /** picked rows whose input was unchanged: only attrsDescHash was moved forward (BF-032) */
+  carried: number;
+  /** rows whose stored model answer was kept because the rules still gave low (BF-032) */
+  modelKept: number;
 }
 
 export interface StepRunContext {
@@ -103,5 +125,7 @@ export function emptyCounts(): EnrichCounts {
     modelTokensIn: 0,
     modelTokensOut: 0,
     written: 0,
+    carried: 0,
+    modelKept: 0,
   };
 }

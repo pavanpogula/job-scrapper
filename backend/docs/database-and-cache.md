@@ -61,6 +61,7 @@ erDiagram
         Int attrsVersion "nullable"
         Int attrsModelVersion "nullable"
         String attrsDescHash "nullable (contentHash snapshot)"
+        String attrsInputHash "nullable (title+description hash)"
         String attrsSource "nullable ('rules'|'model')"
         String attrsConfidence "nullable ('high'|'low')"
         Json attrsEvidence "nullable jsonb ({years?, clearance?})"
@@ -151,9 +152,10 @@ Empty names (`""`) are not stored → `departmentId`/`locationId = null`.
 | `contentHash` | `String` | `md5` across 16 fields (`title`, `location`, `department`, `salary.min`, `salary.max`, `salary.currency`, `salary.interval`, `isRemote`, `workplaceType`, `employmentType`, `publishedAt`, `applyUrl`, `isListed`, `country`, `region`, `city`) |
 | `experienceMinYears` | `Int?` | Minimum required years of experience extracted by enrichment (`0..30`, or `null` when unspecified / unprocessed; indexed) |
 | `clearanceRequired` | `Boolean?` | Security clearance requirement or eligibility flag (`true`/`false`, `null` when unprocessed; indexed) |
-| `attrsVersion` | `Int?` | Extractor version (`ATTRS_VERSION`) that produced the values (`IS NULL` = unprocessed) |
-| `attrsModelVersion` | `Int?` | Extractor version at which the LLM fallback was last tried for this row (`null` when not tried for current content) |
+| `attrsVersion` | `Int?` | Rules version (`ATTRS_RULES_VERSION`) that produced the values (`IS NULL` = unprocessed) |
+| `attrsModelVersion` | `Int?` | Model version (`ATTRS_MODEL_VERSION`) at which the LLM fallback was last tried, or of a kept model answer (`null` when not tried for the current input) |
 | `attrsDescHash` | `String?` | The job's `contentHash` when it was processed (00-PLAN Amendment) |
+| `attrsInputHash` | `String?` | sha256 of title + description text the stored answer came from; equal input = answer carried forward (BF-032) |
 | `attrsSource` | `String?` | Enrichment source (`'rules'` \| `'model'`) |
 | `attrsConfidence` | `String?` | Enrichment confidence (`'high'` \| `'low'`) |
 | `attrsEvidence` | `Json?` (Postgres `jsonb`) | Short original-text evidence snippets (`{ years?: string; clearance?: string }`, each `<= 160` chars) for audits |
@@ -162,6 +164,7 @@ Empty names (`""`) are not stored → `departmentId`/`locationId = null`.
 | `usSource` | `String?` | US-eligibility source (`'rules'` \| `'model'`) |
 | `usEvidence` | `String?` | Verbatim supporting quote (`<= 200` chars) from title, location, or description (`null` for `unclear`) |
 | `usDescHash` | `String?` | The job's `contentHash` at the time the US verdict was written |
+| `usInputHash` | `String?` | sha256 of title + location name + description text of the stored verdict; model verdicts with equal input are carried forward (BF-032) |
 | `active` | `Boolean` | `@default(true)`; `true` on every create/update, `false` via `deactivateStaleJobs()` |
 | `createdAt` | `DateTime` | `@default(now())` |
 | `updatedAt` | `DateTime` | `@updatedAt` (also set explicitly to `new Date()` on update) |
