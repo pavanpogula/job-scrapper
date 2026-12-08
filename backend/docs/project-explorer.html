@@ -4083,7 +4083,7 @@
     "functions": [
       {
         "name": "classifyDowngradeReason()",
-        "desc": "Classifies why a model response was downgraded by validateUsAnswer without re-implementing validation rules"
+        "desc": "Classifies why a model response was downgraded by validateUsAnswer without re-implementing validation rules (prompt label stripped first, FP4)"
       },
       {
         "name": "parseUsModelAnswer()",
@@ -4127,17 +4127,21 @@
       },
       {
         "label": "Functions",
-        "value": "7"
+        "value": "8"
       }
     ],
     "functions": [
       {
         "name": "stripPromptLabel()",
-        "desc": "Removes a leading prompt label (`Job title:`, `Location:`, `Workplace:`) the model may copy into its quote (FP4)"
+        "desc": "Removes a leading prompt label (`Job title:`, `Location:`) the model may copy into its quote (FP4)"
       },
       {
         "name": "stripTimeZonePhrases()",
         "desc": "Removes US time-zone phrases so a working-hours requirement is not read as a US location cue (FP4)"
+      },
+      {
+        "name": "isGenericLocation()",
+        "desc": "Returns true when locationName is missing or a generic non-geographic label such as Remote or Hybrid"
       },
       {
         "name": "hasUsStateOrCity()",

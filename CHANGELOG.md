@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **fix(enrichment): US validator strips prompt labels and ignores time-zone phrases as US cues (`FP4`)**
   - Root cause: the model often quotes `Location: …` (a label our prompt adds), so the verbatim check rejected true answers; and "U.S. Eastern time zone hours" passed the `us` cue test although it is a working-hours rule, not a location.
-  - Changes: `stripPromptLabel` (`Job title:` / `Location:` / `Workplace:`) before the verbatim match and in `classifyDowngradeReason`; `stripTimeZonePhrases` before the `us` cue test, so a time-zone-only quote is downgraded with `no_us_cue`; `US_MODEL_VERSION` 1 → 2 so stored model verdicts are re-checked when their job is next re-picked (BF-032).
+  - Changes: `stripPromptLabel` (`Job title:` / `Location:` / `Workplace:`) before the verbatim match and in `classifyDowngradeReason`; `stripTimeZonePhrases` before the `us` cue test, so a time-zone-only quote is downgraded with `no_us_cue`; `ET`/`CT`/`MT`/`PT` count only directly before "time"/"hours" or after a clock time, so state codes ("Stamford, CT") are kept; `Workplace:` is not stripped (its value is not in the validation text).
   - Guards & docs: new `UsValidatorGuards.test.ts`; known issue #68 (answers stored before this fix).
 
 - **fix(enrichment): reuse enrichment answers when the input did not change and never replace model answers by low rules results (`BF-032`, `FP2`)**

@@ -63,7 +63,8 @@ export interface UsModelStepOutput {
 const VALID_VERDICT_SET: ReadonlySet<string> = new Set(US_VERDICTS);
 
 /**
- * @summary Classifies why a model response was downgraded by validateUsAnswer without re-implementing validation rules
+ * @summary Classifies why a model response was downgraded by validateUsAnswer without re-implementing validation rules (prompt label stripped first, FP4)
+ * @tags enrichment, us-eligibility, validator, FP4
  */
 export function classifyDowngradeReason(
   input: UsValidationInput,

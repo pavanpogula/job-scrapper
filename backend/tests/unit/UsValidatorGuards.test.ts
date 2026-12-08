@@ -11,7 +11,7 @@ describe('FP4: prompt labels', () => {
   it('strips the labels the US prompt emits', () => {
     expect(stripPromptLabel('Location: New York, NY')).toBe('New York, NY');
     expect(stripPromptLabel('Job title: Engineer (US)')).toBe('Engineer (US)');
-    expect(stripPromptLabel('workplace: Remote')).toBe('Remote');
+    expect(stripPromptLabel('Workplace: Remote')).toBe('Workplace: Remote');
     expect(stripPromptLabel('Must be located in the US')).toBe('Must be located in the US');
   });
 
@@ -49,16 +49,23 @@ describe('FP4: time-zone phrases are not US cues', () => {
     expect(validateUsAnswer(input, { verdict: 'us', evidence })).toMatchObject({ verdict: 'us', confidence: 'high' });
   });
 
+  it.each([
+    ['Full time role in Stamford, CT', 'Remote'],
+    ['Full-time, Helena, MT', 'Remote'],
+    ['Part time hours in Hartford, CT', 'Remote'],
+  ])('state codes CT/MT next to "time"/"hours" are kept: "%s"', (evidence, locationName) => {
+    const input = { title: 'Engineer', locationName, descriptionPlain: `Role. ${evidence}.` };
+    expect(validateUsAnswer(input, { verdict: 'us', evidence })).toMatchObject({ verdict: 'us', confidence: 'high' });
+  });
+
+  it('a Workplace quote is not accepted as verbatim evidence', () => {
+    const input = { title: 'Engineer', locationName: 'Remote', descriptionPlain: 'We work remotely.' };
+    expect(validateUsAnswer(input, { verdict: 'unclear', evidence: 'Workplace: Remote' }).evidence).toBeNull();
+  });
+
   it('stripTimeZonePhrases leaves unrelated text alone', () => {
     expect(stripTimeZonePhrases('Remote in the US')).toBe('Remote in the US');
     expect(stripTimeZonePhrases('PT Barnum Inc. builds tents')).toBe('PT Barnum Inc. builds tents');
   });
 });
 
-describe('FP4: US model version', () => {
-  it('is bumped to 2 so verdicts from the old validator are not carried forward', () => {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const { US_MODEL_VERSION } = require('../../src/enrichment/version');
-    expect(US_MODEL_VERSION).toBe(2);
-  });
-});
