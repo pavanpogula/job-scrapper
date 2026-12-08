@@ -7,6 +7,7 @@
 import fs from 'fs';
 import dotenv from 'dotenv';
 import { PrismaClient } from '@prisma/client';
+import { fetchPlaceDiff, formatPlaceDiff } from './PlaceDiff';
 import {
   fetchLocationGroups,
   formatLocationAudit,
@@ -22,13 +23,44 @@ export function sanitizeAuditError(err: unknown): string {
 }
 
 /**
- * @summary Runs the read-only location audit against Prisma, printing Markdown and appending GITHUB_STEP_SUMMARY when configured
+ * @summary Parses `--diff` and `--max-rows=N` (FP3); rejects unknown flags
+ * @tags audit, cli, FP3
  */
-export async function runLocationAuditCli(): Promise<void> {
+export function parseLocationAuditArgs(argv: string[]): { diff: boolean; maxRows: number | null } {
+  let diff = false;
+  let maxRows: number | null = null;
+  for (const arg of argv) {
+    if (arg === '--diff') {
+      diff = true;
+    } else if (arg.startsWith('--max-rows=')) {
+      const raw = arg.slice('--max-rows='.length);
+      if (!/^\d+$/.test(raw) || Number(raw) < 1) {
+        throw new Error(`--max-rows must be a positive integer, got "${raw}"`);
+      }
+      maxRows = Number(raw);
+    } else {
+      throw new Error(`Unknown argument: ${arg}`);
+    }
+  }
+  return { diff, maxRows };
+}
+
+/**
+ * @summary Runs the read-only location audit against Prisma, printing Markdown and appending GITHUB_STEP_SUMMARY when configured;
+ * `--diff` prints the stored vs recomputed place diff instead (FP3)
+ * @tags audit, cli, read-only
+ */
+export async function runLocationAuditCli(argv: string[] = process.argv.slice(2)): Promise<void> {
   dotenv.config({ quiet: true });
+  const args = parseLocationAuditArgs(argv);
   const prisma = new PrismaClient();
 
   try {
+    if (args.diff) {
+      const diff = await fetchPlaceDiff(prisma, { maxRows: args.maxRows });
+      process.stdout.write(`${formatPlaceDiff(diff)}\n`);
+      return;
+    }
     const rows = await fetchLocationGroups(prisma);
     const report = summarizeLocationGroups(rows);
     const markdown = formatLocationAudit(report);

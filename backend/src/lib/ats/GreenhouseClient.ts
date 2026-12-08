@@ -169,7 +169,7 @@ function parseGreenhouseLocations(rawLocationName: unknown): {
 /**
  * @summary Resolves country/region/city for a Greenhouse job using resolveJobPlace across primary location, secondaryLocations, and offices, preserving same-city office matching and fuller-office region enrichment.
  */
-function parseGreenhouseOfficePostal(
+export function parseGreenhouseOfficePostal(
   offices: GreenhouseOffice[] | null | undefined,
   locationText?: string | null,
   secondaryLocations?: ReadonlyArray<{ location?: string | null } | string> | null

@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **fix(place): close parser gaps and add a read-only `audit:location --diff` (`FP3`)**
+  - Root cause: `parsePlace` missed `NYC` / `SF` / `Bay Area`, `(SF HQ)` parentheticals, `Hybrid -` / `Onsite -` prefixes, multi-place strings (`SF | NYC`, `London or New York`, `Westport, CT & New York City`), and `New York, New York - Stamford, Connecticut`; `Remote, IN` / `Remote, DE` were forced to US.
+  - Changes: `place.ts` (parenthetical and prefix handling, aliases, `isUsMultiPlace`, trailing state name with another US state part, `Remote` + ambiguous `IN`/`DE` left unresolved); `audit:location --diff [--max-rows=N]` (`src/utils/PlaceDiff.ts`) recomputes each source's place the client's way and reports stored → recomputed country pairs; `parseGreenhouseOfficePostal` exported. No `_normVersion` bump: place-only changes keep dates (BF-031).
+  - Owner step before merge: `cd backend && npm run audit:location -- --diff` against production (read-only) to size the change.
+  - Guards & docs: 32 `fp3-gaps` golden rows (negatives included), new `PlaceDiff.test.ts`, `LocationAudit` integration test (diff is read-only); `cli-commands`, `architecture-and-workflows`, known issue #63, `docs/testing.md`.
+
 - **fix(enrichment): read years next to "Bonus points" and under a bare REQUIRED heading (`FP5`, `BF-026`)**
   - Root cause: `MONEY_LINE_RE` treated any line with "bonus" as a pay line, so "6+ years … Bonus points if …" was skipped (a years cue sharing the sentence with "bonus points" is still read as preferred, unchanged); `REQ_HEADING_RE` did not accept a bare `REQUIRED` heading, so "- 5+ years in data engineering" under it was not read as required.
   - Changes: `bonus` still marks a pay line except in "bonus points / qualifications / skills", "bonus if", "bonus for"; bare `REQUIRED` and `Required Skills / Experience / Background / Qualifications` headings; `ATTRS_RULES_VERSION` 2 → 3 (model version unchanged).

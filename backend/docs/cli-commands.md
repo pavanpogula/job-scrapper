@@ -276,6 +276,7 @@ Interactive `readline` loop (`Select an option [1-8]`). Runs on import (no `requ
   * `Suspect US with a known non-US city`: suspect US rows whose normalized city part matches `NON_US_CITY_SEED` (`Total jobs` + top 60 `(Location, Source, Jobs)`).
   * `Suspect US, foreign-dominant codes`: full distinct suspect location lists for `CO`, `DE`, `IL`, `IN`, and `Georgia` (capped at 150 per code with an omitted count row).
   * `Remote mismatch by source` and `Remote mismatch locations`: mismatch totals grouped by `(source, isRemote, workplaceType)` and top 40 `(location, source, workplaceType)` rows.
+- **`--diff [--max-rows=N]` (FP3, read-only):** instead of the tables, recomputes every active job's place the way its client does (Ashby: location + `secondaryLocations` + raw `address.postalAddress` from `metadata`; Greenhouse: `parseGreenhouseOfficePostal` with `metadata.offices`; Lever: `metadata.country`) and prints counts by `stored country -> recomputed country` with up to 20 location examples per pair, plus the number of rows where only region/city would change. Reads only place columns and place inputs (never descriptions); run it from a branch to size a parser change before merging.
 - **Production vs local:** In production, run **Actions → Daily scrape → Run workflow → `location_audit` = true** (all scrape, classify, and enrichment steps are skipped). For local testing, export and guard a localhost DB URL in the same shell:
   ```bash
   export DATABASE_URL='postgresql://test:test@localhost:5432/loc_test?schema=public'

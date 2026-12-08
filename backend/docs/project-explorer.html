@@ -809,6 +809,12 @@
                         
                     </div>
                 </li><li>
+                    <div class="tree-item file" onclick="showFile('src_utils_PlaceDiff_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>PlaceDiff.ts</span>
+                        
+                    </div>
+                </li><li>
                     <div class="tree-item file" onclick="showFile('src_utils_ProcessCdxData_ts')">
                         <span class="material-icons-round">description</span>
                         <span>ProcessCdxData.ts</span>
@@ -1402,6 +1408,12 @@
                     <div class="tree-item file" onclick="showFile('tests_unit_PerSourceLimiter_test_ts')">
                         <span class="material-icons-round">description</span>
                         <span>PerSourceLimiter.test.ts</span>
+                        
+                    </div>
+                </li><li>
+                    <div class="tree-item file" onclick="showFile('tests_unit_PlaceDiff_test_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>PlaceDiff.test.ts</span>
                         
                     </div>
                 </li><li>
@@ -5003,7 +5015,7 @@
       },
       {
         "label": "Functions",
-        "value": "7"
+        "value": "8"
       }
     ],
     "functions": [
@@ -5014,6 +5026,10 @@
       {
         "name": "normalise()",
         "desc": "Pre-normalises real-world ATS place strings (qualifiers, HQ prefixes, D.C., US-/ST- prefixes, Remote/trailing country forms)"
+      },
+      {
+        "name": "isUsMultiPlace()",
+        "desc": "True when a multi-place string (\"SF | NYC\", \"London or New York\", \"SF, NYC\") names a US place in one segment."
       },
       {
         "name": "placeScope()",
@@ -5534,7 +5550,7 @@
       },
       {
         "label": "Functions",
-        "value": "2"
+        "value": "3"
       }
     ],
     "functions": [
@@ -5543,8 +5559,58 @@
         "desc": "Redacts Postgres connection URLs before logging CLI error messages"
       },
       {
+        "name": "parseLocationAuditArgs()",
+        "desc": "Parses `--diff` and `--max-rows=N` (FP3); rejects unknown flags"
+      },
+      {
         "name": "runLocationAuditCli()",
-        "desc": "Runs the read-only location audit against Prisma, printing Markdown and appending GITHUB_STEP_SUMMARY when configured"
+        "desc": "Runs the read-only location audit against Prisma, printing Markdown and appending GITHUB_STEP_SUMMARY when configured;"
+      }
+    ]
+  },
+  "src_utils_PlaceDiff_ts": {
+    "name": "PlaceDiff.ts",
+    "path": "src/utils/PlaceDiff.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "Read-only dry run for place-parser changes: recomputes each active job's place the way its ATS client does and reports stored vs recomputed country pairs (FP3)",
+    "tags": [
+      "audit",
+      "location",
+      "place",
+      "read-only",
+      "FP3"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "5"
+      }
+    ],
+    "functions": [
+      {
+        "name": "record()",
+        "desc": "Narrows an unknown JSON value to a plain object (arrays and null become {})"
+      },
+      {
+        "name": "recomputeStoredPlace()",
+        "desc": "Recomputes a stored job's place with the same inputs its client uses: Ashby = location + secondaryLocations + raw postalAddress; Greenhouse = location + secondaryLocations + offices; Lever = location + secondaryLocations + explicit country"
+      },
+      {
+        "name": "summarizePlaceDiff()",
+        "desc": "Accumulates stored vs recomputed places into counts by \"old country -> new country\" with up to `maxExamples` location texts per pair"
+      },
+      {
+        "name": "fetchPlaceDiff()",
+        "desc": "Keyset-reads active jobs (place columns and place inputs only, never descriptions) and summarizes the diff; read-only"
+      },
+      {
+        "name": "formatPlaceDiff()",
+        "desc": "Formats the place diff as Markdown: totals, then each country pair with its count and example location texts"
       }
     ]
   },
@@ -8031,6 +8097,30 @@
       "Multi-Source",
       "AtsClient",
       "ADR-0021"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "0"
+      }
+    ],
+    "functions": []
+  },
+  "tests_unit_PlaceDiff_test_ts": {
+    "name": "PlaceDiff.test.ts",
+    "path": "tests/unit/PlaceDiff.test.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "FP3 step 0: the read-only place diff recomputes each source's place with its client's inputs and groups country changes",
+    "tags": [
+      "unit",
+      "audit",
+      "place",
+      "FP3"
     ],
     "info": [
       {
