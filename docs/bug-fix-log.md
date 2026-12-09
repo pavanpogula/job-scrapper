@@ -425,8 +425,11 @@ The clause-by-clause test mapping and coverage numbers are in [`11-testing-guide
 - **Root cause & fix:**
   - **Cause:** `tokenizeSearch` (`backend/src/lib/search.ts`) cut with `String.slice`, which counts UTF-16 units.
   - **Fix:** a `cutAt` helper drops a trailing high surrogate after each cut. Whole emoji are kept.
+  - **Same bug, companies search:** `/v1/companies` (`queryCompanies`) cut its search at 100 with `slice`. Postgres rejected the lone surrogate and the request failed with 500, confirmed on a local Postgres. It now uses `cutAt` too.
 - **Regression Invariant:** search tokens and `canonicalSearch` are always well-formed UTF-16.
-- **Guarding tests:** `backend/tests/unit/SearchTokenize.test.ts`, "BF-039" (3 cases failed first, plus a whole-emoji control).
+- **Guarding tests:**
+  - `backend/tests/unit/SearchTokenize.test.ts`, "BF-039" (3 cases failed first, plus a whole-emoji control).
+  - `backend/tests/integration/Search.test.ts`, "BF-039" on real Postgres: `/v1/companies` and `/v1/jobs` answer 200 (the companies case returned 500 first).
 - **Effect:** API change, so it is live only after the owner runs **Deploy to Vercel**.
 
 ---

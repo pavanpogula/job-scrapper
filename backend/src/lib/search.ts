@@ -24,7 +24,7 @@ const EDGE_PUNCTUATION = new Set(['"', "'", '“', '”', '‘', '’', '(', ')'
  *          (a lone surrogate makes encodeURIComponent in the cache key throw: BF-039)
  * @tags Search, BF-039
  */
-function cutAt(text: string, max: number): string {
+export function cutAt(text: string, max: number): string {
   const cut = text.slice(0, max);
   const last = cut.charCodeAt(cut.length - 1);
   return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut;

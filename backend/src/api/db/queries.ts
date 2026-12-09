@@ -12,7 +12,7 @@ import {
   toJobDetail,
   isValidId,
 } from '../contract';
-import { buildSearchWhere, tokenizeSearch } from '../../lib/search';
+import { buildSearchWhere, cutAt, tokenizeSearch } from '../../lib/search';
 import {
   effectivePage,
   effectivePageSize,
@@ -359,7 +359,8 @@ export async function queryCompanies(
   };
 
   if (params.search && typeof params.search === 'string') {
-    const s = params.search.trim().slice(0, 100);
+    // Never cut an emoji in half: Postgres rejects the lone surrogate and the request fails with 500 (BF-039)
+    const s = cutAt(params.search.trim(), 100);
     if (s.length > 0) {
       where.OR = [
         { name: { contains: s, mode: 'insensitive' } },

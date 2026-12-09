@@ -279,6 +279,18 @@ describeIfDb('BF-020: job search against real PostgreSQL', () => {
     });
   });
 
+  describe('BF-039: a search cut mid-emoji at its length limit', () => {
+    it('/v1/companies answers 200, never sends half an emoji to Postgres', async () => {
+      const res = await request(app).get('/v1/companies').query({ search: 'a'.repeat(99) + '\u{1F600}' });
+      expect(res.status).toBe(200);
+    });
+
+    it('/v1/jobs answers 200 for a word cut mid-emoji', async () => {
+      const res = await request(app).get('/v1/jobs').query({ search: 'a'.repeat(49) + '\u{1F600}' });
+      expect(res.status).toBe(200);
+    });
+  });
+
   describe('SA-20: sortBy=company orders by company name, not slug', () => {
     /** Company names of the returned jobs, in result order */
     async function companyOrder(sortOrder: 'asc' | 'desc'): Promise<Array<string | null>> {
