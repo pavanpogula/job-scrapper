@@ -132,6 +132,7 @@ def parse_within(text):
 
 
 def parse_country(text):
+    """@summary --country value -> two-letter ISO code or ANY. @tags cli, validation"""
     c = text.strip().upper()
     if c == "ANY" or re.fullmatch(r"[A-Z]{2}", c):
         return c
@@ -139,6 +140,7 @@ def parse_country(text):
 
 
 def parse_sources(text):
+    """@summary --sources comma list -> validated source names (ashby, greenhouse, lever). @tags cli, validation"""
     names = [s.strip().lower() for s in text.split(",") if s.strip()]
     if not names or any(n not in SOURCE_ENUM for n in names):
         raise ValueError("--sources must be a comma list of: " + ", ".join(SOURCE_ENUM))
@@ -260,6 +262,7 @@ def connection_env(database_url, base_env):
 
 
 def find_psql(explicit=None):
+    """@summary Path of the psql binary: --psql, $PSQL, PATH, then Homebrew. @tags psql"""
     for candidate in (explicit, os.environ.get("PSQL"), shutil.which("psql"), "/opt/homebrew/bin/psql"):
         if candidate and os.path.exists(candidate):
             return candidate
@@ -283,6 +286,8 @@ def run_psql(script, env, psql_bin):
 # ---------------------------------------------------------------- row transforms (pure, unit-tested)
 
 class _TextExtractor(HTMLParser):
+    """@summary HTML -> text parts with line breaks for block tags; skips script/style. @tags html"""
+
     BLOCK = {"p", "br", "div", "li", "tr", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "section"}
 
     def __init__(self):
@@ -345,10 +350,12 @@ def to_iso(value):
 
 
 def _bool(v):
+    """@summary psql boolean text (t/f) -> True/False/None. @tags transform"""
     return {"t": True, "f": False}.get(v)
 
 
 def _num(v, cast):
+    """@summary Empty text -> None, else cast(v). @tags transform"""
     return cast(v) if v not in (None, "") else None
 
 
@@ -359,6 +366,14 @@ def tracker_key(row):
         if m:
             return m.group(0)
     return str(row.get("externalId") or "")
+
+
+def in_tracker(key, tracker_text):
+    """@summary True when the job key appears in the tracker as a whole token (letters/digits around it end the
+    match), so 8386818 does not match inside 8386818002 (search audit SA-24). @tags tracker"""
+    if not key or not tracker_text:
+        return False
+    return re.search(r"(?<![0-9A-Za-z])" + re.escape(key) + r"(?![0-9A-Za-z])", tracker_text) is not None
 
 
 def transform_rows(csv_text, tracker_text=""):
@@ -377,7 +392,7 @@ def transform_rows(csv_text, tracker_text=""):
             r[k] = to_iso(r.get(k)) or None
         r["category"] = classify(r["title"] or "")
         key = tracker_key(r)
-        r["inTracker"] = bool(key and tracker_text and key in tracker_text)
+        r["inTracker"] = in_tracker(key, tracker_text)
         plain, markup = r.pop("descriptionPlain", None), r.pop("descriptionHtml", None)
         if plain and plain.strip():
             r["descriptionSource"], r["description"] = "plain", plain.strip()
@@ -392,6 +407,7 @@ def transform_rows(csv_text, tracker_text=""):
 # ---------------------------------------------------------------- outputs
 
 def write_outputs(rows, out_dir, stamp, with_description):
+    """@summary Writes jobs-<stamp>.csv (+ .json) and atomic jobs-latest copies; returns the paths. @tags outputs"""
     os.makedirs(out_dir, exist_ok=True)
     paths = {}
     csv_path = os.path.join(out_dir, "jobs-%s.csv" % stamp)
@@ -414,6 +430,7 @@ def write_outputs(rows, out_dir, stamp, with_description):
 
 
 def summarize(rows, opts, hidden=0):
+    """@summary Human summary: counts by source/category/workplace, window range, limit warning. @tags outputs"""
     by = lambda key: ", ".join("%s %d" % (k or "-", n) for k, n in Counter(r.get(key) for r in rows).most_common())
     lines = [
         "jobs exported: %d (limit %d)" % (len(rows), opts.limit),
@@ -423,9 +440,12 @@ def summarize(rows, opts, hidden=0):
         "country source: " + (by("countrySource") or "-"),
         "already in tracker: %d in this list, %d hidden by --hide-applied" % (sum(1 for r in rows if r["inTracker"]), hidden),
     ]
-    if rows:
-        lines.append("newest: %s   oldest: %s" % (rows[0]["freshAt"], rows[-1]["freshAt"]))
-    if len(rows) >= opts.limit:
+    field = "publishedAt" if opts.new_only else "freshAt"
+    stamps = [r.get(field) or r.get("freshAt") for r in rows]
+    stamps = [t for t in stamps if t]
+    if stamps:
+        lines.append("newest: %s   oldest: %s" % (max(stamps), min(stamps)))
+    if len(rows) + hidden >= opts.limit:
         lines.append("WARNING: limit reached, raise --limit or shorten --within to see everything")
     return "\n".join(lines)
 
@@ -433,6 +453,7 @@ def summarize(rows, opts, hidden=0):
 # ---------------------------------------------------------------- CLI
 
 def parse_args(argv):
+    """@summary argparse definition of the CLI flags. @tags cli"""
     p = argparse.ArgumentParser(description="Export latest matching jobs to CSV/JSON (read-only).")
     p.add_argument("--roles", default=",".join(DEFAULT_ROLES), help="comma list of whole-word title words/phrases (default: sde, swe, software engineer/developer, engineer, developer, frontend, backend, java, react, fullstack, ...)")
     p.add_argument("--exclude", default=",".join(DEFAULT_EXCLUDE), help="title words to drop, or 'none'")
@@ -455,6 +476,7 @@ def parse_args(argv):
 
 
 def options_from_args(a):
+    """@summary Parsed flags -> validated Options (raises ValueError on bad input). @tags cli, validation"""
     if not 1 <= a.limit <= 20000:
         raise ValueError("--limit must be between 1 and 20000")
     if not 0 <= a.max_years <= 30:
@@ -484,6 +506,7 @@ def read_tracker_text(path):
 
 
 def main(argv=None):
+    """@summary CLI entry: build SQL, run it read-only, transform, write outputs, print summary. @tags cli"""
     args = parse_args(argv)
     try:
         opts = options_from_args(args)

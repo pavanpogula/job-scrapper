@@ -26,7 +26,7 @@ Every export so far was run by hand. Meanwhile the same enrichment already runs 
 Option 5:
 - `scrape-daily.yml` gains **Export jobs for the job search**, right after `Enrich US eligibility`, followed by **Upload job export artifact**.
 - The export is gated by repo variable `EXPORT_ENABLED == 'true'` (default off). It skips on the same dispatch modes as enrichment (backfills, location audit, fixture, rollback, publish-only) and when the scrape exit code is `1`.
-- It is `continue-on-error: true` with `timeout-minutes: 3`, so it never fails the scrape and fits the scheduled worst case: 115 min, which is the 2-hour cadence minus 5 (repo test).
+- The export and the upload are both `continue-on-error: true`; the export has `timeout-minutes: 3`, so it never fails the scrape and fits the scheduled worst case: 115 min, which is the 2-hour cadence minus 5 (repo test).
 - It runs `scripts/job-export/export_jobs.py --within ${EXPORT_WITHIN:-1d} --sources ashby,greenhouse,lever` inside `BEGIN READ ONLY`, and **never with `--hide-applied`**: the applied-jobs tracker is private and stays on the owner's Mac.
 - The artifact is named `job-export` and holds `jobs-latest.json` and `jobs-latest.csv`, with 3-day retention.
 - On the Mac, a pull script downloads the newest `job-export` artifact with `gh`, hides already-applied jobs with whole-token key matching, and writes the same `out/jobs-latest.*` files that the shortlist step already reads. The batch skill runs it first.
@@ -38,7 +38,7 @@ Option 5:
   - The export is read-only: the transaction is `BEGIN READ ONLY`, so Postgres rejects any write.
   - The CI export never hides applied jobs.
   - The artifact contains only `jobs-latest.*` and is kept 3 days.
-  - Guarded by `scripts/repo-tests/toggles.test.mjs` (step order, gates, no secrets, upload only on success, retention, worst-case budget) and `scripts/repo-tests/job-export.test.mjs`, which runs the 30 Python unit tests of `scripts/job-export/tests/`, including SQL tests against a throwaway local Postgres when `initdb` is installed.
+  - Guarded by `scripts/repo-tests/toggles.test.mjs` (step order, gates, no secrets, upload only on success, retention, worst-case budget) and `scripts/repo-tests/job-export.test.mjs`, which runs the 32 Python unit tests of `scripts/job-export/tests/`, including SQL tests against a throwaway local Postgres (in CI they must run, not skip).
 - **Code location:** `scripts/job-export/export_jobs.py` is a copy of `Job-Search/job-export/export_jobs.py`. A change to the export rules must be made in both copies until the owner retires the manual copy.
 - **Visibility:** the repo is public, so its artifacts can be downloaded by any signed-in GitHub user. The artifact holds only public job postings (title, company, location, dates, salary, description, apply URL) and no applied-jobs information.
 - **Freshness:**

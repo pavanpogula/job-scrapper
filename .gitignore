@@ -33,6 +33,8 @@ dist/
 .vercel/
 **/apikeys/
 **/output/
+# Local runs of the job export (scripts/job-export, ADR-0025) write job data here
+/scripts/job-export/out/
 
 # Google Drive credentials (sensitive!)
 google-credentials.json

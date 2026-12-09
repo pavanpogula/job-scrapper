@@ -567,6 +567,8 @@ test('scrape-daily.yml exports jobs behind EXPORT_ENABLED and uploads a short-li
   }
 
   assert.equal(String(uploadStep.if), "steps.export.outcome == 'success'", 'Upload must run only when the export succeeded');
+  assert.equal(uploadStep['continue-on-error'], true, 'Upload must be continue-on-error: true (an artifact hiccup must not fail the scrape)');
+  assert.ok(exportRun.includes('2160'), 'Export must reject EXPORT_WITHIN outside 1h..90d (2160 h), like parse_within, and fall back to 1d');
   assert.ok(String(uploadStep.uses).startsWith('actions/upload-artifact@'), 'Upload must use actions/upload-artifact');
   assert.equal(uploadStep.with?.name, 'job-export', 'Artifact name must be job-export');
   assert.ok(String(uploadStep.with?.path).includes('jobs-latest.'), 'Artifact must contain only the jobs-latest files');

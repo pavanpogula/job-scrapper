@@ -89,7 +89,7 @@ jobs:
     name: Scrape & Publish
     if: vars.SCRAPE_ENABLED != 'false'
     runs-on: ubuntu-24.04
-    # Staged run: about 75-80 min expected, about 112 min worst case (setup 5, company enrichment 8, Ashby 15,
+    # Staged run: about 75-80 min expected, about 115 min worst case (setup 5, company enrichment 8, Ashby 15,
     # Greenhouse 15, Lever 50 on scheduled runs (--lever-stage-min=45), classify 2, attribute + US eligibility enrichment
     # 12-20, job export about 1, at most 3). Backfill runs (enrich_backfill or us_enrich_backfill) are dispatched by hand. Must stay below the 2-hour cron
     # cadence (docs/deployment-and-operations.md); a run that overruns only queues the next one (scrape-production group).
@@ -293,8 +293,15 @@ jobs:
           set -o pipefail
           WITHIN=1d
           if [ -n "$EXPORT_WITHIN_VAR" ]; then
+            # Same range as export_jobs.py parse_within: 1 hour to 90 days (2160 h); anything else falls back to 1d.
             if printf '%s' "$EXPORT_WITHIN_VAR" | grep -Eq '^[0-9]{1,3}[hdw]$'; then
-              WITHIN=$EXPORT_WITHIN_VAR
+              N=${EXPORT_WITHIN_VAR%?}
+              case "${EXPORT_WITHIN_VAR: -1}" in h) HOURS=$((10#$N)) ;; d) HOURS=$((10#$N * 24)) ;; w) HOURS=$((10#$N * 168)) ;; esac
+              if [ "$HOURS" -ge 1 ] && [ "$HOURS" -le 2160 ]; then
+                WITHIN=$EXPORT_WITHIN_VAR
+              else
+                echo "EXPORT_WITHIN must be 1h to 90d; using 1d" >> "$GITHUB_STEP_SUMMARY"
+              fi
             else
               echo "Invalid EXPORT_WITHIN (use e.g. 12h, 1d, 2d); using 1d" >> "$GITHUB_STEP_SUMMARY"
             fi
@@ -314,6 +321,7 @@ jobs:
 
       - name: Upload job export artifact
         if: steps.export.outcome == 'success'
+        continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
           name: job-export

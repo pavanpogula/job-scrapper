@@ -141,6 +141,24 @@ class PureFunctionTests(unittest.TestCase):
         self.assertEqual(ex.tracker_key(ashby), "123e4567-e89b-12d3-a456-426614174000")
         self.assertEqual(ex.tracker_key({"source": "greenhouse", "applyUrl": "https://x", "externalId": 4242}), "4242")
 
+    def test_in_tracker_matches_whole_tokens_only(self):
+        csv_text = ("id,source,externalId,title,applyUrl\n"
+                    "a,GREENHOUSE,8386818,Software Engineer,https://x/8386818\n"
+                    "b,GREENHOUSE,4012345,Software Engineer,https://x/4012345\n")
+        rows = {r["id"]: r["inTracker"] for r in ex.transform_rows(
+            csv_text, tracker_text="https://boards.greenhouse.io/acme/jobs/8386818002 and /jobs/4012345-senior-engineer")}
+        self.assertEqual(rows, {"a": False, "b": True})
+
+    def test_summary_newest_and_oldest_use_the_window_field(self):
+        rows = [
+            {"source": "ashby", "category": "software", "workplaceType": None, "countrySource": "parsed", "inTracker": False,
+             "publishedAt": "2026-12-09T10:00:00.000Z", "freshAt": "2026-12-09T10:00:00.000Z"},
+            {"source": "ashby", "category": "software", "workplaceType": None, "countrySource": "parsed", "inTracker": False,
+             "publishedAt": "2026-12-08T12:00:00.000Z", "freshAt": "2026-12-09T11:55:00.000Z"},
+        ]
+        text = ex.summarize(rows, ex.Options())
+        self.assertIn("newest: 2026-12-09T10:00:00.000Z   oldest: 2026-12-08T12:00:00.000Z", text)
+
     def test_cli_print_sql_and_missing_database_url(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
@@ -358,7 +376,7 @@ class LocalPostgresSqlTests(unittest.TestCase):
         with self.assertRaises(RuntimeError) as cm:
             ex.run_psql("BEGIN READ ONLY;\nDELETE FROM \"Job\";\nCOMMIT;\n", self.env, self.psql)
         self.assertIn("read-only", str(cm.exception).lower())
-        # DELETE was rejected, so every fixture row is still there. With every filter relaxed, 9 rows match:
+        # DELETE was rejected, so every fixture row is still there. With every filter relaxed, 12 rows match:
         # j01 j02 j03 j04 j06 j07 j11 j14 j16 j17 j18 j19 (j05 excluded title, j08 lever, j09 old, j10 inactive, j12/j20/j21 role,
         # j13 unlisted, j15 manager).
         self.assertEqual(len(self.ids(country="ANY", include_clearance=True, max_years=30)), 12)
