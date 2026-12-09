@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **test(frontend): stop timing-sensitive UI tests from failing when the machine is busy**
+  - Root cause: Testing Library's `waitFor`/`findBy` wait 1 s and Vitest allows 5 s per test by default. Under CPU load (`scripts/check-all.sh` runs the backend suite first) the MUI + MSW suites `searchBox`, `companyJobsTab` and `countryFacets` timed out at random. On 2026-12-08 the frontend step failed in 3 of 3 full runs while each file passed alone.
+  - Changes: `vitest.config.ts` sets `testTimeout`/`hookTimeout` to 20 s; `src/test/setup.ts` sets `configure({ asyncUtilTimeout: 4000 })`. A real failure still fails, only later.
+  - Tests: new `src/test/testTimeouts.test.ts` guards both values.
+  - Docs: `frontend/docs/testing.md` (environment and suites).
+
 - **feat(ci): each scheduled scrape can upload the owner's job export as a `job-export` artifact (ADR-0025)**
   - Root cause: the owner's Mac ran enrichment + export from a launchd job that never worked. macOS privacy protection blocks launchd-started `/bin/bash` from `~/Documents` (exit 126 at every slot). Its failure notification never fired, because `exit 1` sits inside the logged brace group. And `--ai` was a no-op without a Gemini key (search audit SA-01, SA-25, SA-04). Every export had been run by hand, while the same enrichment already runs after each scrape in CI.
   - Changes:

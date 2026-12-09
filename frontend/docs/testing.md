@@ -25,12 +25,14 @@ All frontend test commands are executed from the repository root with `npm --pre
 - **Component Testing:** React Testing Library (`@testing-library/react`).
 - **Network Mocking:** Mock Service Worker (MSW) mocking `/v1/jobs`, `/v1/facets`, and `/v1/companies` endpoints.
 - **Redux Store:** Configured with fresh store instances per test via `@reduxjs/toolkit`.
+- **Timeouts:** `vitest.config.ts` sets `testTimeout`/`hookTimeout` to 20 s and `src/test/setup.ts` sets Testing Library's `asyncUtilTimeout` to 4 s (defaults 5 s and 1 s timed out under CPU load in `scripts/check-all.sh`). Guarded by `src/test/testTimeouts.test.ts`.
 
 ---
 
 ## 3. Test Suites
 
 - `src/test/smoke.test.ts`: Sanity smoke test ensuring test environment and DOM setup function correctly.
+- `src/test/testTimeouts.test.ts`: Asserts the shared async-wait and per-test timeouts stay long enough for a busy machine.
 - `src/test/contract.test.ts`: Compile-time `satisfies` and exhaustive runtime key-set validation asserting that UI DTO types match shared API contract fixtures (`frontend/src/test/fixtures/contract/`, including `jobs.source-greenhouse.json` and `jobs.source-lever.json`).
 - `src/test/sanitize.test.ts`: Tests HTML sanitization and safe text rendering.
 - `src/test/defaultQuery.test.ts`: Verifies search parameter serialization and default query states.

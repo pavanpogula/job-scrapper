@@ -11,6 +11,10 @@ export default defineConfig({
     globals: true,
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
+    // The MUI + MSW suites need more than the 5 s default when the machine is busy (scripts/check-all.sh runs the
+    // backend suite first); a real failure still fails, only later. Guarded by src/test/testTimeouts.test.ts.
+    testTimeout: 20000,
+    hookTimeout: 20000,
     exclude: ['**/node_modules/**', '**/e2e/**', '**/dist/**'],
   },
 });
