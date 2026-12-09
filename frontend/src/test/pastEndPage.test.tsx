@@ -99,6 +99,14 @@ describe('SA-21: a page past the end', () => {
     await waitFor(() => expect(router.search).toBe(''));
   });
 
+  it('keeps a shared job selected (jobId) when it moves to the last page', async () => {
+    renderAt('/?q=stale&page=3&jobId=shared-job');
+    await screen.findByText('Shrunk result, page 2');
+    const params = new URLSearchParams(router.search);
+    expect(params.get('page')).toBe('2');
+    expect(params.get('jobId')).toBe('shared-job');
+  });
+
   it('a search with no matches still shows "No postings found" and keeps the URL', async () => {
     renderAt('/?q=none');
     expect(await screen.findByText(/No postings found matching "none"/)).toBeTruthy();

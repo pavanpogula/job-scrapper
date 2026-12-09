@@ -51,7 +51,8 @@ export const BrowsePage: React.FC = () => {
   const pastEnd = Boolean(data) && !isFetching && jobs.length === 0 && total > 0 && page > totalPages;
   useEffect(() => {
     if (pastEnd) {
-      updateUrl({ page: totalPages }, { replace: true });
+      // Keep a shared job (jobId) selected: the detail panel shows it even when it is not on the list page
+      updateUrl({ page: totalPages }, { replace: true, preserveJobId: true });
     }
   }, [pastEnd, totalPages, updateUrl]);
 

@@ -11,8 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **fix(ui): a page past the end moves to the last page instead of "No postings found" (BF-037, search audit SA-21)**
   - Root cause: `BrowsePage` showed the empty state whenever a page had no rows, even with a non-zero total, and hid the pager. A shared, bookmarked or back/forward URL after the results shrank left the user stuck.
-  - Changes: when the API returns no rows, a non-zero total and `page > totalPages`, the page replaces the URL with the last page (Back never returns to the empty page); the empty state waits meanwhile.
-  - Tests: `frontend/src/test/pastEndPage.test.tsx` (3 tests; the 2 past-end tests failed first).
+  - Changes: when the API returns no rows, a non-zero total and `page > totalPages`, the page replaces the URL with the last page (Back never returns to the empty page) and keeps a shared `jobId` selected; the empty state waits meanwhile.
+  - Tests: `frontend/src/test/pastEndPage.test.tsx` (4 tests; the 2 past-end tests failed first).
   - Docs: `frontend/docs/frontend-ui.md`, `docs/bug-fix-log.md` BF-037, `docs/testing.md` §6.
   - Deploy: UI change; it is live after **Deploy to Vercel**.
 

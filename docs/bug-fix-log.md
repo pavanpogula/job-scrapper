@@ -395,7 +395,7 @@ The clause-by-clause test mapping and coverage numbers are in [`11-testing-guide
 - **Symptom:** a URL with `page=N` past the last page showed "No postings found" next to a non-zero result count, with no pager and no way back. Live, `page=3` of a 2-page search returned 0 rows with a total of 31. Filter changes always reset to page 1, so the trigger is a shared, bookmarked or back/forward URL after the results shrank (for example a `postedWithin=1d` view aging out), or jobs closing between page loads.
 - **Root cause & fix:**
   - **Cause:** `BrowsePage` drove the empty state from `jobs.length === 0` and rendered the pager only when there were rows.
-  - **Fix:** when the settled response has no rows, a non-zero total and `page > totalPages`, the page calls `updateUrl({ page: totalPages }, { replace: true })`. The empty state is held back meanwhile.
+  - **Fix:** when the settled response has no rows, a non-zero total and `page > totalPages`, the page calls `updateUrl({ page: totalPages }, { replace: true, preserveJobId: true })`, so a shared job stays selected. The empty state is held back meanwhile.
 - **Regression Invariant:** a non-zero total never shows "No postings found". The move replaces history, so Back never returns to the empty page or loops.
 - **Not covered:** pages past the API's 5000-page cap (SA-19) return rows, so this change does not touch them; SA-19 is an owner decision.
 - **Guarding tests:** `frontend/src/test/pastEndPage.test.tsx`. The move and the Back behaviour tests failed before the fix; the no-match control passes.
