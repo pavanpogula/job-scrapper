@@ -420,6 +420,18 @@ The clause-by-clause test mapping and coverage numbers are in [`11-testing-guide
   - `CacheKeys.test.ts`: two rows that encoded the collision were corrected.
 - **Effect:** API change, so it is live only after the owner runs **Deploy to Vercel**. Prod has no Redis, so no republish is needed.
 
+### BF-039: A long emoji search no longer returns 500 (found by the BF-038 review)
+- **Symptom:** a search cut at 100 characters, or a word cut at 50, that split an emoji left a lone UTF-16 high surrogate. `encodeURIComponent` in `canonicalJobsKey` then threw "URI malformed" and `/v1/jobs` answered 500. Examples: `'a'.repeat(49) + '😀'`, or 49 × `'b '` followed by `'x😀'`.
+- **Root cause & fix:**
+  - **Cause:** `tokenizeSearch` (`backend/src/lib/search.ts`) cut with `String.slice`, which counts UTF-16 units.
+  - **Fix:** a `cutAt` helper drops a trailing high surrogate after each cut. Whole emoji are kept.
+  - **Same bug, companies search:** `/v1/companies` (`queryCompanies`) cut its search at 100 with `slice`. Postgres rejected the lone surrogate and the request failed with 500, confirmed on a local Postgres. It now uses `cutAt` too.
+- **Regression Invariant:** search tokens and `canonicalSearch` are always well-formed UTF-16.
+- **Guarding tests:**
+  - `backend/tests/unit/SearchTokenize.test.ts`, "BF-039" (3 cases failed first, plus a whole-emoji control).
+  - `backend/tests/integration/Search.test.ts`, "BF-039" on real Postgres: `/v1/companies` and `/v1/jobs` answer 200 (the companies case returned 500 first).
+- **Effect:** API change, so it is live only after the owner runs **Deploy to Vercel**.
+
 ---
 
 ## 📈 Improvement Log & Future Packaging Roadmap

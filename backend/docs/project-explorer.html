@@ -5481,10 +5481,14 @@
       },
       {
         "label": "Functions",
-        "value": "5"
+        "value": "6"
       }
     ],
     "functions": [
+      {
+        "name": "cutAt()",
+        "desc": "First `max` UTF-16 units of `text`, dropping a trailing high surrogate so an emoji is never cut in half"
+      },
       {
         "name": "tokenizeSearch()",
         "desc": "Splits search text into lowercase, de-duplicated tokens with edge punctuation removed"
