@@ -372,6 +372,16 @@ The clause-by-clause test mapping and coverage numbers are in [`11-testing-guide
 - **Guarding tests:** `backend/tests/unit/PlaceGolden.test.ts`. There are 39 new rows in groups `sa05-us-forms` and `sa05-not-us`; the 25 `notUs` rows are in the precision gate.
 - **Data effect:** `country` is hashed, so the next scrape rewrites only the affected rows. BF-033 keeps their `lastUpdatedAt` for Greenhouse and Lever too. No `_normVersion` bump.
 
+### BF-035: Failed deactivation writes are reported, and a failed quarantine never hides jobs (search audit SA-16, SA-17)
+- **Symptom:**
+  - SA-17: when the `updateMany` that closes stale jobs failed (for example a Neon connection reset), `deactivateStaleJobs` swallowed the error and returned `0`. The closed jobs stayed listed, the company was marked a fresh success, and the run report said nothing.
+  - SA-16: on the 3rd consecutive 404, the quarantine's deactivation error was also swallowed (`.catch(() => {})`), yet the company was set to `NOT_FOUND`. Weekday runs never select `NOT_FOUND` companies, so its jobs stayed active until the Sunday recheck.
+- **Root cause & fix (`backend/src/core/Scraper.ts`):**
+  - `deactivateStaleJobs` now rejects on a failed write. `runAll()` calls it through `deactivateStaleJobsReported`, which records a `db_error` event (`actionTaken: deactivation_failed`) without incrementing `tracker.dbErrors`. The report shows it and the classifier flags it (R-DB-1, or an infra alert for connection errors), but the exit code, enrichment, export and publish are unchanged. The next successful run closes the jobs.
+  - The quarantine deactivates first and sets `NOT_FOUND` (plus the `company_quarantined` event) only when that write succeeded. Otherwise it records `db_error` (`quarantine_deferred`) and leaves the company `ACTIVE` with its strike count saved, so the next run retries.
+- **Regression Invariant:** a deactivation write failure is never silent, and a company is never `NOT_FOUND` while its jobs are still active.
+- **Guarding tests:** `backend/tests/unit/DeactivationErrors.test.ts`. The SA-17 event test has a control showing the same run deactivates when the write succeeds; the SA-16 test runs a deferred quarantine, then a completed one.
+
 ---
 
 ## 📈 Improvement Log & Future Packaging Roadmap

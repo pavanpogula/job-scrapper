@@ -233,7 +233,13 @@ sequenceDiagram
   `sanitizeJsonMetadata()` → `metadata`; salary via `extractSalary()`.
 - **Stale job deactivation:** `deactivateStaleJobs(slug, ids)` → `job.updateMany({ companySlug, active: true, ashbyId notIn ids }, { active: false })`
   after every successful (`rest`/`graphql`) fetch — but only for companies in `companiesWithExistingJobs` (or for all
-  companies if that pre-load failed). Errors return `0`.
+  companies if that pre-load failed). A failed write rejects; `runAll()` records it as a `db_error` event
+  (`actionTaken: deactivation_failed`) **without** counting it in `tracker.dbErrors`, so the exit code, enrichment and
+  publish are unchanged and the next successful run closes the jobs (BF-035).
+- **Quarantine in `runAll()` (BF-035):** on the 3rd consecutive 404 the company's active jobs are deactivated first;
+  only when that write succeeds is the company set to `NOT_FOUND` (with a `company_quarantined` event). If it fails, a
+  `db_error` event (`actionTaken: quarantine_deferred`) is recorded and the company stays `ACTIVE`, so the next run
+  (which still selects it) retries.
 - **3-strike quarantine:** `recordNotFoundStrike(slug, 3)` increments an **in-memory, per-`AshbyScraper`-instance** counter
   and sets `Company.status = NOT_FOUND` on the 3rd strike (errors ignored). A successful fetch clears the counter. Note that
   `runAll()` fetches each company once, so see [09-known-issues](./known-issues.md) on whether the

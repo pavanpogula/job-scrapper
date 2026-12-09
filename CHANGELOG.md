@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **fix(scraper): failed deactivation writes are reported, and a failed quarantine never hides jobs (BF-035, search audit SA-16, SA-17)**
+  - Root cause: `deactivateStaleJobs` and the 3-strike quarantine both swallowed `updateMany` errors. Closed jobs stayed listed with nothing in the run report, and a quarantined company became `NOT_FOUND` with its jobs still active, so weekday runs never revisited it.
+  - Changes:
+    - `deactivateStaleJobs` rejects on failure. `runAll()` records a `db_error` event (`deactivation_failed`) without counting in `dbErrors`, so the exit code, enrichment, export and publish are unchanged.
+    - The quarantine sets `NOT_FOUND` only after the jobs are closed; otherwise it records `quarantine_deferred` and the next run retries.
+  - Tests: `backend/tests/unit/DeactivationErrors.test.ts` (3 tests, 2 failed first); backend 1,351/1,351.
+  - Docs: `docs/bug-fix-log.md` BF-035, `docs/testing.md` §6, `backend/docs/architecture-and-workflows.md`.
+
 - **fix(place): "City, ST - US" stays US, US country lists are US, working-hours notes are not locations (BF-034, search audit SA-05)**
   - Root cause: `parsePlace` read "CA - US" through the company-suffix split as Canada (and DE, AZ, VA, GA as countries), took the last country of "US/Canada" / "US, Canada", split "BC - CA" into a California code, and let "(US hours)" / "(US time zones)" make Canada, Mexico or Brazil US. US jobs were hidden from the US filter, and some foreign jobs were shown as US.
   - Changes:
