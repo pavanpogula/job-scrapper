@@ -146,13 +146,22 @@ const WORKING_HOURS_NOTE_RE = /\s*\([^)]*\b(?:hours?|time ?zones?|timezones?|com
  * @tags Place, Country, SA-05
  */
 function isUsCountryList(text: string): boolean {
+  const isos = countryListIsos(text);
+  return isos !== null && isos.includes('US');
+}
+
+/**
+ * @summary ISO codes of a list of two or more countries ("US/UK", "US, Mexico"), or null when any item is not a country
+ * @tags Place, Country, SA-05
+ */
+function countryListIsos(text: string): string[] | null {
   const items = text
     .split(/\s*(?:\/|,|&|\bor\b|\band\b)\s*/i)
     .map((s) => s.trim())
     .filter((s) => s.length > 0);
-  if (items.length < 2) return false;
+  if (items.length < 2) return null;
   const isos = items.map((item) => (US_MARKER_REGEX.test(item) ? 'US' : toIsoCountry(item)));
-  return isos.every((iso) => Boolean(iso)) && isos.includes('US');
+  return isos.every((iso): iso is string => Boolean(iso)) ? (isos as string[]) : null;
 }
 
 function isUsMultiPlace(norm: string): boolean {
@@ -191,14 +200,48 @@ export function parsePlace(text: string | null | undefined): ResolvedPlace {
   const empty: ResolvedPlace = { postal: null, country: null, region: null, city: null, scope: placeScope(text, null) };
   if (typeof text !== 'string') return empty;
 
-  const norm = normalise(text).replace(WORKING_HOURS_NOTE_RE, '').trim();
+  const raw = normalise(text);
+  const notes = raw.match(WORKING_HOURS_NOTE_RE) ?? [];
+  const norm = raw.replace(WORKING_HOURS_NOTE_RE, '').trim();
   if (!norm) return empty;
-  // "US/Canada", "Remote - US/Canada", "SF or Remote (US/Canada)": a country list that includes the US (SA-05)
+  const usPlace: ResolvedPlace = { postal: { addressCountry: 'US' }, country: 'US', region: null, city: null, scope: 'country' };
+  // "US/Canada", "Remote - US/Canada": a country list that includes the US (SA-05)
   const listText = norm.replace(/^remote\s*[-–:(]\s*/i, '').replace(/\)$/, '');
-  const parenthetical = /\(([^)]*)\)/.exec(norm)?.[1];
-  if (isUsCountryList(listText) || (parenthetical !== undefined && isUsCountryList(parenthetical))) {
-    return { postal: { addressCountry: 'US' }, country: 'US', region: null, city: null, scope: 'country' };
+  if (isUsCountryList(listText)) return usPlace;
+  // "SF or Remote (US/Canada)": a list in parentheses counts only when the text outside names no place of its own,
+  // so "Hyderabad, India (US/UK)" (client markets) stays India and "Remote - LATAM (US/Canada)" stays LATAM
+  const paren = /\(([^)]*)\)/.exec(norm);
+  if (paren && countryListIsos(paren[1])) {
+    const outside = parsePlaceText(norm.replace(paren[0], ' ').replace(/\s+/g, ' ').trim(), text);
+    if (outside.country || outside.scope === 'region-group') return outside;
+    if (isUsCountryList(paren[1])) return usPlace;
   }
+  const result = parsePlaceText(norm, text);
+  // A stripped working-hours note may have been the only sign that a code meant a foreign country
+  // ("Remote, CO (Colombia hours)", "Remote, CA (Canadian company)"): never answer US from such text (SA-05 review)
+  if (notes.length > 0 && result.country === 'US') {
+    const noteNamesOtherCountry = notes.some((note) =>
+      note
+        .replace(/[()]/g, ' ')
+        .split(/[\s,/-]+/)
+        .some((word) => {
+          const iso = word.length >= 3 ? toIsoCountry(word) : null;
+          return Boolean(iso) && iso !== 'US';
+        })
+    );
+    const fromAmbiguousCode = result.region !== null && /^[A-Z]{2}$/.test(result.region) && Boolean(toIsoCountry(result.region));
+    if (noteNamesOtherCountry || fromAmbiguousCode) return empty;
+  }
+  return result;
+}
+
+/**
+ * @summary Core place parse of already-normalised text (no working-hours notes, no country-list shortcuts)
+ * @tags Place, Country
+ */
+function parsePlaceText(norm: string, text: string): ResolvedPlace {
+  const empty: ResolvedPlace = { postal: null, country: null, region: null, city: null, scope: placeScope(text, null) };
+  if (!norm) return empty;
   // "Remote - IN" / "Remote (DE)": India or Indiana, Germany or Delaware (FP3)
   const remoteCode = /^remote\s*[-–:(]\s*([A-Za-z]{2})\)?$/i.exec(norm.trim());
   if (remoteCode && REMOTE_AMBIGUOUS_CODES.has(remoteCode[1].toUpperCase())) return empty;

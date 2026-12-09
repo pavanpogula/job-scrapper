@@ -2414,5 +2414,125 @@
     "scope": "country",
     "notUs": true,
     "note": "SA-05 (was US)"
+  },
+  {
+    "group": "sa05-not-us",
+    "text": "Remote, CO (Colombia hours)",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "SA-05 review: the stripped working-hours note named the foreign country; never US (unresolved is safe)"
+  },
+  {
+    "group": "sa05-not-us",
+    "text": "Cordoba, AR (Argentina hours)",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "SA-05 review: the stripped working-hours note named the foreign country; never US (unresolved is safe)"
+  },
+  {
+    "group": "sa05-not-us",
+    "text": "Remote, IL (Israel hours)",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "SA-05 review: the stripped working-hours note named the foreign country; never US (unresolved is safe)"
+  },
+  {
+    "group": "sa05-not-us",
+    "text": "Remote, ID (Indonesia hours)",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "SA-05 review: the stripped working-hours note named the foreign country; never US (unresolved is safe)"
+  },
+  {
+    "group": "sa05-not-us",
+    "text": "Remote, CA (Canadian company)",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "SA-05 review: the stripped working-hours note named the foreign country; never US (unresolved is safe)"
+  },
+  {
+    "group": "sa05-not-us",
+    "text": "Hyderabad, India (US/UK)",
+    "expect": {
+      "country": "IN"
+    },
+    "scope": "country",
+    "notUs": true,
+    "note": "SA-05 review: text outside the parenthetical country list wins; never US"
+  },
+  {
+    "group": "sa05-not-us",
+    "text": "Pune, India (US/Canada)",
+    "expect": {
+      "country": "IN"
+    },
+    "scope": "country",
+    "notUs": true,
+    "note": "SA-05 review: text outside the parenthetical country list wins; never US"
+  },
+  {
+    "group": "sa05-not-us",
+    "text": "Manila, PH (US/PH)",
+    "expect": {
+      "country": "PH"
+    },
+    "scope": "country",
+    "notUs": true,
+    "note": "SA-05 review: text outside the parenthetical country list wins; never US"
+  },
+  {
+    "group": "sa05-not-us",
+    "text": "Remote - Brazil (US/BR)",
+    "expect": {
+      "country": "BR"
+    },
+    "scope": "country",
+    "notUs": true,
+    "note": "SA-05 review: text outside the parenthetical country list wins; never US"
+  },
+  {
+    "group": "sa05-not-us",
+    "text": "Mexico City, Mexico (US, Mexico)",
+    "expect": {
+      "country": "MX"
+    },
+    "scope": "country",
+    "notUs": true,
+    "note": "SA-05 review: text outside the parenthetical country list wins; never US"
+  },
+  {
+    "group": "sa05-not-us",
+    "text": "Kyiv, Ukraine (US/EU)",
+    "expect": {
+      "country": "UA"
+    },
+    "scope": "country",
+    "notUs": true,
+    "note": "SA-05 review: text outside the parenthetical country list wins; never US"
+  },
+  {
+    "group": "sa05-not-us",
+    "text": "Remote - LATAM (US/Canada)",
+    "expect": {
+      "country": null
+    },
+    "scope": "region-group",
+    "notUs": true,
+    "note": "SA-05 review: text outside the parenthetical country list wins; never US"
   }
 ]

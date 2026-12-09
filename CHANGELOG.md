@@ -16,9 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     - `isUsCountryList`: a country list that names the US is US (ADR-0024 US-first).
     - `WORKING_HOURS_NOTE_RE` strips working-hours parentheticals before parsing.
     - "Remote (US hours)" alone is now unresolved instead of US.
-  - Tests: 18 new golden rows in `place-golden.json` (`sa05-us-forms`, `sa05-not-us`; 6 in the `notUs` precision gate). All 221 earlier rows are unchanged; the backend suite has 1,308 tests passing.
+    - Review hardening:
+      - A stripped note that names a foreign country, or a US answer that came from a code that is also a country code ("Remote, CO (Colombia hours)", "Remote, CA (Canadian company)"), gives unresolved, never US.
+      - A parenthetical country list never overrides a place named outside it ("Hyderabad, India (US/UK)" stays India; it used to be the UK).
+  - Tests: 30 new golden rows in `place-golden.json` (`sa05-us-forms`, `sa05-not-us`; 18 in the `notUs` precision gate). All 221 earlier rows are unchanged; the backend suite has 1,332 tests passing.
   - Data: the next scrape rewrites only rows whose parsed place changes (`country` is hashed). Their `lastUpdatedAt` is kept (BF-031/BF-033). No `_normVersion` bump.
-  - Docs: `docs/bug-fix-log.md` BF-034, `docs/testing.md` §6 (golden set, 239 rows).
+  - Docs: `docs/bug-fix-log.md` BF-034, `docs/testing.md` §6 (golden set, 251 rows).
 
 - **test(frontend): the search-box "clearing" test no longer races on a deep link**
   - Root cause: `searchBox.test.tsx` "clearing removes the search…" waited for the *last* `/v1/jobs` request to carry `search=engineer`. A deep link (`/?q=engineer`) sends the unfiltered request and the search request (search audit K1a), and under load the unfiltered one can be last, so `lastRequest()` stayed at `null`. Longer timeouts (#87) could not help; it still failed in `scripts/check-all.sh` with "expected null to be 'engineer'".

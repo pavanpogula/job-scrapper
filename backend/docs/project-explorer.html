@@ -5019,7 +5019,7 @@
       },
       {
         "label": "Functions",
-        "value": "8"
+        "value": "10"
       }
     ],
     "functions": [
@@ -5036,12 +5036,20 @@
         "desc": "True when the text is a list of two or more countries that includes the US (\"US/Canada\", \"US, Canada\","
       },
       {
+        "name": "countryListIsos()",
+        "desc": "ISO codes of a list of two or more countries (\"US/UK\", \"US, Mexico\"), or null when any item is not a country"
+      },
+      {
         "name": "placeScope()",
         "desc": "How wide a place string is: a country, a region group (EMEA, AMER), global (Remote, Distributed), or unknown"
       },
       {
         "name": "parsePlace()",
         "desc": "Parses a \"City, Region, Country\" style place string from the right into country, region, city, and scope."
+      },
+      {
+        "name": "parsePlaceText()",
+        "desc": "Core place parse of already-normalised text (no working-hours notes, no country-list shortcuts)"
       },
       {
         "name": "secondaryTexts()",

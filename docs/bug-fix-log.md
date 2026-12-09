@@ -363,8 +363,12 @@ The clause-by-clause test mapping and coverage numbers are in [`11-testing-guide
   - **A comma or slash list took its last country.** The fix: `isUsCountryList` makes a list of two or more countries that includes the US resolve to US, matching the US-first rule (ADR-0024; owner, 2026-12-03). It also applies inside a parenthetical.
   - **The US text fallback fired on working-hours notes.** The fix: `WORKING_HOURS_NOTE_RE` strips "(… hours / time zone / company / overlap …)" before parsing, so the named country wins. "Remote (US hours)" alone now stays unresolved, which is safer than a false US.
 - **Implemented in:** `backend/src/lib/ats/place.ts`.
-- **Regression Invariant:** a region code with its own country suffix keeps that country; a country list that names the US is US; a working-hours note never makes a place US; every earlier golden row is unchanged.
-- **Guarding tests:** `backend/tests/unit/PlaceGolden.test.ts`. There are 18 new rows in groups `sa05-us-forms` and `sa05-not-us`; the six `notUs` rows are in the precision gate.
+- **Review hardening (adversarial review of PR #90):**
+  - Stripping a note must not turn "Remote, CO (Colombia hours)" or "Remote, CA (Canadian company)" into a US state. When a stripped note names a non-US country, or the US answer came from a code that is also a country code, the result is unresolved.
+  - A country list in parentheses counts only when the text outside names no place: "Hyderabad, India (US/UK)" stays India, and "Remote - LATAM (US/Canada)" stays LATAM.
+  - `parsePlace` is now a wrapper (notes, list shortcuts, post-check) around the unchanged core `parsePlaceText`.
+- **Regression Invariant:** a region code with its own country suffix keeps that country; a country list that names the US is US unless the text outside it names a place; a working-hours note never makes a place US; every earlier golden row is unchanged.
+- **Guarding tests:** `backend/tests/unit/PlaceGolden.test.ts`. There are 30 new rows in groups `sa05-us-forms` and `sa05-not-us`; the 18 `notUs` rows are in the precision gate.
 - **Data effect:** `country` is hashed, so the next scrape rewrites only the affected rows. BF-033 keeps their `lastUpdatedAt` for Greenhouse and Lever too. No `_normVersion` bump.
 
 ---
