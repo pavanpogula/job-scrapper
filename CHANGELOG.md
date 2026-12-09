@@ -9,6 +9,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **fix(api): the jobs cache key is built from the database query's own parse (BF-038, search audit SA-18)**
+  - Root cause: `canonicalJobsKey` normalized the URL differently from `parseJobQueryParams` + `queryJobs`. Two requests needing different rows could share one `singleFlight` / LRU / generation key, so a crafted `?search=react&search=x` could answer a concurrent home-page request (13 colliding pairs).
+  - Changes:
+    - `parseJobsQuery` runs `parseJobQueryParams`, then the shared rules in the new `backend/src/api/jobQueryRules.ts`, which `queryJobs` and the Server's page number also use.
+    - Publisher numbers and booleans are stringified first, so the write and read keys stay identical (BF-019).
+    - API results are unchanged; only keys changed (`hasSalary=1` shares the unfiltered key; padded filters get their own key).
+  - Tests:
+    - `backend/tests/unit/CacheKeyQueryParity.test.ts` failed first with 13 collisions.
+    - 2 rows in `CacheKeys.test.ts` that encoded the collision were corrected.
+    - Backend unit 1,359/1,359; integration 277/277 on a local Postgres.
+  - Docs: `backend/docs/api.md`, `docs/bug-fix-log.md` BF-038, `docs/testing.md` §6.
+  - Deploy: API change; it is live after **Deploy to Vercel** (no Redis in prod, so no republish).
+
 - **fix(ui): a page past the end moves to the last page instead of "No postings found" (BF-037, search audit SA-21)**
   - Root cause: `BrowsePage` showed the empty state whenever a page had no rows, even with a non-zero total, and hid the pager. A shared, bookmarked or back/forward URL after the results shrank left the user stuck.
   - Changes: when the API returns no rows, a non-zero total and `page > totalPages`, the page replaces the URL with the last page (Back never returns to the empty page) and keeps a shared `jobId` selected; the empty state waits meanwhile.

@@ -244,6 +244,12 @@
                         
                     </div>
                 </li><li>
+                    <div class="tree-item file" onclick="showFile('src_api_jobQueryRules_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>jobQueryRules.ts</span>
+                        
+                    </div>
+                </li><li>
                     <div class="tree-item file" onclick="showFile('src_api_Server_ts')">
                         <span class="material-icons-round">description</span>
                         <span>Server.ts</span>
@@ -1120,6 +1126,12 @@
                     <div class="tree-item file" onclick="showFile('tests_unit_Breaker_test_ts')">
                         <span class="material-icons-round">description</span>
                         <span>Breaker.test.ts</span>
+                        
+                    </div>
+                </li><li>
+                    <div class="tree-item file" onclick="showFile('tests_unit_CacheKeyQueryParity_test_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>CacheKeyQueryParity.test.ts</span>
                         
                     </div>
                 </li><li>
@@ -2084,6 +2096,55 @@
       {
         "name": "queryCompanyProfile()",
         "desc": "Queries full company profile with job breakdowns and facets by slug"
+      }
+    ]
+  },
+  "src_api_jobQueryRules_ts": {
+    "name": "jobQueryRules.ts",
+    "path": "src/api/jobQueryRules.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "One home for the rules both the database query (api/db/queries.ts) and the jobs cache key",
+    "tags": [
+      "API",
+      "Cache",
+      "Query",
+      "BF-038"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "6"
+      }
+    ],
+    "functions": [
+      {
+        "name": "effectivePage()",
+        "desc": "Page number the query runs: integer prefix of the value, 1..5000, default 1"
+      },
+      {
+        "name": "effectivePageSize()",
+        "desc": "Page size the query runs: integer prefix of the value, 1..100, default 25"
+      },
+      {
+        "name": "effectiveSalaryMin()",
+        "desc": "Salary floor the query runs (integer prefix, >= 0), or null when there is none; salaryInterval only"
+      },
+      {
+        "name": "effectiveSortBy()",
+        "desc": "Sort the query runs: 'company' and 'salary' are exact matches, anything else is the default publishedAt"
+      },
+      {
+        "name": "effectiveSortOrder()",
+        "desc": "Sort direction the query runs: exactly 'asc', else 'desc'"
+      },
+      {
+        "name": "isFlagOn()",
+        "desc": "True when a boolean filter is on, exactly as the query reads it ('true' or true)"
       }
     ]
   },
@@ -5362,7 +5423,7 @@
       },
       {
         "label": "Functions",
-        "value": "7"
+        "value": "8"
       }
     ],
     "functions": [
@@ -5383,8 +5444,12 @@
         "desc": "Calculates the details shard index (0..7) for a given job UUID."
       },
       {
+        "name": "asRequestQuery()",
+        "desc": "Turns Publisher-style values (numbers, booleans) into the strings Express delivers, so both paths parse alike"
+      },
+      {
         "name": "parseJobsQuery()",
-        "desc": "Parses and normalizes query parameters into canonical forms."
+        "desc": "Normalizes a jobs query into the canonical values the database query actually runs."
       },
       {
         "name": "canonicalJobsKey()",
@@ -6910,6 +6975,42 @@
       }
     ],
     "functions": []
+  },
+  "tests_unit_CacheKeyQueryParity_test_ts": {
+    "name": "CacheKeyQueryParity.test.ts",
+    "path": "tests/unit/CacheKeyQueryParity.test.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "Two requests that share a canonical key must send identical Prisma args, because the key is also the",
+    "tags": [
+      "Unit Test",
+      "Cache",
+      "API",
+      "singleFlight",
+      "BF-038",
+      "BF-019",
+      "BF-020"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "2"
+      }
+    ],
+    "functions": [
+      {
+        "name": "normalizeAnd()",
+        "desc": "Sorts every AND array (AND is order-free in SQL) so condition order alone never counts as a difference"
+      },
+      {
+        "name": "prismaArgsFor()",
+        "desc": "The Prisma findMany args queryJobs sends for a raw Express query object (dates blanked)"
+      }
+    ]
   },
   "tests_unit_CacheKeys_test_ts": {
     "name": "CacheKeys.test.ts",
