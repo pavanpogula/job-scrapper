@@ -1069,14 +1069,20 @@ export class AshbyScraper {
 
                         if (isQuarantined) {
                             const updateManyFn = (this.db.job as any)?.updateMany;
+                            let deactivateFailed = false;
                             let deactivateError: unknown = null;
                             if (typeof updateManyFn === 'function') {
-                                await updateManyFn({
-                                    where: { companySlug: company.slug, active: true },
-                                    data: { active: false }
-                                }).catch((err: unknown) => { deactivateError = err ?? new Error('unknown error'); });
+                                try {
+                                    await updateManyFn({
+                                        where: { companySlug: company.slug, active: true },
+                                        data: { active: false }
+                                    });
+                                } catch (err: unknown) {
+                                    deactivateFailed = true;
+                                    deactivateError = err;
+                                }
                             }
-                            if (deactivateError) {
+                            if (deactivateFailed) {
                                 // Never mark NOT_FOUND while its jobs are still active: weekday runs skip NOT_FOUND
                                 // companies, so the jobs would stay listed until the Sunday recheck. The company stays
                                 // ACTIVE and the next run retries the quarantine (BF-035, search audit SA-16)

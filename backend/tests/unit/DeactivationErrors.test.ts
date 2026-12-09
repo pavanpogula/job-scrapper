@@ -92,6 +92,8 @@ describe('SA-16: a failed quarantine deactivation never leaves active jobs on a 
         // Strike 3: quarantine is due, but closing the jobs fails
         const first = await scraper.runAll({ ...RUN, sources: ['greenhouse'] });
         expect(db._data.companies.get('gh--gone').status).toBe('ACTIVE');
+        // The strike is saved, so the next run is still past the threshold and retries
+        expect(db._data.companies.get('gh--gone').consecutiveNotFound).toBe(3);
         expect(db._data.jobs.get('greenhouse:9').active).toBe(true);
         expect(first.events.some((e) => e.category === 'company_quarantined')).toBe(false);
         expect(first.events.find((e) => e.category === 'db_error' && e.companySlug === 'gh--gone')?.actionTaken).toBe('quarantine_deferred');
