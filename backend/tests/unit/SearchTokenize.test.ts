@@ -87,3 +87,22 @@ describe('BF-020: buildSearchWhere', () => {
     expect(first?.OR[3]).toHaveProperty('location.OR');
   });
 });
+
+describe('BF-039: a search cut at a length limit never splits an emoji (lone surrogate)', () => {
+  /** @summary True when the string has a high surrogate without its low half, or a low half alone */
+  const hasLoneSurrogate = (s: string) => /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/.test(s);
+
+  it.each([
+    ['token cut at 50 chars', 'a'.repeat(49) + '😀'],
+    ['text cut at 100 chars', 'b '.repeat(49) + 'x😀'],
+    ['emoji exactly at the end of the text limit', 'c'.repeat(98) + ' 😀'],
+  ])('%s: tokens stay well-formed and the cache key builds', (_name, text) => {
+    for (const token of tokenizeSearch(text)) expect(hasLoneSurrogate(token)).toBe(false);
+    expect(hasLoneSurrogate(canonicalSearch(text))).toBe(false);
+    expect(() => canonicalJobsKey({ search: text })).not.toThrow();
+  });
+
+  it('a whole emoji within the limits is kept', () => {
+    expect(tokenizeSearch('rust 🦀')).toEqual(['rust', '🦀']);
+  });
+});

@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **fix(api): a long emoji search no longer returns 500 (BF-039)**
+  - Root cause: `tokenizeSearch` cut the text (100) and tokens (50) with `String.slice`, which could split an emoji into a lone surrogate. `encodeURIComponent` in `canonicalJobsKey` then threw, so `/v1/jobs` returned 500. Found by the adversarial review of #94.
+  - Changes: `cutAt` in `backend/src/lib/search.ts` drops a trailing high surrogate after each cut.
+  - Tests: `SearchTokenize.test.ts` "BF-039" (3 cases failed first; whole-emoji control).
+  - Docs: `docs/bug-fix-log.md` BF-039, `docs/testing.md` §6.
+  - Deploy: API change; it is live after **Deploy to Vercel**.
+
 - **fix(api): the jobs cache key is built from the database query's own parse (BF-038, search audit SA-18)**
   - Root cause: `canonicalJobsKey` normalized the URL differently from `parseJobQueryParams` + `queryJobs`. Two requests needing different rows could share one `singleFlight` / LRU / generation key, so a crafted `?search=react&search=x` could answer a concurrent home-page request (13 colliding pairs).
   - Changes:

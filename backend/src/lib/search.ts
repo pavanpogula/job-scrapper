@@ -20,20 +20,31 @@ export const WORD_SEPARATORS = [' ', '-', '(', '/', ',', '&'] as const;
 const EDGE_PUNCTUATION = new Set(['"', "'", '“', '”', '‘', '’', '(', ')', '[', ']', '{', '}', '<', '>', ',', ';', ':', '!', '?']);
 
 /**
+ * @summary First `max` UTF-16 units of `text`, dropping a trailing high surrogate so an emoji is never cut in half
+ *          (a lone surrogate makes encodeURIComponent in the cache key throw: BF-039)
+ * @tags Search, BF-039
+ */
+function cutAt(text: string, max: number): string {
+  const cut = text.slice(0, max);
+  const last = cut.charCodeAt(cut.length - 1);
+  return last >= 0xd800 && last <= 0xdbff ? cut.slice(0, -1) : cut;
+}
+
+/**
  * @summary Splits search text into lowercase, de-duplicated tokens with edge punctuation removed
  * @param text Raw search text from the query string
  * @returns Up to MAX_SEARCH_TOKENS tokens; empty when nothing searchable remains
  */
 export function tokenizeSearch(text: string | undefined | null): string[] {
   if (typeof text !== 'string') return [];
-  const words = text.slice(0, MAX_SEARCH_LENGTH).trim().toLowerCase().split(/\s+/);
+  const words = cutAt(text, MAX_SEARCH_LENGTH).trim().toLowerCase().split(/\s+/);
   const tokens: string[] = [];
   for (const word of words) {
     let start = 0;
     let end = word.length;
     while (start < end && EDGE_PUNCTUATION.has(word.charAt(start))) start++;
     while (end > start && (EDGE_PUNCTUATION.has(word.charAt(end - 1)) || word.charAt(end - 1) === '.')) end--;
-    const token = word.slice(start, end).slice(0, MAX_TOKEN_LENGTH);
+    const token = cutAt(word.slice(start, end), MAX_TOKEN_LENGTH);
     if (token && !tokens.includes(token)) tokens.push(token);
   }
   return tokens.slice(0, MAX_SEARCH_TOKENS);
