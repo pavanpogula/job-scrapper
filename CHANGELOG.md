@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **test(frontend): the search-box "clearing" test no longer races on a deep link**
+  - Root cause: `searchBox.test.tsx` "clearing removes the search…" waited for the *last* `/v1/jobs` request to carry `search=engineer`. A deep link (`/?q=engineer`) sends the unfiltered request and the search request (search audit K1a), and under load the unfiltered one can be last, so `lastRequest()` stayed at `null`. Longer timeouts (#87) could not help; it still failed in `scripts/check-all.sh` with "expected null to be 'engineer'".
+  - Changes: the test waits for *a* request with `search=engineer` (`requests.some(...)`); the rest of the test is unchanged.
+  - Tests: `searchBox.test.tsx` 9/9 (3 runs alone) and in the full check under load.
+  - Docs: none.
+
 - **fix(scraper): a place-parser fix no longer marks Greenhouse and Lever jobs as "updated" (BF-033, search audit SA-15)**
   - Root cause: `isPlaceOnlyChange` (BF-031) compares the structured place inputs, including `postalAddress`, before and after. For Greenhouse and Lever that postal is our own parser output, so any parser fix moved it and the change counted as a real edit (`lastUpdatedSource = 'detected'`). This already happened with FP3 (#83), and the SA-05 parser fix would stamp more rows.
   - Changes: `AtsSourceInfo.postalFromSource` (Ashby `true`, Greenhouse/Lever `false`); `isPlaceOnlyChange` leaves a parser-made postal out of the comparison. Greenhouse offices and Lever's explicit country still count.
