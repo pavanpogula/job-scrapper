@@ -344,6 +344,13 @@ The clause-by-clause test mapping and coverage numbers are in [`11-testing-guide
 - **Regression Invariant:** a stored model answer survives any rules-only run while its title and description are unchanged; a changed description always re-runs the steps; never-tried low rows are still sent to the model; enrichment writes stay raw SQL (BF-027).
 - **Guarding tests:** `backend/tests/unit/EnrichInputHash.test.ts`, `backend/tests/integration/EnrichPass.test.ts` (carry writer, backfill), `scripts/repo-tests/enrichment-raw-sql.test.mjs`, `scripts/repo-tests/settings-allowlist.test.mjs`.
 
+### BF-033: Place-only freshness holds for Greenhouse and Lever too (search audit SA-15)
+- **Symptom:** a place-parser fix that moved a Greenhouse or Lever job's parsed country (for example "Fremont, CA - US" read as Canada, then fixed) stamped `lastUpdatedSource = 'detected'` and `lastUpdatedAt = now`, so the job showed as "updated" in "Posted or updated" and in `export_jobs.py --include-updated`. BF-031 promised such parser-only changes keep their dates. Ashby rows were not affected.
+- **Root cause & fix:** `isPlaceOnlyChange` compares `placeInputsKey(postalAddress, metadata)` before and after. Greenhouse (`GreenhouseClient.ts`) and Lever (`LeverClient.ts`) fill `postalAddress` from our own `resolveJobPlace` output, so the postal moved together with country/region/city and the key never matched. The registry entry gets `postalFromSource` (Ashby `true`, Greenhouse/Lever `false`), and `isPlaceOnlyChange` drops the postal from the key when the job's source sets it to `false`. Greenhouse offices and Lever's explicit country still count as structured inputs.
+- **Implemented in:** `backend/src/lib/ats/source.ts` (`AtsSourceInfo.postalFromSource`), `backend/src/core/Scraper.ts` (`isPlaceOnlyChange`).
+- **Regression Invariant:** a change of a parser-made postal never blocks a place-only change; an Ashby address change, a Greenhouse office change or a Lever explicit-country change still sets `'detected'`.
+- **Guarding tests:** `backend/tests/unit/PlaceOnlyFreshness.test.ts` ("SA-15: Greenhouse/Lever postal is our own parser output…"), `backend/tests/unit/AtsSource.test.ts` (registry shape).
+
 ---
 
 ## 📈 Improvement Log & Future Packaging Roadmap

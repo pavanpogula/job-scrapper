@@ -20,6 +20,11 @@ export interface AtsSourceInfo {
   slugPrefix: string;
   legacyKeyPrefix: string;
   apiName: string;
+  /**
+   * True when `Job.postalAddress` holds the source's own structured address (Ashby). False when it is our parser's
+   * output (Greenhouse, Lever): then it must not block a place-only freshness change (BF-031, search audit SA-15).
+   */
+  postalFromSource: boolean;
 }
 
 export const ATS_SOURCES: Record<AtsSource, AtsSourceInfo> = {
@@ -30,6 +35,7 @@ export const ATS_SOURCES: Record<AtsSource, AtsSourceInfo> = {
     slugPrefix: '',
     legacyKeyPrefix: '',
     apiName: 'Ashby Posting API',
+    postalFromSource: true,
   },
   greenhouse: {
     source: 'greenhouse',
@@ -38,6 +44,7 @@ export const ATS_SOURCES: Record<AtsSource, AtsSourceInfo> = {
     slugPrefix: 'gh--',
     legacyKeyPrefix: 'greenhouse:',
     apiName: 'Greenhouse Board API',
+    postalFromSource: false,
   },
   lever: {
     source: 'lever',
@@ -46,6 +53,7 @@ export const ATS_SOURCES: Record<AtsSource, AtsSourceInfo> = {
     slugPrefix: 'lv--',
     legacyKeyPrefix: 'lever:',
     apiName: 'Lever Postings API',
+    postalFromSource: false,
   },
 };
 

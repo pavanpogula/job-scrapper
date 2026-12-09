@@ -30,6 +30,7 @@ describe('ATS Source Registry & Helpers (ADR-0022)', () => {
       slugPrefix: '',
       legacyKeyPrefix: '',
       apiName: 'Ashby Posting API',
+      postalFromSource: true,
     });
 
     expect(ATS_SOURCES.greenhouse).toEqual({
@@ -39,6 +40,7 @@ describe('ATS Source Registry & Helpers (ADR-0022)', () => {
       slugPrefix: 'gh--',
       legacyKeyPrefix: 'greenhouse:',
       apiName: 'Greenhouse Board API',
+      postalFromSource: false,
     });
 
     expect(ATS_SOURCES.lever).toEqual({
@@ -48,6 +50,7 @@ describe('ATS Source Registry & Helpers (ADR-0022)', () => {
       slugPrefix: 'lv--',
       legacyKeyPrefix: 'lever:',
       apiName: 'Lever Postings API',
+      postalFromSource: false,
     });
   });
 
