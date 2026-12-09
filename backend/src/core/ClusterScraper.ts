@@ -318,6 +318,20 @@ export function runWorkerShard(
 }
 
 /**
+ * @summary Counts active jobs in the database after the workers finish, for the report's "DB active jobs" row and the
+ *          R-GATE-2 drop alarm; a failed count returns undefined and never changes the run outcome (BF-043)
+ * @tags Telemetry, Report, BF-043
+ */
+async function countActiveJobs(): Promise<number | undefined> {
+    try {
+        return await prisma.job.count({ where: { active: true } });
+    } catch (err: unknown) {
+        console.warn(`⚠️  Could not count active jobs for the report: ${err instanceof Error ? err.message : String(err)}`);
+        return undefined;
+    }
+}
+
+/**
  * @summary Merges worker reports, applies the BF-017 failure policy, publishes the cache once (unless skipped), saves telemetry and prints the run summary; shared by the interleaved and staged runs
  */
 async function finalizeRun(params: {
@@ -348,6 +362,7 @@ async function finalizeRun(params: {
         ...(r.stage ? { stage: r.stage } : {})
     }));
     params.decorate?.(mergedReport);
+    mergedReport.summary.dbActiveJobsAfter = await countActiveJobs();
 
     if (hasFailures) {
         mergedReport.run.outcome = 'failed';

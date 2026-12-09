@@ -612,15 +612,18 @@ export function createStatefulPrisma(initialData: StatefulPrismaData = {}) {
     const $executeRaw = jest.fn(async (strings: any, ...values: any[]) => {
         const sql = Array.isArray(strings) ? strings.join('?') : String(strings);
         if (sql.includes('UPDATE "Job"') || sql.includes('UPDATE Job')) {
+            // Like Postgres: only a statement that sets "active" reopens a job; a lastSeenAt-only touch never does (BF-043)
+            const reopen = sql.includes('"active" = true');
+            const touched = (existing: Record<string, unknown>) => ({ ...existing, ...(reopen ? { active: true } : {}), lastSeenAt: new Date() });
             for (const val of values) {
                 if (typeof val === 'string' && jobs.has(val)) {
                     const existing = jobs.get(val);
-                    jobs.set(val, { ...existing, active: true, lastSeenAt: new Date() });
+                    jobs.set(val, touched(existing));
                 } else if (Array.isArray(val)) {
                     for (const id of val) {
                         if (jobs.has(id)) {
                             const existing = jobs.get(id);
-                            jobs.set(id, { ...existing, active: true, lastSeenAt: new Date() });
+                            jobs.set(id, touched(existing));
                         }
                     }
                 }

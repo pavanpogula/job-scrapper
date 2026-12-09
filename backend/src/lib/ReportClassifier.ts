@@ -111,6 +111,53 @@ const CATEGORY_BF_MAP: Record<string, string[]> = {
 };
 
 /**
+ * @summary "created / updated / deactivated" cell; "—" when the run did not measure them (BF-043)
+ * @tags Report, Markdown, BF-043
+ */
+function formatWriteCounts(summary: ErrorReportDocument['summary']): string {
+    const { jobsCreated, jobsUpdated, jobsDeactivated } = summary;
+    if (jobsCreated === undefined && jobsUpdated === undefined && jobsDeactivated === undefined) {
+        return '—';
+    }
+    return `${jobsCreated ?? 0} / ${jobsUpdated ?? 0} / ${jobsDeactivated ?? 0}`;
+}
+
+/**
+ * @summary "DB active jobs | previous | Δ" cells; "—" for anything not measured, never jobs collected (BF-043)
+ * @tags Report, Markdown, BF-043
+ */
+function formatActiveJobs(current: number | undefined, previous: number | undefined): string {
+    const cur = typeof current === 'number' ? String(current) : '—';
+    const prev = typeof previous === 'number' ? String(previous) : '—';
+    if (typeof current !== 'number' || typeof previous !== 'number') {
+        return `${cur} | ${prev} | —`;
+    }
+    const delta = current - previous;
+    return `${cur} | ${prev} | ${delta >= 0 ? `+${delta}` : `${delta}`}`;
+}
+
+/**
+ * @summary Noise suffix: every recorded event category not already shown (not_found, graphql_fallback) and not listed
+ *          as actionable, with the per-source split for api_error, so no error count is hidden (BF-043)
+ * @tags Report, Markdown, BF-043
+ */
+function formatOtherNoise(report: ErrorReportDocument, actionableCategories: Set<string>): string {
+    const shown = new Set(['not_found', 'graphql_fallback']);
+    let out = '';
+    for (const [category, telemetry] of Object.entries(report.categories ?? {}).sort(([a], [b]) => a.localeCompare(b))) {
+        if (shown.has(category) || actionableCategories.has(category) || !telemetry || telemetry.count <= 0) continue;
+        out += ` · ${category} ${telemetry.count}`;
+        if (category === 'api_error' && report.summary.bySource) {
+            const split = Object.entries(report.summary.bySource)
+                .filter(([, stats]) => (stats?.apiErrors ?? 0) > 0)
+                .map(([src, stats]) => `${src} ${stats!.apiErrors}`);
+            if (split.length > 0) out += ` (${split.join(', ')})`;
+        }
+    }
+    return out;
+}
+
+/**
  * @summary Resolves source-aware related BF IDs for an issue category and source
  */
 export function resolveRelatedBF(category: string, source?: string): string[] {
@@ -399,7 +446,8 @@ export function classifyReport(
         });
     }
 
-    if (previousRun && previousRun.dbActiveJobs && report.summary.dbActiveJobsAfter) {
+    // A measured 0 is the worst drop, not "no data": only an unmeasured count skips the gate (BF-043)
+    if (previousRun && previousRun.dbActiveJobs && typeof report.summary.dbActiveJobsAfter === 'number') {
         const prevActive = previousRun.dbActiveJobs;
         const currActive = report.summary.dbActiveJobsAfter;
         if (currActive < prevActive * 0.8) {
@@ -533,8 +581,8 @@ export function classifyReport(
     markdown += `|---|---|---|---|\n`;
     markdown += `| Companies with jobs | ${report.summary.companiesWithJobs} | ${prevCompanies} | ${deltaCompaniesStr} |\n`;
     markdown += `| Jobs collected | ${report.summary.jobsCollected} | ${prevJobs} | ${deltaJobsStr} |\n`;
-    markdown += `| Created / updated / deactivated | ${report.summary.jobsCreated ?? 0} / ${report.summary.jobsUpdated ?? 0} / ${report.summary.jobsDeactivated ?? 0} | — | |\n`;
-    markdown += `| DB active jobs | ${report.summary.dbActiveJobsAfter ?? report.summary.jobsCollected} | ${previousRun?.dbActiveJobs ?? '—'} | — |\n`;
+    markdown += `| Created / updated / deactivated | ${formatWriteCounts(report.summary)} | — | |\n`;
+    markdown += `| DB active jobs | ${formatActiveJobs(report.summary.dbActiveJobsAfter, previousRun?.dbActiveJobs)} |\n`;
     markdown += `| Not found / failed | ${report.summary.companiesNotFound} / ${report.summary.companiesFailed} | — | |\n\n`;
 
     if (report.summary.bySource && Object.keys(report.summary.bySource).length > 0) {
@@ -565,7 +613,9 @@ export function classifyReport(
     }
 
     markdown += `## Noise\n`;
-    markdown += `not_found ${report.summary.companiesNotFound} · graphql_fallback ${report.summary.graphqlFallbacksUsed}\n\n`;
+    markdown += `not_found ${report.summary.companiesNotFound} · graphql_fallback ${report.summary.graphqlFallbacksUsed}`;
+    markdown += formatOtherNoise(report, new Set(fixerIssues.map(i => i.category)));
+    markdown += `\n\n`;
 
     if (report.workers && report.workers.length > 0) {
         markdown += `## Workers\n`;

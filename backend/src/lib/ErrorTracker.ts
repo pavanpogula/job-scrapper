@@ -205,8 +205,9 @@ export class ErrorTracker {
     public jobsReactivated = 0;
     public jobsDeactivated = 0;
     public dbErrors = 0;
-    public dbActiveJobsBefore = 0;
-    public dbActiveJobsAfter = 0;
+    /** Active jobs in the database; measured by the cluster coordinator, undefined when not measured (BF-043) */
+    public dbActiveJobsBefore: number | undefined = undefined;
+    public dbActiveJobsAfter: number | undefined = undefined;
 
     public outcome: 'success' | 'partial' | 'failed' = 'success';
     public exitCode = 0;
@@ -566,9 +567,8 @@ export class ErrorTracker {
             jobsUnchanged: 0,
             jobsReactivated: 0,
             jobsDeactivated: 0,
-            dbErrors: 0,
-            dbActiveJobsBefore: 0,
-            dbActiveJobsAfter: 0
+            dbErrors: 0
+            // dbActiveJobsBefore/After stay unset: worker reports never measure them; the coordinator does (BF-043)
         };
 
         const mergedCategories: Record<string, CategoryTelemetry> = {};

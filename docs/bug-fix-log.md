@@ -455,6 +455,26 @@ The clause-by-clause test mapping and coverage numbers are in [`11-testing-guide
 - **Guarding tests:** `backend/tests/unit/CacheKeyQueryParity.test.ts` "BF-042" (4 cases failed first; well-formed key control).
 - **Effect:** API code. Behaviour is unchanged for every real request; it ships with the next **Deploy to Vercel**.
 
+### BF-043: The scrape summary shows real write counts, the active-job alarm works, and no error category is hidden
+- **Symptom:** every scrape summary showed "Created / updated / deactivated 0 / 0 / 0" and "DB active jobs 0". The 104 Greenhouse API errors in the 2026-12-09 run appeared only in the By Source table: "Noise" listed `not_found` and `graphql_fallback` only.
+- **Root cause:**
+  - The report fields `jobsCreated`, `jobsUpdated`, `jobsUnchanged`, `jobsReactivated`, `jobsDeactivated` and `dbActiveJobsAfter` were designed (plan 07) but nothing ever set them.
+  - So R-GATE-2 ("DB active jobs down more than 20% against the previous run") could never fire, and in production, with no Redis, the publish sanity gate does not run either. A run that closed most jobs would have passed silently.
+  - The gate also treated a measured 0 as "no data".
+- **Fix:**
+  - `Scraper.batchUpsertJobs` counts created, updated (reactivated) and unchanged jobs once each batch's writes succeed. Stale and quarantine deactivations add the rows actually closed.
+  - `ClusterScraper.finalizeRun` counts `active = true` jobs after the workers finish. A failed count leaves the field unset and never changes the outcome.
+  - The classifier prints "—" for anything not measured (never jobs collected) and the Δ against the previous run. R-GATE-2 runs whenever the count was measured, including 0.
+  - "Noise" lists every other category with a count, with the per-source split for `api_error`.
+  - Test double: `$executeRaw` reopens a job only when the SQL sets `"active"`, like Postgres; a lastSeenAt-only touch no longer does.
+- **Not changed:** R-API-1 still measures 5% against all companies attempted, not per source (owner decision: a per-source share would start the fixer more often).
+- **Regression Invariant:** the run summary's write counts and active-job count come from the database writes and a count, never from defaults. The drop alarm runs on every measured count.
+- **Guarding tests:**
+  - `backend/tests/unit/ScrapeWriteCounts.test.ts` (2 cases failed first).
+  - `ReportClassifier.test.ts` "BF-043" (4 cases failed first).
+  - `ClusterScraper.test.ts` "BF-043" (failed first).
+- **Effect:** scraper and report only (no API change). It applies from the next scheduled scrape after merge; the alarm can first fire on the run after that, since it needs a previous measured count.
+
 ---
 
 ## 📈 Improvement Log & Future Packaging Roadmap

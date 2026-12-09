@@ -353,4 +353,78 @@ describe('ReportClassifier Unit Tests (P1-T10 / LOOP-05)', () => {
         expect(leverRes.issues[0].relatedBF).toEqual(['BF-024']);
         expect(leverRes.issues[0].relatedBF).not.toContain('BF-001');
     });
+
+    describe('BF-043: the run summary shows real write counts, the active-job alarm works, and no error category is hidden', () => {
+        /** @summary Writes a one-entry run history whose previous run had the given active job count */
+        function historyWith(dbActiveJobs: number): string {
+            const historyPath = path.join(tmpDir, 'run-history.json');
+            fs.writeFileSync(historyPath, JSON.stringify([{
+                runId: 'prev', startedAt: '2026-10-24T04:00:00.000Z', durationSeconds: 60, outcome: 'success',
+                companiesWithJobs: 95, jobsCollected: 2000, dbActiveJobs, fingerprints: []
+            }]), 'utf8');
+            return historyPath;
+        }
+
+        test('created / updated / deactivated and DB active jobs show the measured numbers and the change', () => {
+            const report = createBaseReport();
+            Object.assign(report.summary, { jobsCreated: 12, jobsUpdated: 30, jobsDeactivated: 5, dbActiveJobsAfter: 990 });
+
+            const res = classifyReport(report, { outputDir: tmpDir, runHistoryPath: historyWith(1000) });
+
+            expect(res.markdownSummary).toContain('| Created / updated / deactivated | 12 / 30 / 5 |');
+            expect(res.markdownSummary).toContain('| DB active jobs | 990 | 1000 | -10 |');
+        });
+
+        test('counts that were not measured show "—", never jobs collected or 0', () => {
+            const res = classifyReport(createBaseReport(), { outputDir: tmpDir });
+
+            expect(res.markdownSummary).toContain('| Created / updated / deactivated | — |');
+            expect(res.markdownSummary).toContain('| DB active jobs | — |');
+            expect(res.markdownSummary).not.toContain('| DB active jobs | 2000');
+        });
+
+        test('R-GATE-2 fires when active jobs fall more than 20%, including all the way to 0', () => {
+            for (const after of [700, 0]) {
+                const report = createBaseReport();
+                report.summary.dbActiveJobsAfter = after;
+                const res = classifyReport(report, { outputDir: tmpDir, runHistoryPath: historyWith(1000) });
+                expect(res.issues.map((i) => i.rule)).toContain('R-GATE-2');
+            }
+        });
+
+        test('R-GATE-2 stays quiet for a small drop or when the count was not measured', () => {
+            for (const after of [900, undefined]) {
+                const report = createBaseReport();
+                report.summary.dbActiveJobsAfter = after;
+                const res = classifyReport(report, { outputDir: tmpDir, runHistoryPath: historyWith(1000) });
+                expect(res.issues.map((i) => i.rule)).not.toContain('R-GATE-2');
+            }
+        });
+
+        test('noise lists api errors with the per-source split instead of hiding them', () => {
+            const report = createBaseReport();
+            report.categories = { api_error: { count: 104 }, rate_limited: { count: 3 } };
+            report.summary.bySource = {
+                greenhouse: { companiesAttempted: 80, companiesWithJobs: 70, jobsCollected: 1500, notFound: 2, apiErrors: 104 },
+                ashby: { companiesAttempted: 20, companiesWithJobs: 20, jobsCollected: 500, notFound: 0, apiErrors: 0 }
+            };
+
+            const res = classifyReport(report, { outputDir: tmpDir });
+
+            expect(res.markdownSummary).toContain('not_found 5 · graphql_fallback 2 · api_error 104 (greenhouse 104) · rate_limited 3\n');
+        });
+
+        test('a category already listed as actionable is not repeated under noise', () => {
+            const report = createBaseReport();
+            report.categories = { company_error: { count: 1 } };
+            report.events.push({
+                id: 'ev-co', timestamp: new Date().toISOString(), category: 'company_error',
+                companySlug: 'acme', message: 'Unexpected response shape', actionTaken: 'skipped'
+            });
+
+            const res = classifyReport(report, { outputDir: tmpDir });
+
+            expect(res.markdownSummary).toContain('not_found 5 · graphql_fallback 2\n');
+        });
+    });
 });
