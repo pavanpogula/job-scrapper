@@ -9,6 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **fix(place): "City, ST - US" stays US, US country lists are US, working-hours notes are not locations (BF-034, search audit SA-05)**
+  - Root cause: `parsePlace` read "CA - US" through the company-suffix split as Canada (and DE, AZ, VA, GA as countries), took the last country of "US/Canada" / "US, Canada", split "BC - CA" into a California code, and let "(US hours)" / "(US time zones)" make Canada, Mexico or Brazil US. US jobs were hidden from the US filter, and some foreign jobs were shown as US.
+  - Changes:
+    - A region code followed by its own country resolves to that country and region.
+    - `isUsCountryList`: a country list that names the US is US (ADR-0024 US-first).
+    - `WORKING_HOURS_NOTE_RE` strips working-hours parentheticals before parsing.
+    - "Remote (US hours)" alone is now unresolved instead of US.
+    - Review hardening:
+      - A stripped note that names a foreign country, or a US answer that came from a code that is also a country code ("Remote, CO (Colombia hours)", "Remote, CA (Canadian company)"), gives unresolved, never US.
+      - A parenthetical country list never overrides a place named outside it ("Hyderabad, India (US/UK)" stays India; it used to be the UK).
+      - Only a bare work mode ("Remote (US/Canada)") lets a bracketed US list decide; "Toronto (US/Canada)" gives unresolved, never US.
+  - Tests: 39 new golden rows in `place-golden.json` (`sa05-us-forms`, `sa05-not-us`; 25 in the `notUs` precision gate). All 221 earlier rows are unchanged; the backend suite has 1,348 tests passing.
+  - Data: the next scrape rewrites only rows whose parsed place changes (`country` is hashed). Their `lastUpdatedAt` is kept (BF-031/BF-033). No `_normVersion` bump.
+  - Docs: `docs/bug-fix-log.md` BF-034, `docs/testing.md` §6 (golden set, 260 rows).
+
 - **test(frontend): the search-box "clearing" test no longer races on a deep link**
   - Root cause: `searchBox.test.tsx` "clearing removes the search…" waited for the *last* `/v1/jobs` request to carry `search=engineer`. A deep link (`/?q=engineer`) sends the unfiltered request and the search request (search audit K1a), and under load the unfiltered one can be last, so `lastRequest()` stayed at `null`. Longer timeouts (#87) could not help; it still failed in `scripts/check-all.sh` with "expected null to be 'engineer'".
   - Changes: the test waits for *a* request with `search=engineer` (`requests.some(...)`); the "sends the trimmed text on Enter" test had the same race on a `?page=3` deep link and now waits for *a* `page=3` request.

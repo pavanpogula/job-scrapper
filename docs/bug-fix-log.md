@@ -351,6 +351,27 @@ The clause-by-clause test mapping and coverage numbers are in [`11-testing-guide
 - **Regression Invariant:** a change of a parser-made postal never blocks a place-only change; an Ashby address change, a Greenhouse office change or a Lever explicit-country change still sets `'detected'`.
 - **Guarding tests:** `backend/tests/unit/PlaceOnlyFreshness.test.ts` ("SA-15: Greenhouse/Lever postal is our own parser output…"), `backend/tests/unit/AtsSource.test.ts` (registry shape).
 
+### BF-034: US state codes, US country lists and working-hours notes in the place parser (search audit SA-05)
+- **Symptom:**
+  - Jobs located "Fremont, CA - US" or "Santa Ana, CA - USA" were stored as Canada. The same happened for DE (Germany), AZ (Azerbaijan), VA (Vatican), GA (Gabon) and others. Such rows never reached the US filter or `enrich:us`.
+  - "US/Canada", "US, Canada" and "Remote - US/Canada" were stored as Canada, and "US/UK" as the UK.
+  - "Vancouver, BC - CA" was stored as **US** (California).
+  - "Canada (US time zones)", "Mexico (US hours)" and "Remote - Brazil (US company)" were stored as **US**.
+  - The live audit found 21 rows stored as CA with US text (12 software).
+- **Root cause & fix:** three causes in `parsePlace`.
+  - **"City, ST - US" was read through the company-suffix split.** The fix: a two-letter region code followed by its own country (`CA - US`, `ON - Canada`, `BC - CA`) resolves to that country and region, and the "Atlanta GA" splitter no longer splits it.
+  - **A comma or slash list took its last country.** The fix: `isUsCountryList` makes a list of two or more countries that includes the US resolve to US, matching the US-first rule (ADR-0024; owner, 2026-12-03). It also applies inside a parenthetical.
+  - **The US text fallback fired on working-hours notes.** The fix: `WORKING_HOURS_NOTE_RE` strips "(… hours / time zone / company / overlap …)" before parsing, so the named country wins. "Remote (US hours)" alone now stays unresolved, which is safer than a false US.
+- **Implemented in:** `backend/src/lib/ats/place.ts`.
+- **Review hardening (adversarial review of PR #90):**
+  - Stripping a note must not turn "Remote, CO (Colombia hours)" or "Remote, CA (Canadian company)" into a US state. When a stripped note names a non-US country, or the US answer came from a code that is also a country code, the result is unresolved.
+  - A country list in parentheses counts only when the text outside names no place: "Hyderabad, India (US/UK)" stays India, and "Remote - LATAM (US/Canada)" stays LATAM.
+  - Second review: only a bare work mode ("Remote (US/Canada)") lets a bracketed US list decide. A city the parser cannot place ("Toronto (US/Canada)", "London (US/UK)") gives unresolved, never US.
+  - `parsePlace` is now a wrapper (notes, list shortcuts, post-check) around the unchanged core `parsePlaceText`.
+- **Regression Invariant:** a region code with its own country suffix keeps that country; a country list that names the US is US unless the text outside it names a place; a working-hours note never makes a place US; every earlier golden row is unchanged.
+- **Guarding tests:** `backend/tests/unit/PlaceGolden.test.ts`. There are 39 new rows in groups `sa05-us-forms` and `sa05-not-us`; the 25 `notUs` rows are in the precision gate.
+- **Data effect:** `country` is hashed, so the next scrape rewrites only the affected rows. BF-033 keeps their `lastUpdatedAt` for Greenhouse and Lever too. No `_normVersion` bump.
+
 ---
 
 ## 📈 Improvement Log & Future Packaging Roadmap

@@ -130,6 +130,35 @@ function normalise(raw: string): string {
   return t;
 }
 
+// "(US hours)", "(US time zones)", "(US company)": a working-hours note, not a location (search audit SA-05).
+// Text that names only a way of working, no place: "", "Remote", "Hybrid or Remote", "On-site"
+const WORK_MODE_ONLY_RE = /^(?:(?:remote|hybrid|on-?site|in[- ]office|flexible|or|and|[/&,-])\s*)*$/i;
+const WORKING_HOURS_NOTE_RE = /\s*\([^)]*\b(?:hours?|time ?zones?|timezones?|company|overlap)\b[^)]*\)/gi;
+
+/**
+ * @summary True when the text is a list of two or more countries that includes the US ("US/Canada", "US, Canada",
+ * "United States / Canada"): a job open in several countries including the US is US (ADR-0024 US-first, SA-05)
+ * @tags Place, Country, SA-05
+ */
+function isUsCountryList(text: string): boolean {
+  const isos = countryListIsos(text);
+  return isos !== null && isos.includes('US');
+}
+
+/**
+ * @summary ISO codes of a list of two or more countries ("US/UK", "US, Mexico"), or null when any item is not a country
+ * @tags Place, Country, SA-05
+ */
+function countryListIsos(text: string): string[] | null {
+  const items = text
+    .split(/\s*(?:\/|,|&|\bor\b|\band\b)\s*/i)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+  if (items.length < 2) return null;
+  const isos = items.map((item) => (US_MARKER_REGEX.test(item) ? 'US' : toIsoCountry(item)));
+  return isos.every((iso): iso is string => Boolean(iso)) ? (isos as string[]) : null;
+}
+
 /**
  * @summary True when a multi-place string ("SF | NYC", "London or New York", "SF, NYC") names a US place in one segment.
  * Separator segments are parsed in full, skipping bare 2-letter codes (unless a city alias like SF) and segments that
@@ -173,7 +202,51 @@ export function parsePlace(text: string | null | undefined): ResolvedPlace {
   const empty: ResolvedPlace = { postal: null, country: null, region: null, city: null, scope: placeScope(text, null) };
   if (typeof text !== 'string') return empty;
 
-  const norm = normalise(text);
+  const raw = normalise(text);
+  const notes = raw.match(WORKING_HOURS_NOTE_RE) ?? [];
+  const norm = raw.replace(WORKING_HOURS_NOTE_RE, '').trim();
+  if (!norm) return empty;
+  const usPlace: ResolvedPlace = { postal: { addressCountry: 'US' }, country: 'US', region: null, city: null, scope: 'country' };
+  // "US/Canada", "Remote - US/Canada": a country list that includes the US (SA-05)
+  const listText = norm.replace(/^remote\s*[-–:(]\s*/i, '').replace(/\)$/, '');
+  if (isUsCountryList(listText)) return usPlace;
+  // "SF or Remote (US/Canada)": a list in parentheses counts only when the text outside names no place of its own,
+  // so "Hyderabad, India (US/UK)" (client markets) stays India and "Remote - LATAM (US/Canada)" stays LATAM
+  const paren = /\(([^)]*)\)/.exec(norm);
+  if (paren && isUsCountryList(paren[1])) {
+    const outsideText = norm.replace(paren[0], ' ').replace(/\s+/g, ' ').trim();
+    const outside = parsePlaceText(outsideText, text);
+    if (outside.country || outside.scope === 'region-group') return outside;
+    // Only a bare work mode ("Remote (US/Canada)") lets the list decide; a city the parser cannot place
+    // ("Toronto (US/Canada)", "London (US/UK)") stays unresolved rather than becoming US (SA-05 second review)
+    return WORK_MODE_ONLY_RE.test(outsideText) ? usPlace : empty;
+  }
+  const result = parsePlaceText(norm, text);
+  // A stripped working-hours note may have been the only sign that a code meant a foreign country
+  // ("Remote, CO (Colombia hours)", "Remote, CA (Canadian company)"): never answer US from such text (SA-05 review)
+  if (notes.length > 0 && result.country === 'US') {
+    const noteNamesOtherCountry = notes.some((note) =>
+      note
+        .replace(/[()]/g, ' ')
+        .split(/[\s,/-]+/)
+        .some((word) => {
+          const iso = word.length >= 3 ? toIsoCountry(word) : null;
+          return Boolean(iso) && iso !== 'US';
+        })
+    );
+    const fromAmbiguousCode = result.region !== null && /^[A-Z]{2}$/.test(result.region) && Boolean(toIsoCountry(result.region));
+    if (noteNamesOtherCountry || fromAmbiguousCode) return empty;
+  }
+  return result;
+}
+
+/**
+ * @summary Core place parse of already-normalised text (no working-hours notes, no country-list shortcuts)
+ * @tags Place, Country
+ */
+function parsePlaceText(norm: string, text: string): ResolvedPlace {
+  const empty: ResolvedPlace = { postal: null, country: null, region: null, city: null, scope: placeScope(text, null) };
+  if (!norm) return empty;
   // "Remote - IN" / "Remote (DE)": India or Indiana, Germany or Delaware (FP3)
   const remoteCode = /^remote\s*[-–:(]\s*([A-Za-z]{2})\)?$/i.exec(norm.trim());
   if (remoteCode && REMOTE_AMBIGUOUS_CODES.has(remoteCode[1].toUpperCase())) return empty;
@@ -192,7 +265,8 @@ export function parsePlace(text: string | null | undefined): ResolvedPlace {
     .filter((p) => p.length > 0 && p.toLowerCase() !== 'n/a')
     // "Atlanta GA" / "Denver CO" / "Toronto ON" -> ["Atlanta", "GA"] so the region code is recognised
     .flatMap((p) => {
-      const m = p.match(/^(.+?)\s+([A-Z]{2})$/);
+      // ...but not "BC - CA" / "CA - US" (a region code followed by its country, SA-05)
+      const m = /^[A-Z]{2}\s*[-–]\s*\S/.test(p) ? null : p.match(/^(.+?)\s+([A-Z]{2})$/);
       return m && (US_STATE_CODE_SET.has(m[2]) || CA_PROVINCE_CODE_SET.has(m[2])) ? [m[1], m[2]] : [p];
     });
   if (parts.length === 0) return empty;
@@ -219,6 +293,24 @@ export function parsePlace(text: string | null | undefined): ResolvedPlace {
       parts.slice(0, i).every((p) => /^remote$/i.test(p))
     ) {
       return empty;
+    }
+    // "Fremont, CA - US" / "Toronto, ON - Canada" / "Vancouver, BC - CA": a region code followed by its own country.
+    // Without this the company-suffix split below read "CA - US" as Canada and "BC - CA" as California (SA-05).
+    const coded = /^([A-Z]{2})\s*[-–]\s*(.+)$/.exec(part);
+    if (coded) {
+      const suffix = US_MARKER_REGEX.test(coded[2]) ? 'US' : toIsoCountry(coded[2]);
+      if (suffix === 'US' && US_STATE_CODE_SET.has(coded[1])) {
+        country = 'US';
+        region = coded[1];
+        countryIdx = i;
+        break;
+      }
+      if (suffix === 'CA' && CA_PROVINCE_CODE_SET.has(coded[1])) {
+        country = 'CA';
+        region = coded[1];
+        countryIdx = i;
+        break;
+      }
     }
     if (isUsState(part, parts.length <= 2 || i < parts.length - 1 || afterUsMarker || otherUsState)) {
       const foreign = foreignCountryForCity(parts[i - 1], part);
