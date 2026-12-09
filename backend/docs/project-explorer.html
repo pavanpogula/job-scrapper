@@ -1195,6 +1195,12 @@
                         
                     </div>
                 </li><li>
+                    <div class="tree-item file" onclick="showFile('tests_unit_DeactivationErrors_test_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>DeactivationErrors.test.ts</span>
+                        
+                    </div>
+                </li><li>
                     <div class="tree-item file" onclick="showFile('tests_unit_DeactivationLegacyKey_test_ts')">
                         <span class="material-icons-round">description</span>
                         <span>DeactivationLegacyKey.test.ts</span>
@@ -2521,7 +2527,7 @@
       },
       {
         "label": "Functions",
-        "value": "15"
+        "value": "16"
       }
     ],
     "functions": [
@@ -2555,7 +2561,11 @@
       },
       {
         "name": "deactivateStaleJobs()",
-        "desc": "Deactivates jobs in the database that are no longer listed on the company's live Ashby board"
+        "desc": "Deactivates jobs in the database that are no longer listed on the company's live board."
+      },
+      {
+        "name": "deactivateStaleJobsReported()",
+        "desc": "Runs deactivateStaleJobs and records a failed write as a db_error event without counting it in"
       },
       {
         "name": "generateHash()",
@@ -7188,6 +7198,42 @@
       }
     ],
     "functions": []
+  },
+  "tests_unit_DeactivationErrors_test_ts": {
+    "name": "DeactivationErrors.test.ts",
+    "path": "tests/unit/DeactivationErrors.test.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "Runs the real AshbyScraper.runAll with the real Greenhouse client (axios mocked) on the stateful Prisma",
+    "tags": [
+      "Unit Test",
+      "Scraper",
+      "Deactivation",
+      "Quarantine",
+      "BF-035",
+      "BF-006",
+      "ADR-0009"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "2"
+      }
+    ],
+    "functions": [
+      {
+        "name": "jobRow()",
+        "desc": "One stored active Greenhouse job row for the stateful Prisma double"
+      },
+      {
+        "name": "scraperFor()",
+        "desc": "Scraper over the stateful double with only the Greenhouse client"
+      }
+    ]
   },
   "tests_unit_DeactivationLegacyKey_test_ts": {
     "name": "DeactivationLegacyKey.test.ts",

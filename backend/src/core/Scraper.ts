@@ -294,7 +294,8 @@ export class AshbyScraper {
     }
 
     /**
-     * @summary Deactivates jobs in the database that are no longer listed on the company's live Ashby board
+     * @summary Deactivates jobs in the database that are no longer listed on the company's live board.
+     *          A failed write rejects, so the caller can report it (BF-035, search audit SA-17)
      */
     public async deactivateStaleJobs(
         companySlug: string,
@@ -303,18 +304,38 @@ export class AshbyScraper {
         const updateManyFn = (this.db.job as any)?.updateMany;
         if (typeof updateManyFn !== 'function') return 0;
 
+        const res = await updateManyFn({
+            where: {
+                companySlug,
+                active: true,
+                ashbyId: { notIn: activeAshbyIds }
+            },
+            data: { active: false }
+        });
+        return res?.count ?? 0;
+    }
+
+    /**
+     * @summary Runs deactivateStaleJobs and records a failed write as a db_error event without counting it in
+     *          dbErrors, so the report shows it while the run's exit code, enrichment and publish are unchanged
+     *          (the next successful run closes the jobs) (BF-035, search audit SA-17)
+     */
+    private async deactivateStaleJobsReported(
+        companySlug: string,
+        activeIds: string[],
+        tracker: ErrorTracker,
+        source: AtsSource
+    ): Promise<void> {
         try {
-            const res = await updateManyFn({
-                where: {
-                    companySlug,
-                    active: true,
-                    ashbyId: { notIn: activeAshbyIds }
-                },
-                data: { active: false }
+            await this.deactivateStaleJobs(companySlug, activeIds);
+        } catch (err: unknown) {
+            tracker.recordEvent({
+                category: 'db_error',
+                source,
+                companySlug,
+                message: `Deactivating closed jobs failed: ${err instanceof Error ? err.message : String(err)}`,
+                actionTaken: 'deactivation_failed'
             });
-            return res?.count ?? 0;
-        } catch {
-            return 0;
         }
     }
 
@@ -1044,16 +1065,33 @@ export class AshbyScraper {
                         tracker.companiesNotFound++;
                         tracker.recordSourceNotFound(atsSource);
                         const consecutiveNotFound = (company.consecutiveNotFound ?? 0) + 1;
-                        const isQuarantined = consecutiveNotFound >= 3;
+                        let isQuarantined = consecutiveNotFound >= 3;
 
                         if (isQuarantined) {
                             const updateManyFn = (this.db.job as any)?.updateMany;
+                            let deactivateError: unknown = null;
                             if (typeof updateManyFn === 'function') {
                                 await updateManyFn({
                                     where: { companySlug: company.slug, active: true },
                                     data: { active: false }
-                                }).catch(() => {});
+                                }).catch((err: unknown) => { deactivateError = err ?? new Error('unknown error'); });
                             }
+                            if (deactivateError) {
+                                // Never mark NOT_FOUND while its jobs are still active: weekday runs skip NOT_FOUND
+                                // companies, so the jobs would stay listed until the Sunday recheck. The company stays
+                                // ACTIVE and the next run retries the quarantine (BF-035, search audit SA-16)
+                                isQuarantined = false;
+                                const reason = deactivateError instanceof Error ? deactivateError.message : String(deactivateError);
+                                tracker.recordEvent({
+                                    category: 'db_error',
+                                    source: atsSource,
+                                    companySlug: company.slug,
+                                    message: `Quarantine deferred: deactivating jobs failed: ${reason}`,
+                                    actionTaken: 'quarantine_deferred'
+                                });
+                            }
+                        }
+                        if (isQuarantined) {
                             tracker.recordEvent({
                                 category: 'company_quarantined',
                                 source: atsSource,
@@ -1118,7 +1156,7 @@ export class AshbyScraper {
                                 }).catch(() => {});
 
                                 if (!this.hasLoadedExistingJobSlugs || this.companiesWithExistingJobs.has(company.slug)) {
-                                    await this.deactivateStaleJobs(company.slug, activeIds);
+                                    await this.deactivateStaleJobsReported(company.slug, activeIds, tracker, atsSource);
                                 }
                             }
                         } else {
@@ -1141,7 +1179,7 @@ export class AshbyScraper {
                             }
 
                             if (!this.hasLoadedExistingJobSlugs || this.companiesWithExistingJobs.has(company.slug)) {
-                                await this.deactivateStaleJobs(company.slug, activeIds);
+                                await this.deactivateStaleJobsReported(company.slug, activeIds, tracker, atsSource);
                             }
                         }
                     } else {
