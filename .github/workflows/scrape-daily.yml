@@ -4,7 +4,8 @@ on:
   schedule:
     # Every 2 hours from 7 AM to 7 PM Pacific Standard Time (7 runs a day). GitHub cron is UTC only:
     # 15,17,19,21,23,01,03 UTC = 7,9,11 AM and 1,3,5,7 PM PST. During daylight time (PDT) the runs are 1 hour later.
-    # The owner's Mac runs enrichment + export at :30 of the next hour (8:30 AM ... 8:30 PM), after the scrape.
+    # After the scrape the run enriches new rows (ENRICH_ENABLED, US_ENRICH_ENABLED) and uploads the read-only
+    # job-export artifact (EXPORT_ENABLED, ADR-0025), which the owner's Mac pulls before an apply batch.
     - cron: '0 1,3,15,17,19,21,23 * * *'
   workflow_dispatch:
     inputs:
@@ -90,7 +91,7 @@ jobs:
     runs-on: ubuntu-24.04
     # Staged run: about 75-80 min expected, about 112 min worst case (setup 5, company enrichment 8, Ashby 15,
     # Greenhouse 15, Lever 50 on scheduled runs (--lever-stage-min=45), classify 2, attribute + US eligibility enrichment
-    # 12-20). Backfill runs (enrich_backfill or us_enrich_backfill) are dispatched by hand. Must stay below the 2-hour cron
+    # 12-20, job export about 1, at most 3). Backfill runs (enrich_backfill or us_enrich_backfill) are dispatched by hand. Must stay below the 2-hour cron
     # cadence (docs/deployment-and-operations.md); a run that overruns only queues the next one (scrape-production group).
     # The 150-minute limit is for hand-dispatched backfills (enrich_budget_min up to 130), not scheduled runs.
     timeout-minutes: 150
@@ -122,6 +123,7 @@ jobs:
           sparse-checkout: |
             backend
             scripts/ci
+            scripts/job-export
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -270,6 +272,54 @@ jobs:
             fi
           fi
           npm run enrich:us -- --budget-min=10 --model-max-calls=$MAX_CALLS
+
+      # ADR-0025: read-only export of the owner's job-search slice (US, posted in the window, title/years/clearance
+      # filters) for the owner's apply batch. Never --hide-applied: the applied-jobs tracker stays on the owner's Mac,
+      # whose pull script hides applied jobs after downloading the artifact. DATABASE_URL comes from the job env.
+      - name: Export jobs for the job search
+        id: export
+        if: >-
+          vars.EXPORT_ENABLED == 'true' && inputs.enrich_backfill != true && inputs.location_audit != true && inputs.us_enrich_backfill != true
+          && (inputs.fixture_report == '' || inputs.fixture_report == null)
+          && (inputs.deactivate_source == '' || inputs.deactivate_source == 'none')
+          && inputs.publish_only != true
+          && (steps.scrape.outputs.exit_code == '0' || steps.scrape.outputs.exit_code == '2')
+        continue-on-error: true
+        timeout-minutes: 3
+        working-directory: .
+        env:
+          EXPORT_WITHIN_VAR: ${{ vars.EXPORT_WITHIN }}
+        run: |
+          set -o pipefail
+          WITHIN=1d
+          if [ -n "$EXPORT_WITHIN_VAR" ]; then
+            if printf '%s' "$EXPORT_WITHIN_VAR" | grep -Eq '^[0-9]{1,3}[hdw]$'; then
+              WITHIN=$EXPORT_WITHIN_VAR
+            else
+              echo "Invalid EXPORT_WITHIN (use e.g. 12h, 1d, 2d); using 1d" >> "$GITHUB_STEP_SUMMARY"
+            fi
+          fi
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client
+          fi
+          OUT="$RUNNER_TEMP/job-export"
+          python3 -I -B scripts/job-export/export_jobs.py --within "$WITHIN" --sources ashby,greenhouse,lever --out "$OUT" \
+            | tee "$RUNNER_TEMP/job-export-summary.txt"
+          {
+            echo "### Job export (window $WITHIN, ashby + greenhouse + lever)"
+            echo '```'
+            grep -Ev '^(csv|json): ' "$RUNNER_TEMP/job-export-summary.txt" || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload job export artifact
+        if: steps.export.outcome == 'success'
+        uses: actions/upload-artifact@v7
+        with:
+          name: job-export
+          path: ${{ runner.temp }}/job-export/jobs-latest.*
+          retention-days: 3
+          if-no-files-found: error
 
       - name: Backfill job attributes
         if: inputs.enrich_backfill == true && inputs.location_audit != true && inputs.us_enrich_backfill != true

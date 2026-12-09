@@ -35,6 +35,7 @@ Every ADR follows the template defined in [ADR-0000-template.md](./ADR-0000-temp
 | [ADR-0022](./ADR-0022-lever-source.md) | Multi-source ATS architecture extension (Lever onboarding) | Accepted | 2026-11-16 | ADR-0021, ADR-0001, ADR-0003, ADR-0018 |
 | [ADR-0023](./ADR-0023-job-attribute-enrichment.md) | Job attribute enrichment (experience and security clearance) | Accepted | 2026-11-24 | ADR-0018, ADR-0021, ADR-0022 |
 | [ADR-0024](./ADR-0024-us-eligibility-and-effective-country.md) | US-eligibility inference, effective country/remote mapping, and unknown-country facet | Accepted | 2026-12-07 | BF-030, BF-011, BF-019, ADR-0023 |
+| [ADR-0025](./ADR-0025-post-scrape-job-export-artifact.md) | Export the job-search slice after each scheduled scrape as a GitHub Actions artifact | Accepted | 2026-12-08 | ADR-0016, ADR-0019, ADR-0023, ADR-0024 |
 
 ---
 

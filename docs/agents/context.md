@@ -1,6 +1,6 @@
 # Agent Context
 
-Authoritative quick context for AI coding agents. Last updated: 2026-12-07 (L6, BF-030, ADR-0024).
+Authoritative quick context for AI coding agents. Last updated: 2026-12-08 (ADR-0025).
 
 ## Components & Entry Points
 - **Scraper:** `backend/src/core/Scraper.ts` (single process / IPC worker), `backend/src/core/ClusterScraper.ts` (parallel OS worker coordinator), `backend/src/core/ScraperCSV.ts` (streaming CSV exporter).
@@ -27,6 +27,7 @@ Authoritative quick context for AI coding agents. Last updated: 2026-12-07 (L6, 
 - **Backpressure & Concurrency:** `DbGuard` limits active DB queries to 3 (queue 10; 503 + Retry-After on backpressure) and coalesces identical DB queries via `singleFlight`.
 - **Telemetry:** Runs write `output/reports/<YYYY-MM>/<runId>.json` (ErrorTracker v2) and `output/latest-<mode>.json`.
 - **Multi-source (ADR-0021, ADR-0022):** `Job.source`/`externalId`, `Company.source`/`atsToken`; `ashbyId` = legacy key; Greenhouse via `GREENHOUSE_ENABLED` (drop > 30% gate from baseline >= 100); Lever via `LEVER_ENABLED`, staged scrape via `STAGED_SCRAPE` (both default off).
+- **Job export (ADR-0025):** scrape uploads read-only `job-export` artifact (`EXPORT_ENABLED`); Mac pulls via `gh`.
 - **Job attributes & US eligibility (ADR-0023, ADR-0024):** `experienceMinYears`, `clearanceRequired`, `attrs*`, and `us*` live on `Job` outside `contentHash` (raw-SQL `enrich:jobs` / `enrich:us`). `GEMINI_ENABLED=false` since 2026-12-07 (rules-only). Read path maps effective `country`/`isRemote`, `unknownCountry`, and `|c:US`/`|r:` detail fingerprint suffixes.
 
 ## Regression Invariants (doc 10)
