@@ -284,7 +284,7 @@ Request ──► [In-Process LRU (30s TTL)] ──(hit)──► Response (0 I/
 | `jc:v1:meta:lastScrapeAt` | `string` | ISO timestamp of the last completed scrape. |
 | `jc:v1:meta:lastPublish` | `string` | JSON record with timing and shard metrics from the last publish. |
 | `jc:v1:lock:publish` | `string` | 10-minute mutex preventing concurrent generation publishes. |
-| `jc:v1:gen:<gen>` | `hash` | Precomputed views: `__manifest`, `meta`, `facets`, `companies?page=N`, canonical `jobs?<query>` (default, single `workplaceType`, `employmentType`, `hasSalary=true`, top-20 `country`, 5 `experience` buckets, `clearance=required` / `clearance=exclude`). Values are gzip compressed. |
+| `jc:v1:gen:<gen>` | `hash` | Precomputed views: `__manifest`, `meta`, `facets`, `companies?page=N`, canonical `jobs?<query>` (built by `canonicalJobsKey` from the same `parseJobQueryParams` parse and `api/jobQueryRules.ts` rules the database query runs, so one key always means one query, BF-038) (default, single `workplaceType`, `employmentType`, `hasSalary=true`, top-20 `country`, 5 `experience` buckets, `clearance=required` / `clearance=exclude`). Values are gzip compressed. |
 | `jc:v1:details:<shard>` | `hash` | Sharded job detail blobs (8 shards, 0..7) partitioned via `CRC32(job.id) % 8`. |
 | `jc:v1:details:index` | `hash` | Job id → `contentHash:attrsFingerprint`; Publisher-only diff index so detail blobs rewrite when content, attributes, inferred high-confidence `'US'` country (`\|c:US`), or effective remote override (`\|r:<0\|1>`) change while keeping legacy fingerprints unchanged otherwise. |
 

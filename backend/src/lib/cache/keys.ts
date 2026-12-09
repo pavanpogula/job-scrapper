@@ -5,13 +5,18 @@
  */
 
 import { canonicalSearch } from '../search';
-import { API_SOURCES } from '../ats/source';
 import { EXPERIENCE_BUCKETS } from '../../enrichment/buckets';
+import { experienceParamString } from '../attrFilters';
+import { parseJobQueryParams } from '../../api/types';
 import {
-  parseExperienceParam,
-  parseClearanceParam,
-  experienceParamString,
-} from '../attrFilters';
+  DEFAULT_PAGE_SIZE,
+  effectivePage,
+  effectivePageSize,
+  effectiveSalaryMin,
+  effectiveSortBy,
+  effectiveSortOrder,
+  isFlagOn,
+} from '../../api/jobQueryRules';
 
 export const KEY_PREFIX = 'jc:v1:';
 export const KEY_CURRENT = 'jc:v1:current';
@@ -94,124 +99,63 @@ const ALLOWED_WORKPLACE_TYPES = new Set(['Remote', 'Hybrid', 'OnSite']);
 const ALLOWED_EMPLOYMENT_TYPES = new Set(['FullTime', 'PartTime', 'Contract', 'Intern', 'Temporary']);
 
 /**
- * Parses and normalizes query parameters into canonical forms.
- * @param query Raw query object
+ * @summary Turns Publisher-style values (numbers, booleans) into the strings Express delivers, so both paths parse alike
+ * @tags cache, canonicalizer, BF-038
  */
-export function parseJobsQuery(query: Record<string, any>) {
+function asRequestQuery(query: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(query)) {
+    out[k] = typeof v === 'number' || typeof v === 'boolean' ? String(v) : v;
+  }
+  return out;
+}
+
+/**
+ * Normalizes a jobs query into the canonical values the database query actually runs.
+ * Built from `parseJobQueryParams` (the same parse `/v1/jobs` hands to `queryJobs`) plus the shared rules in
+ * `api/jobQueryRules.ts`, so two requests share a key only when they run the same query: the key is also the
+ * singleFlight, LRU and pre-rendered-generation key (BF-038, search audit SA-18). Values the query uses verbatim
+ * (workplaceType, employmentType, country, salaryInterval) are kept verbatim, never trimmed.
+ * @param query Raw query object (Express req.query, or a Publisher view filter)
+ * @tags cache, canonicalizer, BF-038, BF-019, BF-020
+ */
+export function parseJobsQuery(query: Record<string, unknown>): Record<string, string> {
+  const params = parseJobQueryParams(asRequestQuery(query));
   const normalized: Record<string, string> = {};
 
-  // 1. page (clamped to 1..5000, default 1)
-  let page = 1;
-  if (query.page !== undefined && query.page !== null && query.page !== '') {
-    const parsed = parseInt(String(query.page).trim(), 10);
-    if (!isNaN(parsed) && parsed > 0) {
-      page = Math.min(parsed, 5000);
-    }
-  }
-  normalized.page = String(page);
+  normalized.page = String(effectivePage(params.page));
+  const pageSize = effectivePageSize(params.pageSize);
+  if (pageSize !== DEFAULT_PAGE_SIZE) normalized.pageSize = String(pageSize);
 
-  // 2. pageSize (clamped to 1..100, default 25)
-  if (query.pageSize !== undefined && query.pageSize !== null && query.pageSize !== '') {
-    const parsed = parseInt(String(query.pageSize).trim(), 10);
-    if (!isNaN(parsed) && parsed > 0) {
-      const clamped = Math.max(1, Math.min(parsed, 100));
-      if (clamped !== 25) {
-        normalized.pageSize = String(clamped);
-      }
-    }
-  }
+  const sortBy = effectiveSortBy(params.sortBy);
+  if (sortBy !== 'publishedAt') normalized.sortBy = sortBy;
+  if (effectiveSortOrder(params.sortOrder) === 'asc') normalized.sortOrder = 'asc';
 
-  // 3. sortBy (default publishedAt)
-  if (query.sortBy && typeof query.sortBy === 'string') {
-    const s = query.sortBy.trim();
-    if (['publishedAt', 'salary', 'title', 'company'].includes(s) && s !== 'publishedAt') {
-      normalized.sortBy = s;
-    }
-  }
-
-  // 4. sortOrder (default desc)
-  if (query.sortOrder && typeof query.sortOrder === 'string') {
-    const o = query.sortOrder.trim().toLowerCase();
-    if (['asc', 'desc'].includes(o) && o !== 'desc') {
-      normalized.sortOrder = o;
-    }
-  }
-
-  // 5. search (BF-020: same tokens in any order, case or spacing give identical results, so share one key)
-  if (typeof query.search === 'string') {
-    const search = canonicalSearch(query.search);
+  // BF-020: same tokens in any order, case or spacing give identical results, so share one key
+  if (typeof params.search === 'string') {
+    const search = canonicalSearch(params.search);
     if (search) normalized.search = search;
   }
 
-  // 6. workplaceType
-  if (query.workplaceType && typeof query.workplaceType === 'string' && query.workplaceType.trim()) {
-    normalized.workplaceType = query.workplaceType.trim();
+  if (params.workplaceType) normalized.workplaceType = params.workplaceType;
+  if (params.employmentType) normalized.employmentType = params.employmentType;
+  if (params.country) normalized.country = params.country;
+  if (isFlagOn(params.hasSalary)) normalized.hasSalary = 'true';
+  if (isFlagOn(params.isRemote)) normalized.isRemote = 'true';
+
+  const salaryMin = effectiveSalaryMin(params.salaryMin);
+  if (salaryMin !== null) {
+    normalized.salaryMin = String(salaryMin);
+    if (params.salaryInterval) normalized.salaryInterval = params.salaryInterval;
   }
 
-  // 7. employmentType
-  if (query.employmentType && typeof query.employmentType === 'string' && query.employmentType.trim()) {
-    normalized.employmentType = query.employmentType.trim();
-  }
+  if (params.company && params.company.trim()) normalized.company = params.company.trim();
+  if (params.postedWithin) normalized.postedWithin = params.postedWithin;
+  if (params.source) normalized.source = params.source;
 
-  // 8. country
-  if (query.country && typeof query.country === 'string' && query.country.trim()) {
-    normalized.country = query.country.trim();
-  }
-
-  // 9. hasSalary / isRemote boolean conversions
-  if (query.hasSalary !== undefined && (query.hasSalary === true || query.hasSalary === 'true' || query.hasSalary === '1' || query.hasSalary === 1)) {
-    normalized.hasSalary = 'true';
-  }
-  if (query.isRemote !== undefined && (query.isRemote === true || query.isRemote === 'true' || query.isRemote === '1' || query.isRemote === 1)) {
-    normalized.isRemote = 'true';
-  }
-
-  // 10. salaryMin and salaryInterval (interval dropped unless min is valid number)
-  let validSalaryMin: number | null = null;
-  if (query.salaryMin !== undefined && query.salaryMin !== null && query.salaryMin !== '') {
-    const minVal = parseFloat(String(query.salaryMin).trim());
-    if (!isNaN(minVal)) {
-      validSalaryMin = minVal;
-      normalized.salaryMin = String(minVal);
-    }
-  }
-
-  if (validSalaryMin !== null && query.salaryInterval && typeof query.salaryInterval === 'string' && query.salaryInterval.trim()) {
-    normalized.salaryInterval = query.salaryInterval.trim();
-  }
-
-  // 11. company
-  if (query.company && typeof query.company === 'string' && query.company.trim()) {
-    normalized.company = query.company.trim();
-  }
-
-  // 12. postedWithin (only 1d, 7d, 30d supported; others dropped)
-  if (query.postedWithin && typeof query.postedWithin === 'string') {
-    const pw = query.postedWithin.trim().toLowerCase();
-    if (['1d', '7d', '30d'].includes(pw)) {
-      normalized.postedWithin = pw;
-    }
-  }
-
-  // 13. source (only API_SOURCES supported; others dropped)
-  if (query.source && typeof query.source === 'string') {
-    const src = query.source.trim().toLowerCase();
-    if ((API_SOURCES as readonly string[]).includes(src)) {
-      normalized.source = src;
-    }
-  }
-
-  // 14. experience (comma list or array of EXPERIENCE_BUCKETS; canonical sorted order; invalid dropped)
-  const expStr = experienceParamString(parseExperienceParam(query.experience));
-  if (expStr) {
-    normalized.experience = expStr;
-  }
-
-  // 15. clearance ('required' | 'exclude'; invalid dropped)
-  const clr = parseClearanceParam(query.clearance);
-  if (clr) {
-    normalized.clearance = clr;
-  }
+  const expStr = experienceParamString(params.experience ?? []);
+  if (expStr) normalized.experience = expStr;
+  if (params.clearance) normalized.clearance = params.clearance;
 
   return normalized;
 }
@@ -220,7 +164,7 @@ export function parseJobsQuery(query: Record<string, any>) {
  * Builds the canonical cache key for a jobs listing query.
  * @param query Raw query object
  */
-export function canonicalJobsKey(query: Record<string, any>): string {
+export function canonicalJobsKey(query: Record<string, unknown>): string {
   const normalized = parseJobsQuery(query);
   const keys = Object.keys(normalized).sort();
   const pairs = keys.map((k) => `${k}=${encodeURIComponent(normalized[k])}`);

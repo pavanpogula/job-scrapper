@@ -17,6 +17,7 @@ import {
 } from './db/queries';
 import { readThroughService } from './cache/ReadThrough';
 import { canonicalJobsKey, isCacheableView } from '../lib/cache/keys';
+import { effectivePage } from './jobQueryRules';
 import { isValidId } from './contract';
 import { cacheControlMiddleware } from './middleware/cacheControl';
 import {
@@ -201,7 +202,8 @@ app.get('/v1/jobs', async (req: Request, res: Response) => {
     const rawQuery = req.query as Record<string, unknown>;
     const canonKey = canonicalJobsKey(rawQuery);
     const cacheable = isCacheableView(canonKey);
-    const page = Math.max(1, Math.min(5000, parseInt(String(req.query.page || '1'), 10) || 1));
+    const queryParams = parseJobQueryParams(rawQuery);
+    const page = effectivePage(queryParams.page);
 
     let viewName: string | undefined = undefined;
     if (!canonKey.includes('&') && canonKey.includes('page=')) {
@@ -212,7 +214,6 @@ app.get('/v1/jobs', async (req: Request, res: Response) => {
       if (filterPart) viewName = filterPart;
     }
 
-    const queryParams = parseJobQueryParams(rawQuery);
     const result = await readThroughService.serveView<JobsResponseDTO>(
       canonKey,
       cacheable,

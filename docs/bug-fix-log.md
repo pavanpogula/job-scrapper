@@ -401,6 +401,25 @@ The clause-by-clause test mapping and coverage numbers are in [`11-testing-guide
 - **Guarding tests:** `frontend/src/test/pastEndPage.test.tsx`. The move and the Back behaviour tests failed before the fix; the no-match control passes.
 - **Effect:** UI change, so it is live only after the owner runs **Deploy to Vercel**.
 
+### BF-038: The jobs cache key is built from the database query's own parse (search audit SA-18)
+- **Symptom:** `canonicalJobsKey` normalized the URL differently from `parseJobQueryParams` + `queryJobs`, so two requests needing different rows could share one key. The key is also the `singleFlight` key on every `/v1/jobs` request, with or without Redis. In the audit's end-to-end check, a crafted `?search=react&search=x` in flight handed its search results to a concurrent home-page request with `s-maxage=3600`. The guard found 13 colliding pairs:
+  - **Values the database ignores but the key accepted:** `isRemote=1` and `hasSalary=1` (the database reads only `true`); `sortOrder=ASC`; `pageSize=-5` (key 25, database 1).
+  - **Values the key trimmed but the database uses verbatim:** `country`, `workplaceType`, `employmentType`, `salaryInterval`, `sortBy`.
+  - **`salaryMin=1e5`:** the key read 100000, the database reads 1.
+  - **Repeated params:** the key dropped them; the database takes the first value.
+- **Root cause & fix:** two parsers.
+  - `parseJobsQuery` (`backend/src/lib/cache/keys.ts`) now runs `parseJobQueryParams`, then the rules `queryJobs` uses, moved into `backend/src/api/jobQueryRules.ts`: `effectivePage`, `effectivePageSize`, `effectiveSalaryMin`, `effectiveSortBy`, `effectiveSortOrder` and `isFlagOn`.
+  - `queryJobs` and the Server's page number use the same helpers.
+  - Numbers and booleans from the Publisher are stringified first, so the write and read paths keep identical keys (BF-019).
+- **Behaviour:** the API returns the same results as before; only keys changed.
+  - `hasSalary=1` now shares the unfiltered key, because the database never filtered on it.
+  - A padded `country` gets its own key and is served from the database.
+- **Regression Invariant:** two requests share a jobs key only if they send identical Prisma args.
+- **Guarding tests:**
+  - `backend/tests/unit/CacheKeyQueryParity.test.ts`: a key-sharing property over 50 raw queries, which failed first with 13 collisions; database-equivalent pairs still share a key; plus the end-to-end home-page check.
+  - `CacheKeys.test.ts`: two rows that encoded the collision were corrected.
+- **Effect:** API change, so it is live only after the owner runs **Deploy to Vercel**. Prod has no Redis, so no republish is needed.
+
 ---
 
 ## 📈 Improvement Log & Future Packaging Roadmap

@@ -116,9 +116,10 @@ describe('canonicalJobsKey and isCacheableView (20-case test table)', () => {
     },
     // 9. hasSalary="1" string representation
     {
-      name: 'hasSalary="1"',
+      // The database query reads only 'true' (BF-038): '1' runs the unfiltered query, so it shares that key
+      name: 'hasSalary="1" is not a salary filter (same query as no filter)',
       query: { hasSalary: '1', page: 1 },
-      expectedKey: 'jobs?hasSalary=true&page=1',
+      expectedKey: 'jobs?page=1',
       isCacheable: true,
     },
     // 10. Unknown params are stripped
@@ -193,9 +194,11 @@ describe('canonicalJobsKey and isCacheableView (20-case test table)', () => {
     },
     // 20. Trimming strings and alphabetical sorting of keys
     {
-      name: 'Value trimming and alphabetical key sorting',
+      // The database query uses country verbatim (BF-038): "  CA  " is not "CA", so it never shares CA's key.
+      // Single-filter shape, so "cacheable"; its view name is never in the manifest, so it is served from the DB.
+      name: 'Padded page parses; padded country stays verbatim (alphabetical key sorting)',
       query: { country: '  CA  ', page: '  4  ' },
-      expectedKey: 'jobs?country=CA&page=4',
+      expectedKey: 'jobs?country=%20%20CA%20%20&page=4',
       isCacheable: true,
     },
     // 21. Company filter normalization (never cacheable in pre-rendered cache)

@@ -14,6 +14,14 @@ import {
 } from '../contract';
 import { buildSearchWhere, tokenizeSearch } from '../../lib/search';
 import {
+  effectivePage,
+  effectivePageSize,
+  effectiveSalaryMin,
+  effectiveSortBy,
+  effectiveSortOrder,
+  isFlagOn,
+} from '../jobQueryRules';
+import {
   buildAttributeWhere,
   isRemoteWhere,
   unknownCountryWhere,
@@ -44,8 +52,9 @@ export async function queryJobs(
   prisma: PrismaClient,
   params: JobQueryParams = {}
 ): Promise<JobsResponseDTO> {
-  const pageNum = Math.max(1, Math.min(5000, parseInt(String(params.page || '1'), 10) || 1));
-  const limit = Math.max(1, Math.min(100, parseInt(String(params.pageSize || '25'), 10) || 25));
+  // The cache key (lib/cache/keys.ts) uses the same rules, so one key always means one query (BF-038)
+  const pageNum = effectivePage(params.page);
+  const limit = effectivePageSize(params.pageSize);
   const skip = (pageNum - 1) * limit;
 
   const where: Prisma.JobWhereInput = {
@@ -80,25 +89,21 @@ export async function queryJobs(
     }
   }
 
-  if (params.isRemote === 'true' || params.isRemote === true) {
+  if (isFlagOn(params.isRemote)) {
     andConditions.push(isRemoteWhere());
   }
 
-  if (params.hasSalary === 'true' || params.hasSalary === true) {
+  if (isFlagOn(params.hasSalary)) {
     andConditions.push({
       OR: [{ salaryMin: { not: null } }, { salaryMax: { not: null } }],
     });
   }
 
-  let validSalaryMin: number | null = null;
-  if (params.salaryMin !== undefined && params.salaryMin !== null && params.salaryMin !== '') {
-    const parsed = parseInt(String(params.salaryMin), 10);
-    if (!isNaN(parsed) && parsed >= 0) {
-      validSalaryMin = parsed;
-      andConditions.push({
-        salaryMin: { gte: validSalaryMin },
-      });
-    }
+  const validSalaryMin = effectiveSalaryMin(params.salaryMin);
+  if (validSalaryMin !== null) {
+    andConditions.push({
+      salaryMin: { gte: validSalaryMin },
+    });
   }
 
   // GAP-API-01 / 04 §4.1: Ignore salaryInterval unless salaryMin is a valid number
@@ -131,14 +136,15 @@ export async function queryJobs(
   }
 
   // Determine sort order
-  const sortDirection: Prisma.SortOrder = params.sortOrder === 'asc' ? 'asc' : 'desc';
+  const sortDirection: Prisma.SortOrder = effectiveSortOrder(params.sortOrder);
+  const sortBy = effectiveSortBy(params.sortBy);
   let orderBy: Prisma.JobOrderByWithRelationInput[];
 
-  if (params.sortBy === 'company') {
+  if (sortBy === 'company') {
     // By company name, not slug: Greenhouse/Lever slugs start "gh--"/"lv--" and filed those companies under G and L
     // (SA-20). Nameless companies go last either way; slug keeps one company's jobs together; id keeps paging stable.
     orderBy = [{ company: { name: { sort: sortDirection, nulls: 'last' } } }, { companySlug: 'asc' }, { id: 'asc' }];
-  } else if (params.sortBy === 'salary') {
+  } else if (sortBy === 'salary') {
     orderBy = [{ salaryMin: { sort: sortDirection, nulls: 'last' } }, { id: 'asc' }];
   } else {
     // Default: publishedAt desc with nulls last, createdAt desc, and id asc tie-breaker
