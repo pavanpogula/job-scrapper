@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **test(frontend): stop timing-sensitive UI tests from failing when the machine is busy**
   - Root cause: Testing Library's `waitFor`/`findBy` wait 1 s and Vitest allows 5 s per test by default. Under CPU load (`scripts/check-all.sh` runs the backend suite first) the MUI + MSW suites `searchBox`, `companyJobsTab` and `countryFacets` timed out at random. On 2026-12-08 the frontend step failed in 3 of 3 full runs while each file passed alone.
   - Changes: `vitest.config.ts` sets `testTimeout`/`hookTimeout` to 20 s; `src/test/setup.ts` sets `configure({ asyncUtilTimeout: 4000 })`. A real failure still fails, only later.
-  - Tests: new `src/test/testTimeouts.test.ts` guards both values.
+  - Tests: new `src/test/testTimeouts.test.ts` guards all three values (`asyncUtilTimeout`, `testTimeout`, `hookTimeout`; it reads Vitest's internal worker state, so it fails loudly if an upgrade renames it).
   - Docs: `frontend/docs/testing.md` (environment and suites).
 
 - **feat(ci): each scheduled scrape can upload the owner's job export as a `job-export` artifact (ADR-0025)**
