@@ -146,17 +146,22 @@ export function placeInputsKey(postalAddress: unknown, metadata: unknown): strin
 }
 
 /**
- * @summary True when a stored job's contentHash differs only because our parsed country/region/city changed and every unhashed structured place input is unchanged
+ * @summary True when a stored job's contentHash differs only because our parsed country/region/city changed and every unhashed structured place input is unchanged (Greenhouse/Lever parser-made postal excluded, SA-15)
  * @tags Freshness, Place, BF-031
  */
 export function isPlaceOnlyChange(
     prev: (Pick<PrevJobState, 'contentHash' | 'country' | 'region' | 'city' | 'metadata'> & { postalAddress?: unknown }) | null | undefined,
-    next: { contentHash: string; hashInput?: ContentHashFields; postalAddress?: unknown; metadata?: unknown }
+    next: { contentHash: string; hashInput?: ContentHashFields; postalAddress?: unknown; metadata?: unknown; source?: string | null }
 ): boolean {
     if (!prev || !next.hashInput || prev.contentHash === next.contentHash) {
         return false;
     }
-    if (placeInputsKey(prev.postalAddress, prev.metadata) !== placeInputsKey(next.postalAddress, next.metadata)) {
+    // SA-15: Greenhouse/Lever postal is our own parser output, so it moves with country/region/city on a parser fix and
+    // must not count as a structured source input. Ashby's postal is Ashby's own address and still counts.
+    const postalCounts = !next.source || ATS_SOURCES[toAtsSource(next.source)].postalFromSource;
+    const prevPostal = postalCounts ? prev.postalAddress : null;
+    const nextPostal = postalCounts ? next.postalAddress : null;
+    if (placeInputsKey(prevPostal, prev.metadata) !== placeInputsKey(nextPostal, next.metadata)) {
         return false;
     }
     const withStoredPlace = computeJobContentHash({

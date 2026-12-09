@@ -61,6 +61,23 @@ describe('isPlaceOnlyChange (BF-031)', () => {
     expect(isPlaceOnlyChange(same, { contentHash, hashInput, postalAddress: { addressCountry: 'CA', addressRegion: 'ON' }, metadata: { offices: [{ id: 1, name: 'Toronto' }] } })).toBe(true);
   });
 
+  it('SA-15: Greenhouse/Lever postal is our own parser output, so a parser fix that moves it stays place-only', () => {
+    // "Fremont, CA - US" used to parse as Canada; the parser fix moves country, region, city and postal together.
+    const hashInput = { ...fields, country: 'US', region: 'CA', city: 'Fremont' };
+    const contentHash = computeJobContentHash(hashInput);
+    const prevCa = { ...prev, postalAddress: { addressCountry: 'CA', addressLocality: 'Fremont' } };
+    const nextUs = { addressCountry: 'US', addressRegion: 'CA', addressLocality: 'Fremont' };
+    const ghMeta = { offices: [{ name: 'Fremont' }] };
+    expect(isPlaceOnlyChange({ ...prevCa, metadata: ghMeta }, { contentHash, hashInput, postalAddress: nextUs, metadata: ghMeta, source: 'GREENHOUSE' })).toBe(true);
+    const lvMeta = { country: 'US' };
+    expect(isPlaceOnlyChange({ ...prevCa, metadata: lvMeta }, { contentHash, hashInput, postalAddress: nextUs, metadata: lvMeta, source: 'LEVER' })).toBe(true);
+    // Their real structured inputs still count: Greenhouse offices or Lever explicit country changed -> not place-only
+    expect(isPlaceOnlyChange({ ...prevCa, metadata: ghMeta }, { contentHash, hashInput, postalAddress: nextUs, metadata: { offices: [{ name: 'Toronto' }] }, source: 'GREENHOUSE' })).toBe(false);
+    expect(isPlaceOnlyChange({ ...prevCa, metadata: lvMeta }, { contentHash, hashInput, postalAddress: nextUs, metadata: { country: 'CA' }, source: 'LEVER' })).toBe(false);
+    // Ashby postal comes from Ashby itself: an address change there is an employer edit, never place-only
+    expect(isPlaceOnlyChange({ ...prevCa, metadata: {} }, { contentHash, hashInput, postalAddress: nextUs, metadata: {}, source: 'ASHBY' })).toBe(false);
+  });
+
   it('placeInputsKey treats null, undefined and a Prisma DbNull-like object alike', () => {
     expect(placeInputsKey(null, undefined)).toBe(placeInputsKey(undefined, {}));
     expect(placeInputsKey({ addressCountry: 'US' }, null)).not.toBe(placeInputsKey(null, null));
