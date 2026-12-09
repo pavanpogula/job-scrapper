@@ -91,7 +91,8 @@ describe('BF-020: search box', () => {
   it('sends the trimmed text on Enter and resets to page 1', async () => {
     const user = userEvent.setup();
     renderAt('/?page=3');
-    await waitFor(() => expect(lastRequest()?.get('page')).toBe('3'));
+    // The store starts at page 1, so a deep link to page 3 sends page=1 then page=3; either may be captured last.
+    await waitFor(() => expect(requests.some((r) => r.get('page') === '3')).toBe(true));
 
     await user.type(searchBox(), '  senior engineer  {Enter}');
 

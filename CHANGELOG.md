@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **test(frontend): the search-box "clearing" test no longer races on a deep link**
   - Root cause: `searchBox.test.tsx` "clearing removes the search…" waited for the *last* `/v1/jobs` request to carry `search=engineer`. A deep link (`/?q=engineer`) sends the unfiltered request and the search request (search audit K1a), and under load the unfiltered one can be last, so `lastRequest()` stayed at `null`. Longer timeouts (#87) could not help; it still failed in `scripts/check-all.sh` with "expected null to be 'engineer'".
-  - Changes: the test waits for *a* request with `search=engineer` (`requests.some(...)`); the rest of the test is unchanged.
+  - Changes: the test waits for *a* request with `search=engineer` (`requests.some(...)`); the "sends the trimmed text on Enter" test had the same race on a `?page=3` deep link and now waits for *a* `page=3` request.
   - Tests: `searchBox.test.tsx` 9/9 (3 runs alone) and in the full check under load.
   - Docs: none.
 
