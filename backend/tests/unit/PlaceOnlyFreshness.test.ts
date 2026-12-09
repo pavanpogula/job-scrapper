@@ -4,7 +4,7 @@
  * @tags Unit Test, Freshness, LastUpdated, Scraper, BF-031
  */
 
-import { computeJobContentHash, isPlaceOnlyChange, needsExistingRowUpdate, placeInputsKey } from '../../src/core/Scraper';
+import { computeJobContentHash, isPlaceOnlyChange, needsExistingRowUpdate, placeInputsKey, withStoredPublishedAt } from '../../src/core/Scraper';
 
 const fields = {
   title: 'Software Engineer',
@@ -88,5 +88,25 @@ describe('needsExistingRowUpdate (B7 catch-up)', () => {
   it('skips an unchanged active row on the current version, and Ashby rows without a version', () => {
     expect(needsExistingRowUpdate(base, { contentHash: 'h', metadata: { _normVersion: 2 } })).toBe(false);
     expect(needsExistingRowUpdate({ active: true, contentHash: 'h', metadata: { _source: 'rest' } }, { contentHash: 'h', metadata: { _source: 'rest' } })).toBe(false);
+  });
+});
+
+describe('withStoredPublishedAt (posted filter)', () => {
+  const stored = new Date('2026-09-01T00:00:00.000Z');
+  const hashInput = { ...fields, publishedAt: null, country: null, region: null, city: null };
+  const job = { publishedAt: null, contentHash: computeJobContentHash(hashInput), hashInput };
+  const prev = { contentHash: computeJobContentHash({ ...hashInput, publishedAt: stored.toISOString() }), publishedAt: stored };
+
+  it('a missing source date takes the stored date and its hash, so it is not a content change', () => {
+    const next = withStoredPublishedAt(job, prev);
+    expect(next.publishedAt).toEqual(stored);
+    expect(next.contentHash).toBe(prev.contentHash);
+  });
+
+  it('leaves the job alone when the source sent a date, there is no stored date, or no stored row', () => {
+    const dated = { ...job, publishedAt: new Date('2026-12-01T00:00:00.000Z') };
+    expect(withStoredPublishedAt(dated, prev)).toBe(dated);
+    expect(withStoredPublishedAt(job, { ...prev, publishedAt: null })).toBe(job);
+    expect(withStoredPublishedAt(job, null)).toBe(job);
   });
 });

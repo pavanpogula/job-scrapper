@@ -16,6 +16,7 @@ export interface PrevJobState {
     region?: string | null;
     city?: string | null;
     postalAddress?: unknown;
+    publishedAt?: Date | string | null;
 }
 
 export interface NextJobInput {

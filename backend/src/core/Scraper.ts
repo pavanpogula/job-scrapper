@@ -169,6 +169,26 @@ export function isPlaceOnlyChange(
 }
 
 /**
+ * @summary When the source sent no publish date but the stored row has one, keeps the stored date and recomputes the hash
+ * with it, so a date missing from one scrape is neither written as null nor counted as a content change (posted filter)
+ * @tags Freshness, publishedAt
+ */
+export function withStoredPublishedAt<T extends { publishedAt: Date | null; contentHash: string; hashInput?: ContentHashFields }>(
+    job: T,
+    prev: { publishedAt?: Date | string | null } | null | undefined
+): T {
+    if (job.publishedAt || !prev?.publishedAt || !job.hashInput) {
+        return job;
+    }
+    const stored = prev.publishedAt instanceof Date ? prev.publishedAt : new Date(prev.publishedAt);
+    if (Number.isNaN(stored.getTime())) {
+        return job;
+    }
+    const hashInput: ContentHashFields = { ...job.hashInput, publishedAt: stored.toISOString() };
+    return { ...job, publishedAt: stored, hashInput, contentHash: computeJobContentHash(hashInput) };
+}
+
+/**
  * @summary Decides whether an existing row must be rewritten: hash changed, reactivated, or stored on an older normalizer version (B7 catch-up, BF-031)
  * @tags Freshness, Normalizer, BF-031
  */
@@ -490,7 +510,8 @@ export class AshbyScraper {
                     isRemote: job.isRemote,
                     workplaceType: job.workplaceType ?? null,
                     employmentType: job.employmentType ?? null,
-                    publishedAt: job.publishedAt ?? null,
+                    // A source that omits the date on one scrape must not wipe the stored first-publish date (posted filter)
+                    ...(job.publishedAt ? { publishedAt: job.publishedAt } : {}),
                     isListed: job.isListed,
                     country: job.country ?? null,
                     region: job.region ?? null,
@@ -518,9 +539,9 @@ export class AshbyScraper {
 
                 if (typeof findManyFn === 'function' && typeof createManyFn === 'function') {
                     // Fast bulk path: 1 SELECT + 1 INSERT (createMany) for new jobs, only upserting changed existing jobs
-                    const existingRows: { ashbyId: string; contentHash: string; active: boolean; lastUpdatedAt: Date | null; lastUpdatedSource: string | null; metadata?: any; country?: string | null; region?: string | null; city?: string | null; postalAddress?: unknown }[] = await findManyFn({
+                    const existingRows: { ashbyId: string; contentHash: string; active: boolean; lastUpdatedAt: Date | null; lastUpdatedSource: string | null; metadata?: any; country?: string | null; region?: string | null; city?: string | null; postalAddress?: unknown; publishedAt?: Date | null }[] = await findManyFn({
                         where: { ashbyId: { in: batch.map(j => j.ashbyId) } },
-                        select: { ashbyId: true, contentHash: true, active: true, lastUpdatedAt: true, lastUpdatedSource: true, metadata: true, country: true, region: true, city: true, postalAddress: true }
+                        select: { ashbyId: true, contentHash: true, active: true, lastUpdatedAt: true, lastUpdatedSource: true, metadata: true, country: true, region: true, city: true, postalAddress: true, publishedAt: true }
                     });
                     const existingMap = new Map(existingRows.map(r => [r.ashbyId, r]));
 
@@ -528,9 +549,10 @@ export class AshbyScraper {
                     const toRawTouch: string[] = [];
                     const toUpdate: ProcessedJob[] = [];
 
-                    for (const j of batch) {
-                        const prev = existingMap.get(j.ashbyId);
+                    for (const raw of batch) {
+                        const prev = existingMap.get(raw.ashbyId);
                         if (!prev) continue;
+                        const j = withStoredPublishedAt(raw, prev);
 
                         const prevIsRest = prev.metadata?._source === 'rest';
                         if (j.fetchMode === 'fallback' && prevIsRest) {
@@ -601,14 +623,14 @@ export class AshbyScraper {
                         if (typeof findUniqueFn === 'function') {
                             existing = await findUniqueFn({
                                 where: { ashbyId: job.ashbyId },
-                                select: { ashbyId: true, contentHash: true, active: true, lastUpdatedAt: true, lastUpdatedSource: true, metadata: true, country: true, region: true, city: true, postalAddress: true }
+                                select: { ashbyId: true, contentHash: true, active: true, lastUpdatedAt: true, lastUpdatedSource: true, metadata: true, country: true, region: true, city: true, postalAddress: true, publishedAt: true }
                             });
                         }
                         if (job.fetchMode === 'fallback' && existing && existing.metadata?._source === 'rest') {
                             toRawTouch.push(job.ashbyId);
                             continue;
                         }
-                        toUpsert.push({ job, existing });
+                        toUpsert.push({ job: withStoredPublishedAt(job, existing), existing });
                     }
 
                     if (toRawTouch.length > 0 && typeof this.db.$executeRaw === 'function') {
@@ -634,7 +656,7 @@ export class AshbyScraper {
                         if (typeof findUniqueFn === 'function') {
                             existing = await findUniqueFn({
                                 where: { ashbyId: job.ashbyId },
-                                select: { ashbyId: true, contentHash: true, active: true, lastUpdatedAt: true, lastUpdatedSource: true, metadata: true, country: true, region: true, city: true, postalAddress: true }
+                                select: { ashbyId: true, contentHash: true, active: true, lastUpdatedAt: true, lastUpdatedSource: true, metadata: true, country: true, region: true, city: true, postalAddress: true, publishedAt: true }
                             });
                         }
                         if (job.fetchMode === 'fallback' && existing && existing.metadata?._source === 'rest') {
@@ -645,7 +667,7 @@ export class AshbyScraper {
                             succeededJobs.push(job);
                             continue;
                         }
-                        await this.db.job.upsert(buildUpsertArgs(job, existing));
+                        await this.db.job.upsert(buildUpsertArgs(withStoredPublishedAt(job, existing), existing));
                         succeededJobs.push(job);
                     } catch (jobErr: any) {
                         if (tracker) {

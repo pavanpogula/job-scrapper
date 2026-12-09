@@ -232,20 +232,50 @@ describeIfDb('BF-020: job search against real PostgreSQL', () => {
   });
 
   describe('postedWithin filter', () => {
-    it.each(['1d', '7d', '30d'] as const)('postedWithin=%s filters correctly by COALESCE(lastUpdatedAt, publishedAt)', async (window) => {
+    it.each(['1d', '7d', '30d'] as const)('postedWithin=%s filters by COALESCE(publishedAt, createdAt), ignoring lastUpdatedAt', async (window) => {
       const windowMs = window === '1d' ? 24 * 3600 * 1000 : window === '7d' ? 7 * 24 * 3600 * 1000 : 30 * 24 * 3600 * 1000;
       const cutoff = Date.now() - windowMs;
       const { ids, total } = await searchIds({ postedWithin: window });
+      const createdAt = new Map(
+        (await prisma.job.findMany({ select: { id: true, createdAt: true } })).map((r) => [r.id, r.createdAt.getTime()])
+      );
       const expected = jobs
         .filter((j) => {
           if (!j.active || !j.isListed) return false;
-          const effectiveTime = j.lastUpdatedAt ? j.lastUpdatedAt.getTime() : (j.publishedAt ? j.publishedAt.getTime() : null);
+          const effectiveTime = j.publishedAt ? j.publishedAt.getTime() : createdAt.get(j.id) ?? null;
           return effectiveTime !== null && effectiveTime >= cutoff;
         })
         .map((j) => j.id)
         .sort();
       expect(ids).toEqual(expected);
       expect(total).toBe(expected.length);
+    });
+  });
+
+  describe('postedWithin ignores edits to old postings (known issue #69)', () => {
+    it('an undated job falls back to createdAt: seen 40 days ago is outside 30d, seen now is inside', async () => {
+      const undated = jobs.find((j) => j.active && j.isListed && !j.publishedAt);
+      expect(undated).toBeDefined();
+      expect((await searchIds({ postedWithin: '30d' })).ids).toContain(undated!.id);
+      const row = await prisma.job.findUniqueOrThrow({ where: { id: undated!.id }, select: { createdAt: true } });
+      await prisma.job.update({ where: { id: undated!.id }, data: { createdAt: new Date(Date.now() - 40 * 24 * 3600 * 1000) } });
+      try {
+        expect((await searchIds({ postedWithin: '30d' })).ids).not.toContain(undated!.id);
+      } finally {
+        await prisma.job.update({ where: { id: undated!.id }, data: { createdAt: row.createdAt } });
+      }
+    });
+
+    it('an old posting updated today is not "posted in the past 24h"', async () => {
+      const old = jobs.find((j) => j.active && j.isListed && j.publishedAt && j.publishedAt.getTime() < Date.now() - 2 * 24 * 3600 * 1000);
+      expect(old).toBeDefined();
+      await prisma.job.update({ where: { id: old!.id }, data: { lastUpdatedAt: new Date() } });
+      try {
+        const { ids } = await searchIds({ postedWithin: '1d' });
+        expect(ids).not.toContain(old!.id);
+      } finally {
+        await prisma.job.update({ where: { id: old!.id }, data: { lastUpdatedAt: old!.lastUpdatedAt } });
+      }
     });
   });
 
