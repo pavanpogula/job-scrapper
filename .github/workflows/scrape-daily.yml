@@ -2,9 +2,10 @@ name: Daily scrape
 
 on:
   schedule:
-    # Every 3 hours from 5:17 AM to 11:17 PM Pacific Standard Time (7 runs a day). GitHub cron is UTC only:
-    # 13,16,19,22,01,04,07 UTC = 5,8,11 AM and 2,5,8,11 PM PST. During daylight time (PDT) the runs are 1 hour later.
-    - cron: '17 1,4,7,13,16,19,22 * * *'
+    # Every 2 hours from 7 AM to 7 PM Pacific Standard Time (7 runs a day). GitHub cron is UTC only:
+    # 15,17,19,21,23,01,03 UTC = 7,9,11 AM and 1,3,5,7 PM PST. During daylight time (PDT) the runs are 1 hour later.
+    # The owner's Mac runs enrichment + export at :30 of the next hour (8:30 AM ... 8:30 PM), after the scrape.
+    - cron: '0 1,3,15,17,19,21,23 * * *'
   workflow_dispatch:
     inputs:
       workers:
@@ -87,9 +88,11 @@ jobs:
     name: Scrape & Publish
     if: vars.SCRAPE_ENABLED != 'false'
     runs-on: ubuntu-24.04
-    # Staged run: about 75-80 min expected, about 132 min worst case (setup 5, company enrichment 8, Ashby 15,
-    # Greenhouse 15, Lever 75, classify 2, attribute + US eligibility enrichment 12-20). Backfill runs (enrich_backfill or
-    # us_enrich_backfill) are setup 5 + at most 130. Must stay below the 3-hour cron cadence (docs/deployment-and-operations.md).
+    # Staged run: about 75-80 min expected, about 112 min worst case (setup 5, company enrichment 8, Ashby 15,
+    # Greenhouse 15, Lever 50 on scheduled runs (--lever-stage-min=45), classify 2, attribute + US eligibility enrichment
+    # 12-20). Backfill runs (enrich_backfill or us_enrich_backfill) are dispatched by hand. Must stay below the 2-hour cron
+    # cadence (docs/deployment-and-operations.md); a run that overruns only queues the next one (scrape-production group).
+    # The 150-minute limit is for hand-dispatched backfills (enrich_budget_min up to 130), not scheduled runs.
     timeout-minutes: 150
     environment: production
     defaults:
@@ -171,7 +174,8 @@ jobs:
         env:
           STAGED_INPUT: ${{ inputs.staged }}
           LEVER_MAX_BOARDS_INPUT: ${{ inputs.lever_max_boards }}
-          LEVER_STAGE_MIN_INPUT: ${{ inputs.lever_stage_min }}
+          # Scheduled runs: Lever stage 45 min (stops starting boards at 40, killed at 50) so a run fits the 2-hour cadence
+          LEVER_STAGE_MIN_INPUT: ${{ inputs.lever_stage_min || (github.event_name == 'schedule' && '45' || '') }}
         run: |
           set +e
           if [ -n "${{ inputs.deactivate_source }}" ] && [ "${{ inputs.deactivate_source }}" != "none" ]; then

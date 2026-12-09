@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **ci(scrape): scheduled scrape every 2 hours from 7 AM to 7 PM PST, Lever stage 45 minutes**
+  - Root cause: the owner's Mac now runs enrichment (with AI) and the job export at :30 of each following hour (8:30 AM to 8:30 PM), so the scrape must start on the hour and finish within about 90 minutes; the old 3-hourly :17 schedule did not line up.
+  - Changes: `scrape-daily.yml` cron `0 1,3,15,17,19,21,23 * * *` (7 runs, same count as before); scheduled runs pass `--lever-stage-min=45` unless `lever_stage_min` is set; the job limit stays 150 minutes for hand-dispatched backfills. Stages stay separate (Ashby, Greenhouse, Lever) when `STAGED_SCRAPE=true`.
+  - Tests: `toggles.test.mjs` (2-hour gap, new cron, scheduled worst case below the gap, Lever stage 45 on schedule).
+  - Docs: `deployment-and-operations.md` §3.2 (triggers, timing table, cadence, Lever load).
+
 - **fix(api): "Posted" filter uses the first-publish date; scraper keeps a stored publish date (known issue #69)**
   - Root cause: `postedWithin` matched `COALESCE(lastUpdatedAt, publishedAt)` while the default sort used `publishedAt`, so old postings edited today passed "past 24h" and sank down the list; the scraper's update also wrote `publishedAt: null` over a stored date when a source omitted it.
   - Changes: `queries.ts` filters on `publishedAt`, else `createdAt` (set once on insert); `Scraper.ts` update skips `publishedAt` when the source sends none; the UI label is "Posted" again ("Posted: past 24h"); a source date missing on one scrape keeps the stored date and is hashed with it (`withStoredPublishedAt`), so it no longer flips `lastUpdatedAt` or re-runs enrichment. Undated jobs (rare) still sort after dated ones.
