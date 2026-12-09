@@ -10,7 +10,7 @@
 import request from 'supertest';
 import app from '../../src/api/Server';
 import { readThroughService } from '../../src/api/cache/ReadThrough';
-import { canonicalJobsKey } from '../../src/lib/cache/keys';
+import { canonicalJobsKey, isCacheableView } from '../../src/lib/cache/keys';
 import { parseJobQueryParams } from '../../src/api/types';
 import { queryJobs } from '../../src/api/db/queries';
 import { mockJob } from '../../__mocks__/@prisma/client';
@@ -138,5 +138,27 @@ describe('SA-18: end to end, a crafted request never answers a concurrent home-p
     expect(home.body.data.map((d: { title: string }) => d.title)).toEqual(['HOME PAGE JOB']);
     expect(home.body.meta.total).toBe(34000);
     expect(craftedRes.body.data.map((d: { title: string }) => d.title)).toEqual(['SEARCH RESULT JOB']);
+  });
+});
+
+describe('BF-042: a lone surrogate in any parameter never makes the key builder throw', () => {
+  it.each([
+    ['company', { company: 'acme\uD800' }],
+    ['country', { country: 'a\uDC00' }],
+    ['workplaceType', { workplaceType: '\uD83D' }],
+    ['salaryInterval', { salaryMin: '100', salaryInterval: 'YEAR\uD800' }],
+  ])('%s: key builds, stays distinct from the replacement character, and is never pre-rendered', (_name, raw) => {
+    expect(() => canonicalJobsKey(raw)).not.toThrow();
+    const replaced = Object.fromEntries(
+      Object.entries(raw).map(([k, v]) => [k, String(v).replace(/[\uD800-\uDFFF]/g, '�')])
+    );
+    expect(canonicalJobsKey(raw)).not.toBe(canonicalJobsKey(replaced));
+    expect(() => isCacheableView(canonicalJobsKey(raw))).not.toThrow();
+    expect(isCacheableView(canonicalJobsKey(raw))).toBe(false);
+  });
+
+  it('well-formed values keep their exact keys', () => {
+    expect(canonicalJobsKey({ company: 'acme', page: 2 })).toBe('jobs?company=acme&page=2');
+    expect(canonicalJobsKey({ search: 'rust 🦀' })).toBe(`jobs?page=1&search=${encodeURIComponent('rust 🦀')}`);
   });
 });

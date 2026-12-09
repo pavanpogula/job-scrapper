@@ -445,6 +445,16 @@ The clause-by-clause test mapping and coverage numbers are in [`11-testing-guide
   - `frontend/src/test/companyJobsTab.test.tsx` "BF-041": the company job list moves to the last page; this failed without the clamp.
 - **Effect:** UI change, so it is live only after the owner runs **Deploy to Vercel**. (BF-040 is reserved by the open PR #96.)
 
+### BF-042: The jobs cache key never throws on a lone surrogate (hardening, found by the BF-038 review)
+- **Symptom:** `canonicalJobsKey` used `encodeURIComponent`, which throws "URI malformed" on a lone UTF-16 surrogate in any value (company, country, workplaceType, salaryInterval …). HTTP cannot deliver one today, because Express turns invalid UTF-8 into U+FFFD, so this guards in-process callers and future parsers.
+- **Root cause & fix (`backend/src/lib/cache/keys.ts`):**
+  - `encodeKeyValue` falls back to encoding a lone surrogate as `%uXXXX`. `encodeURIComponent` never produces that form, so distinct values keep distinct keys (BF-038).
+  - `isCacheableView` returns false (DB path) for a value it cannot decode.
+  - Well-formed values keep their exact keys.
+- **Regression Invariant:** building or classifying a jobs key never throws, and distinct values never share a key.
+- **Guarding tests:** `backend/tests/unit/CacheKeyQueryParity.test.ts` "BF-042" (4 cases failed first; well-formed key control).
+- **Effect:** API code. Behaviour is unchanged for every real request; it ships with the next **Deploy to Vercel**.
+
 ---
 
 ## 📈 Improvement Log & Future Packaging Roadmap

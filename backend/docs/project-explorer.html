@@ -5423,7 +5423,7 @@
       },
       {
         "label": "Functions",
-        "value": "8"
+        "value": "9"
       }
     ],
     "functions": [
@@ -5450,6 +5450,10 @@
       {
         "name": "parseJobsQuery()",
         "desc": "Normalizes a jobs query into the canonical values the database query actually runs."
+      },
+      {
+        "name": "encodeKeyValue()",
+        "desc": "encodeURIComponent that never throws: a lone UTF-16 surrogate (which encodeURIComponent rejects) is written"
       },
       {
         "name": "canonicalJobsKey()",
