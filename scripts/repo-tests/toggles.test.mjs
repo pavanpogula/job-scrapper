@@ -193,7 +193,7 @@ test('scrape-daily.yml wires LEVER_ENABLED and STAGED_SCRAPE with a timeout belo
   assert.ok(String(env.LEVER_ENABLED).includes('vars.LEVER_ENABLED'), 'LEVER_ENABLED env must come from the repo variable');
   assert.ok(String(env.STAGED_SCRAPE).includes('vars.STAGED_SCRAPE'), 'STAGED_SCRAPE env must come from the repo variable');
 
-  // The job timeout must leave at least 20 minutes before the next scheduled run (cron hours are 3 h apart)
+  // The job timeout must stay below the 2-hour cadence (an overrun only queues the next run in scrape-production)
   const cron = String(parsed.on?.schedule?.[0]?.cron);
   const hours = cron.split(' ')[1].split(',').map((h) => parseInt(h, 10)).sort((a, b) => a - b);
   let minGapMinutes = Infinity;
@@ -201,10 +201,14 @@ test('scrape-daily.yml wires LEVER_ENABLED and STAGED_SCRAPE with a timeout belo
     const next = hours[(i + 1) % hours.length] + (i + 1 === hours.length ? 24 : 0);
     minGapMinutes = Math.min(minGapMinutes, (next - hours[i]) * 60);
   }
-  assert.equal(minGapMinutes, 180, 'scheduled runs must stay 3 hours apart (or update the timeout rule and docs)');
+  assert.equal(minGapMinutes, 120, 'scheduled runs must stay 2 hours apart (or update the timeout rule and docs)');
   const timeout = Number(scrapeJob['timeout-minutes']);
-  assert.equal(timeout, 150, 'scrape job timeout must be 150 minutes (staged worst case about 132)');
-  assert.ok(minGapMinutes - timeout >= 20, `scrape timeout ${timeout} must leave 20+ minutes before the next run (gap ${minGapMinutes})`);
+  assert.equal(timeout, 150, 'scrape job timeout must be 150 minutes (hand-dispatched backfills run up to 130)');
+  const SCHEDULED_WORST_CASE_MIN = 112; // setup 5 + companies 8 + Ashby 15 + Greenhouse 15 + Lever 50 + classify 2 + enrich 17
+  assert.ok(SCHEDULED_WORST_CASE_MIN <= minGapMinutes - 5, `a scheduled run (worst ${SCHEDULED_WORST_CASE_MIN} min) must end before the next one (gap ${minGapMinutes})`);
+  assert.equal(cron, '0 1,3,15,17,19,21,23 * * *', 'scheduled runs: every 2 hours, 7 AM to 7 PM PST');
+  const scheduledScrapeStep = scrapeJob.steps.find((s) => s.id === 'scrape');
+  assert.ok(String(scheduledScrapeStep.env.LEVER_STAGE_MIN_INPUT).includes("github.event_name == 'schedule' && '45'"), 'scheduled runs cap the Lever stage at 45 minutes');
   assert.equal(scrapeJob.concurrency, undefined, 'scrape job must not set job-level concurrency (workflow-level group serializes runs)');
 
   // New dispatch inputs and the rollback choice
