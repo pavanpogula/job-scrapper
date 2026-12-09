@@ -2509,7 +2509,7 @@
       },
       {
         "name": "countActiveJobs()",
-        "desc": "Counts active jobs in the database per source after the workers finish (one read-only GROUP BY), for the"
+        "desc": "Counts active jobs in the database per source (one read-only GROUP BY), before the workers start and after"
       },
       {
         "name": "finalizeRun()",
@@ -8515,11 +8515,11 @@
     "functions": [
       {
         "name": "historyWith()",
-        "desc": "Writes a one-entry run history whose previous run had the given active job counts"
+        "desc": "Writes a one-entry run history whose previous run had the given active job total"
       },
       {
         "name": "measured()",
-        "desc": "A report that scraped the given sources and measured the given active counts per source"
+        "desc": "A report that scraped the given sources and measured active jobs per source before and after the run"
       }
     ]
   },

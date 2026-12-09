@@ -355,22 +355,27 @@ describe('ReportClassifier Unit Tests (P1-T10 / LOOP-05)', () => {
     });
 
     describe('BF-043: the run summary shows real write counts, the active-job alarm works, and no error category is hidden', () => {
-        /** @summary Writes a one-entry run history whose previous run had the given active job counts */
-        function historyWith(dbActiveJobs: number, activeBySource?: Record<string, number>): string {
+        /** @summary Writes a one-entry run history whose previous run had the given active job total */
+        function historyWith(dbActiveJobs: number): string {
             const historyPath = path.join(tmpDir, 'run-history.json');
             fs.writeFileSync(historyPath, JSON.stringify([{
                 runId: 'prev', startedAt: '2026-10-24T04:00:00.000Z', durationSeconds: 60, outcome: 'success',
-                companiesWithJobs: 95, jobsCollected: 2000, dbActiveJobs, ...(activeBySource ? { activeBySource } : {}), fingerprints: []
+                companiesWithJobs: 95, jobsCollected: 2000, dbActiveJobs, fingerprints: []
             }]), 'utf8');
             return historyPath;
         }
 
-        /** @summary A report that scraped the given sources and measured the given active counts per source */
-        function measured(scraped: string[], activeBySource: Record<string, number>): ErrorReportDocument {
+        /** @summary A report that scraped the given sources and measured active jobs per source before and after the run */
+        function measured(scraped: string[], after: Record<string, number>, before?: Record<string, number>): ErrorReportDocument {
             const report = createBaseReport();
+            const sum = (m: Record<string, number>) => Object.values(m).reduce((a, b) => a + b, 0);
             report.summary.bySource = Object.fromEntries(scraped.map((src) => [src, { companiesAttempted: 10, companiesWithJobs: 10, jobsCollected: 100, notFound: 0, apiErrors: 0 }]));
-            report.summary.dbActiveJobsBySource = activeBySource;
-            report.summary.dbActiveJobsAfter = Object.values(activeBySource).reduce((a, b) => a + b, 0);
+            report.summary.dbActiveJobsBySource = after;
+            report.summary.dbActiveJobsAfter = sum(after);
+            if (before) {
+                report.summary.dbActiveJobsBySourceBefore = before;
+                report.summary.dbActiveJobsBefore = sum(before);
+            }
             return report;
         }
 
@@ -394,94 +399,48 @@ describe('ReportClassifier Unit Tests (P1-T10 / LOOP-05)', () => {
             expect(res.markdownSummary).not.toContain('| DB active jobs | 2000');
         });
 
-        test('R-GATE-2 fires when the scraped sources\' active jobs fall more than 20%, including all the way to 0', () => {
-            for (const after of [{ ashby: 300, greenhouse: 400 }, { ashby: 0 }, {}] as Record<string, number>[]) {
-                const res = classifyReport(measured(['ashby', 'greenhouse'], after), {
-                    outputDir: tmpDir, runHistoryPath: historyWith(1000, { ashby: 500, greenhouse: 500 })
-                });
+        test('R-GATE-2 fires when this run closed more than 20% of a scraped source\'s active jobs, including all of them', () => {
+            for (const after of [{ ashby: 300, greenhouse: 500 }, { ashby: 0, greenhouse: 500 }, {}] as Record<string, number>[]) {
+                const res = classifyReport(measured(['ashby', 'greenhouse'], after, { ashby: 500, greenhouse: 500 }), { outputDir: tmpDir });
                 expect(rules(res)).toContain('R-GATE-2');
             }
         });
 
-        test('R-GATE-2 stays quiet for a small drop, an unmeasured count, or a history entry without per-source counts', () => {
-            const small = classifyReport(measured(['ashby', 'greenhouse'], { ashby: 450, greenhouse: 450 }), {
-                outputDir: tmpDir, runHistoryPath: historyWith(1000, { ashby: 500, greenhouse: 500 })
-            });
-            expect(rules(small)).not.toContain('R-GATE-2');
-
-            const unmeasured = createBaseReport();
-            unmeasured.summary.bySource = measured(['ashby'], {}).summary.bySource;
-            const res = classifyReport(unmeasured, { outputDir: tmpDir, runHistoryPath: historyWith(1000, { ashby: 1000 }) });
-            expect(rules(res)).not.toContain('R-GATE-2');
-
-            // History written before per-source counts (or by a fixture run) is no baseline
-            const legacy = classifyReport(measured(['ashby'], { ashby: 10 }), { outputDir: tmpDir, runHistoryPath: historyWith(34050) });
-            expect(rules(legacy)).not.toContain('R-GATE-2');
-        });
-
-        test('R-GATE-2: a source rollback in runbook order (variable off, a run, then deactivate_source) does not alarm', () => {
-            // Previous run already skipped Lever (variable off) but Lever jobs were still active; then the rollback closed them
-            const history = historyWith(180000, { ashby: 30000, greenhouse: 70000, lever: 80000 });
-            const afterRollback = classifyReport(measured(['ashby', 'greenhouse'], { ashby: 30000, greenhouse: 70000 }), {
-                outputDir: tmpDir, runHistoryPath: history
-            });
-            expect(rules(afterRollback)).not.toContain('R-GATE-2');
-
-            // A real drop in a source the run did scrape still alarms
-            const realDrop = classifyReport(measured(['ashby', 'greenhouse'], { ashby: 30000, greenhouse: 40000 }), {
-                outputDir: tmpDir, runHistoryPath: historyWith(180000, { ashby: 30000, greenhouse: 70000, lever: 80000 })
-            });
-            expect(rules(realDrop)).toContain('R-GATE-2');
-        });
-
-        test('a manual one-source run does not hide the next run\'s drop: counts are global, so every scraped source compares', () => {
-            const res = classifyReport(measured(['ashby', 'greenhouse', 'lever'], { ashby: 30000, greenhouse: 70000, lever: 10000 }), {
-                outputDir: tmpDir, runHistoryPath: historyWith(180000, { ashby: 30000, greenhouse: 70000, lever: 80000 })
-            });
-            expect(rules(res)).toContain('R-GATE-2');
-        });
-
         test('R-GATE-2 checks each scraped source on its own: a big drop in one source is not hidden by the others', () => {
-            const res = classifyReport(measured(['ashby', 'greenhouse'], { ashby: 4000, greenhouse: 30000 }), {
-                outputDir: tmpDir, runHistoryPath: historyWith(42000, { ashby: 12000, greenhouse: 30000 })
-            });
+            const res = classifyReport(measured(['ashby', 'greenhouse'], { ashby: 4000, greenhouse: 30000 }, { ashby: 12000, greenhouse: 30000 }), { outputDir: tmpDir });
             expect(rules(res)).toContain('R-GATE-2');
             expect(res.issues.find((i) => i.rule === 'R-GATE-2')?.suggestedAction).toContain('ashby 12000 -> 4000');
         });
 
-        test('R-GATE-2 ignores a source below 100 active jobs before the run, and a source enabled for the first time', () => {
-            const tiny = classifyReport(measured(['ashby', 'lever'], { ashby: 30000, lever: 10 }), {
-                outputDir: tmpDir, runHistoryPath: historyWith(30090, { ashby: 30000, lever: 90 })
-            });
-            expect(rules(tiny)).not.toContain('R-GATE-2');
-
-            const firstRun = classifyReport(measured(['ashby', 'lever'], { ashby: 30000, lever: 60000 }), {
-                outputDir: tmpDir, runHistoryPath: historyWith(30000, { ashby: 30000 })
-            });
-            expect(rules(firstRun)).not.toContain('R-GATE-2');
+        test('R-GATE-2 stays quiet for a small drop, a source under 100 active jobs, a source this run did not scrape, a growing source, or an unmeasured count', () => {
+            const unmeasuredAfter = measured(['ashby'], {}, { ashby: 500 });
+            unmeasuredAfter.summary.dbActiveJobsBySource = undefined;
+            const quiet = [
+                measured(['ashby'], { ashby: 450 }, { ashby: 500 }),
+                measured(['lever'], { lever: 10 }, { lever: 90 }),
+                // Lever not scraped (switched off, rolled back): its drop is not this run's doing
+                measured(['ashby'], { ashby: 500 }, { ashby: 500, lever: 80000 }),
+                // a source re-enabled after a rollback grows during the run
+                measured(['ashby', 'lever'], { ashby: 500, lever: 20000 }, { ashby: 500 }),
+                measured(['ashby'], { ashby: 0 }),
+                unmeasuredAfter
+            ];
+            for (const report of quiet) {
+                expect(rules(classifyReport(report, { outputDir: tmpDir }))).not.toContain('R-GATE-2');
+            }
         });
 
-        test('R-GATE-2 compares with the latest run that has per-source counts, so a fixture run in between hides nothing', () => {
-            const historyPath = path.join(tmpDir, 'run-history.json');
-            const entry = (runId: string, extra: Record<string, unknown>) => ({
-                runId, startedAt: '2026-10-24T04:00:00.000Z', durationSeconds: 60, outcome: 'success',
-                companiesWithJobs: 95, jobsCollected: 2000, fingerprints: [], ...extra
+        test('R-GATE-2 does not depend on run history: a rollback or fixture run between runs never alarms', () => {
+            const res = classifyReport(measured(['ashby', 'lever'], { ashby: 30000, lever: 5000 }, { ashby: 30000, lever: 5000 }), {
+                outputDir: tmpDir, runHistoryPath: historyWith(180000)
             });
-            fs.writeFileSync(historyPath, JSON.stringify([
-                entry('real', { dbActiveJobs: 10000, activeBySource: { ashby: 10000 } }),
-                entry('fixture', {})
-            ]), 'utf8');
-
-            const res = classifyReport(measured(['ashby'], { ashby: 6000 }), { outputDir: tmpDir, runHistoryPath: historyPath });
-
-            expect(rules(res)).toContain('R-GATE-2');
+            expect(rules(res)).not.toContain('R-GATE-2');
         });
 
-        test('run history stores the per-source active counts for the next run', () => {
-            const historyPath = historyWith(1000, { ashby: 1000 });
-            classifyReport(measured(['ashby'], { ashby: 990 }), { outputDir: tmpDir, runHistoryPath: historyPath });
+        test('run history stores the active job total for the next summary', () => {
+            const historyPath = historyWith(1000);
+            classifyReport(measured(['ashby'], { ashby: 990 }, { ashby: 1000 }), { outputDir: tmpDir, runHistoryPath: historyPath });
             const saved = JSON.parse(fs.readFileSync(historyPath, 'utf8'));
-            expect(saved[saved.length - 1].activeBySource).toEqual({ ashby: 990 });
             expect(saved[saved.length - 1].dbActiveJobs).toBe(990);
         });
 
@@ -521,11 +480,12 @@ describe('ReportClassifier Unit Tests (P1-T10 / LOOP-05)', () => {
             expect(res.markdownSummary).toContain('not_found 5 · graphql_fallback 2 · db_error 1\n');
         });
 
-        test('the fixture reports carry no active-job counts, so a fixture run never trips or resets R-GATE-2', () => {
+        test('the fixture reports carry no active-job counts, so a fixture run never trips R-GATE-2', () => {
             for (const name of ['clean-run.json', 'actionable.json']) {
                 const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, '../fixtures/reports', name), 'utf8'));
                 expect(fixture.summary.dbActiveJobsAfter).toBeUndefined();
                 expect(fixture.summary.dbActiveJobsBefore).toBeUndefined();
+                expect(fixture.summary.dbActiveJobsBySourceBefore).toBeUndefined();
             }
         });
 

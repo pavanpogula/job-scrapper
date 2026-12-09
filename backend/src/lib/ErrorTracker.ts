@@ -99,7 +99,8 @@ export interface RunTelemetrySummary {
     dbErrors: number;
     dbActiveJobsBefore?: number;
     dbActiveJobsAfter?: number;
-    /** Active jobs per source after the run (sources with none are absent); R-GATE-2 compares these (BF-043) */
+    /** Active jobs per source before / after the run (sources with none are absent); R-GATE-2 compares them (BF-043) */
+    dbActiveJobsBySourceBefore?: Partial<Record<AtsSource, number>>;
     dbActiveJobsBySource?: Partial<Record<AtsSource, number>>;
     bySource?: Partial<Record<AtsSource, SourceTelemetrySummary>>;
 }

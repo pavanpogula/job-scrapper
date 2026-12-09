@@ -424,8 +424,13 @@ describe('ClusterScraper Unit Tests', () => {
             return mockPrisma;
         }
 
-        test('the report carries the active job counts, total and per source, measured after the workers finish', async () => {
+        test('the report carries the active job counts, total and per source, measured before and after the workers run', async () => {
             const mockPrisma = oneCleanWorker();
+            mockPrisma.job.groupBy.mockResolvedValueOnce([
+                { source: 'ASHBY', _count: { _all: 31000 } },
+                { source: 'GREENHOUSE', _count: { _all: 77000 } },
+                { source: 'LEVER', _count: { _all: 66000 } }
+            ]);
             mockPrisma.job.groupBy.mockResolvedValueOnce([
                 { source: 'ASHBY', _count: { _all: 32000 } },
                 { source: 'GREENHOUSE', _count: { _all: 77000 } },
@@ -436,7 +441,10 @@ describe('ClusterScraper Unit Tests', () => {
 
             expect(mockPrisma.job.groupBy).toHaveBeenCalledWith({ by: ['source'], where: { active: true }, _count: { _all: true } });
             expect(report?.summary.dbActiveJobsAfter).toBe(175000);
+            expect(mockPrisma.job.groupBy).toHaveBeenCalledTimes(2);
             expect(report?.summary.dbActiveJobsBySource).toEqual({ ashby: 32000, greenhouse: 77000, lever: 66000 });
+            expect(report?.summary.dbActiveJobsBefore).toBe(174000);
+            expect(report?.summary.dbActiveJobsBySourceBefore).toEqual({ ashby: 31000, greenhouse: 77000, lever: 66000 });
             expect(report?.summary.jobsCreated).toBe(2);
             expect(report?.summary.jobsDeactivated).toBe(1);
         });
@@ -444,11 +452,13 @@ describe('ClusterScraper Unit Tests', () => {
         test('a failed count leaves the field unset and never changes the run outcome', async () => {
             const mockPrisma = oneCleanWorker();
             mockPrisma.job.groupBy.mockRejectedValueOnce(new Error("P1001: Can't reach database server"));
+            mockPrisma.job.groupBy.mockRejectedValueOnce(new Error("P1001: Can't reach database server"));
 
             const report = await runClusterScrape(['node', 'ClusterScraper.ts', '--workers=1', '--skip-publish']);
 
             expect(report?.summary.dbActiveJobsAfter).toBeUndefined();
             expect(report?.summary.dbActiveJobsBySource).toBeUndefined();
+            expect(report?.summary.dbActiveJobsBefore).toBeUndefined();
             expect(report?.run.outcome).toBe('success');
             expect(report?.run.exitCode).toBe(0);
         });

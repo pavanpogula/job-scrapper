@@ -317,15 +317,32 @@ export function runWorkerShard(
     });
 }
 
+/** Active job counts, total and per source, from one read-only GROUP BY (BF-043) */
+interface ActiveJobCounts {
+    total: number;
+    bySource: Partial<Record<AtsSource, number>>;
+}
+
+/** Longest wait for an active-job count before the report goes without it (BF-043) */
+const ACTIVE_COUNT_TIMEOUT_MS = 60_000;
+
 /**
- * @summary Counts active jobs in the database per source after the workers finish (one read-only GROUP BY), for the
- *          report's "DB active jobs" row and the R-GATE-2 drop alarm; a failed count returns undefined and never
- *          changes the run outcome (BF-043)
+ * @summary Counts active jobs in the database per source (one read-only GROUP BY), before the workers start and after
+ *          they finish, for the report's "DB active jobs" row and the R-GATE-2 drop alarm; a failed or slow (> 60 s)
+ *          count returns undefined and never changes the run outcome (BF-043)
  * @tags Telemetry, Report, BF-043
  */
-async function countActiveJobs(): Promise<{ total: number; bySource: Partial<Record<AtsSource, number>> } | undefined> {
+async function countActiveJobs(): Promise<ActiveJobCounts | undefined> {
+    let timer: NodeJS.Timeout | undefined;
     try {
-        const rows = await prisma.job.groupBy({ by: ['source'], where: { active: true }, _count: { _all: true } });
+        const timeout = new Promise<never>((_, reject) => {
+            timer = setTimeout(() => reject(new Error(`timed out after ${ACTIVE_COUNT_TIMEOUT_MS / 1000} s`)), ACTIVE_COUNT_TIMEOUT_MS);
+            timer.unref?.();
+        });
+        const rows = await Promise.race([
+            prisma.job.groupBy({ by: ['source'], where: { active: true }, _count: { _all: true } }),
+            timeout
+        ]);
         const bySource: Partial<Record<AtsSource, number>> = {};
         let total = 0;
         for (const row of rows) {
@@ -338,6 +355,8 @@ async function countActiveJobs(): Promise<{ total: number; bySource: Partial<Rec
     } catch (err: unknown) {
         console.warn(`⚠️  Could not count active jobs for the report: ${err instanceof Error ? err.message : String(err)}`);
         return undefined;
+    } finally {
+        if (timer) clearTimeout(timer);
     }
 }
 
@@ -351,6 +370,8 @@ async function finalizeRun(params: {
     argv: string[];
     options: ClusterScrapeOptions;
     decorate?: (report: ErrorReportDocument) => void;
+    /** Active job counts measured before the workers started (BF-043) */
+    activeBefore?: ActiveJobCounts;
 }): Promise<ErrorReportDocument> {
     const { results, workersSpawned, startedAtMs, argv, options } = params;
 
@@ -373,6 +394,8 @@ async function finalizeRun(params: {
     }));
     params.decorate?.(mergedReport);
     const active = await countActiveJobs();
+    mergedReport.summary.dbActiveJobsBefore = params.activeBefore?.total;
+    mergedReport.summary.dbActiveJobsBySourceBefore = params.activeBefore?.bySource;
     mergedReport.summary.dbActiveJobsAfter = active?.total;
     mergedReport.summary.dbActiveJobsBySource = active?.bySource;
 
@@ -659,6 +682,7 @@ async function runStagedScrape(params: {
     const statusFilter: Prisma.CompanyWhereInput['status'] = recheckNotFound ? { in: ['ACTIVE', 'NOT_FOUND'] } : 'ACTIVE';
 
     console.log(`⚡ STAGED CLUSTER SCRAPER: ${stages.join(' → ')}\n`);
+    const activeBefore = await countActiveJobs();
 
     const activeChildren = new Set<ChildProcess>();
     const unregisterSignals = registerSignalForwarders(activeChildren);
@@ -703,6 +727,7 @@ async function runStagedScrape(params: {
             startedAtMs,
             argv,
             options,
+            activeBefore,
             decorate: merged => {
                 const bySource = (merged.summary.bySource = merged.summary.bySource || {});
                 for (const stat of stageStats) {
@@ -789,6 +814,7 @@ export async function runClusterScrape(
         }
 
         const workerCount = resolveWorkerCount(argv, companies.length);
+        const activeBefore = await countActiveJobs();
         const activeChildren = new Set<ChildProcess>();
         const unregisterSignals = registerSignalForwarders(activeChildren);
 
@@ -812,7 +838,7 @@ export async function runClusterScrape(
             unregisterSignals();
         }
 
-        return await finalizeRun({ results, workersSpawned: results.length, startedAtMs, argv, options });
+        return await finalizeRun({ results, workersSpawned: results.length, startedAtMs, argv, options, activeBefore });
     } finally {
         await prisma.$disconnect();
     }

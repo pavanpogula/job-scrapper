@@ -40,8 +40,6 @@ export interface RunHistoryItem {
     companiesWithJobs: number;
     jobsCollected: number;
     dbActiveJobs?: number;
-    /** Active jobs per source after the run; R-GATE-2 compares the sources the next run scraped (BF-043) */
-    activeBySource?: Record<string, number>;
     fingerprints: string[];
     resolvedFingerprints?: string[];
 }
@@ -450,18 +448,17 @@ export function classifyReport(
         });
     }
 
-    // R-GATE-2 checks each source this run scraped on its own: active jobs now vs the latest earlier run that measured
-    // them per source. A source not scraped (switched off and rolled back) is never compared; a source below 100 active
-    // jobs before the run, or new since then, is skipped (as the publish gate). A measured 0 is the worst drop; an
-    // unmeasured count skips; a history entry without per-source counts (older runs, fixture runs) is passed over (BF-043)
-    const baselineRun = [...history].reverse().find(h => h.activeBySource);
-    const prevBySource = baselineRun?.activeBySource;
-    const currBySource = report.summary.dbActiveJobsBySource as Record<string, number> | undefined;
-    if (prevBySource && currBySource) {
+    // R-GATE-2 checks each source this run scraped on its own: active jobs before vs after this run (both measured by
+    // the coordinator), so only a drop this run caused alarms. Rollbacks, re-enabled sources and fixture runs between
+    // runs never do; a source this run did not scrape or under 100 active jobs before the run is skipped (as the publish
+    // gate); a measured 0 is the worst drop; an unmeasured count skips (BF-043)
+    const beforeBySource = report.summary.dbActiveJobsBySourceBefore as Record<string, number> | undefined;
+    const afterBySource = report.summary.dbActiveJobsBySource as Record<string, number> | undefined;
+    if (beforeBySource && afterBySource) {
         const drops = Object.keys(report.summary.bySource ?? {})
             .sort()
-            .filter(src => (prevBySource[src] ?? 0) >= 100 && (currBySource[src] ?? 0) < prevBySource[src] * 0.8)
-            .map(src => `${src} ${prevBySource[src]} -> ${currBySource[src] ?? 0}`);
+            .filter(src => (beforeBySource[src] ?? 0) >= 100 && (afterBySource[src] ?? 0) < beforeBySource[src] * 0.8)
+            .map(src => `${src} ${beforeBySource[src]} -> ${afterBySource[src] ?? 0}`);
         if (drops.length > 0) {
             const fp = computeIssueFingerprint('early_warning', 'jobs_drop', undefined, 'Active jobs dropped by > 20%');
             classifiedIssues.push({
@@ -478,7 +475,7 @@ export function classifyReport(
                 firstSeenRunId: report.run.runId,
                 consecutiveRuns: 1,
                 relatedBF: ['BF-006'],
-                suggestedAction: `Active jobs dropped by > 20% against previous run (${drops.join(', ')})`,
+                suggestedAction: `Active jobs dropped by > 20% during this run (${drops.join(', ')})`,
                 fixAttempts: 0,
                 openPr: findOpenPr(fp)
             });
@@ -556,7 +553,6 @@ export function classifyReport(
         companiesWithJobs: report.summary.companiesWithJobs,
         jobsCollected: report.summary.jobsCollected,
         dbActiveJobs: report.summary.dbActiveJobsAfter,
-        ...(report.summary.dbActiveJobsBySource ? { activeBySource: report.summary.dbActiveJobsBySource as Record<string, number> } : {}),
         fingerprints: currentFingerprints,
         resolvedFingerprints
     };

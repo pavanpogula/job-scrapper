@@ -458,26 +458,27 @@ The clause-by-clause test mapping and coverage numbers are in [`11-testing-guide
 ### BF-043: The scrape summary shows real write counts, the active-job alarm works, and no error category is hidden
 - **Symptom:** every scrape summary showed "Created / updated / deactivated 0 / 0 / 0" and "DB active jobs 0". The 104 Greenhouse API errors in the 2026-12-09 run appeared only in the By Source table: "Noise" listed `not_found` and `graphql_fallback` only.
 - **Root cause:**
-  - The report fields `jobsCreated`, `jobsUpdated`, `jobsUnchanged`, `jobsReactivated`, `jobsDeactivated` and `dbActiveJobsAfter` were designed (plan 07) but nothing ever set them.
-  - So R-GATE-2 ("DB active jobs down more than 20% against the previous run") could never fire, and in production, with no Redis, the publish sanity gate does not run either. A run that closed most jobs would have passed silently.
+  - The report fields `jobsCreated`, `jobsUpdated`, `jobsUnchanged`, `jobsReactivated`, `jobsDeactivated` and `dbActiveJobsBefore/After` were designed (plan 07) but nothing ever set them.
+  - So R-GATE-2 (active jobs down more than 20%) could never fire, and in production, with no Redis, the publish sanity gate does not run either. A run that closed most jobs would have passed silently.
   - The gate also treated a measured 0 as "no data".
 - **Fix:**
-  - `Scraper.batchUpsertJobs` counts created, updated (reactivated) and unchanged jobs once each batch's writes succeed. Stale and quarantine deactivations add the rows actually closed.
-  - `ClusterScraper.finalizeRun` counts `active = true` jobs after the workers finish. A failed count leaves the field unset and never changes the outcome.
-  - The classifier prints "—" for anything not measured (never jobs collected) and the Δ against the previous run. R-GATE-2 runs whenever the count was measured, including 0.
-  - "Noise" lists every other category with a count, with the per-source split for `api_error`.
+  - `Scraper.batchUpsertJobs` counts created, updated (reactivated) and unchanged jobs once each batch's writes succeed, including a raw touch that reopens a closed row. Stale and quarantine deactivations add the rows actually closed.
+  - The coordinator (`ClusterScraper`, staged and interleaved) counts active jobs per source with one read-only `GROUP BY source`. It counts before the workers start and again after they finish, each with a 60 s limit. A failed or slow count leaves the fields unset and never changes the outcome.
+  - R-GATE-2 checks each source this run scraped on its own: it fires when active jobs fell more than 20% **during this run** from at least 100 (as the publish per-source gate), including to 0.
+    - It names the sources in the suggested action; the fingerprint is unchanged.
+    - Because it compares within one run, a source rollback (`deactivate_source`, in either order), a re-enabled source, a fixture run or a manual run between runs can never alarm, and no run history is needed.
+  - The classifier prints "—" for anything not measured (never jobs collected), and "DB active jobs" shows the Δ against the previous run's total. History written before this fix stores 0 for "never measured", which shows as "—".
+  - "Noise" lists every other category with a count (not those listed as actionable), with the per-source split for `api_error`.
+  - The report fixtures (`clean-run.json`, `actionable.json`) no longer carry active-job counts.
   - Test double: `$executeRaw` reopens a job only when the SQL sets `"active"`, like Postgres; a lastSeenAt-only touch no longer does.
-  - `finalizeRun` counts active jobs per source (one `GROUP BY source`), and history stores `activeBySource`. R-GATE-2 checks each source this run scraped on its own (more than 20% down from at least 100 active jobs) against the latest earlier run that has per-source counts. A source switched off and rolled back in runbook order (variable off, then `deactivate_source`, which skips classify) is not scraped, so it never alarms; a drop in any scraped source does, even when other sources hold steady or right after a manual one-source run. (Rolling back in the other order lets a scheduled run in between scrape the source again and may alarm once: follow the runbook order.)
-  - The report fixtures (`clean-run.json`, `actionable.json`) carry no active-job counts, and the gate passes over history entries without per-source counts, so a `fixture_report` run neither trips nor resets it.
-  - History written before this fix stores 0 for "never measured"; the summary shows "—" for it, not "+N".
 - **Known approximation:** if a batch's fast path inserts new jobs and then its update transaction fails, the per-row retry counts those jobs as unchanged (telemetry only).
 - **Not changed:** R-API-1 still measures 5% against all companies attempted, not per source (owner decision: a per-source share would start the fixer more often).
-- **Regression Invariant:** the run summary's write counts and active-job count come from the database writes and a count, never from defaults. The drop alarm runs on every measured count.
+- **Regression Invariant:** the run summary's write counts and active-job counts come from the database writes and counts, never from defaults. The drop alarm compares each scraped source before and after the same run.
 - **Guarding tests:**
   - `backend/tests/unit/ScrapeWriteCounts.test.ts` (2 cases failed first).
-  - `ReportClassifier.test.ts` "BF-043" (4 cases failed first).
+  - `ReportClassifier.test.ts` "BF-043" (cases failed first).
   - `ClusterScraper.test.ts` "BF-043" (failed first).
-- **Effect:** scraper and report only (no API change). It applies from the next scheduled scrape after merge; the alarm can first fire on the run after that, since it needs a previous measured count.
+- **Effect:** scraper and report only (no API change). It applies from the next scheduled scrape after merge, including the alarm.
 
 ---
 
