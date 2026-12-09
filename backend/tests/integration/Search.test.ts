@@ -319,6 +319,7 @@ describeIfDb('BF-020: job search against real PostgreSQL', () => {
       { sortBy: 'salary' },
       { sortBy: 'salary', sortOrder: 'asc' },
       { sortBy: 'company', sortOrder: 'asc' },
+      { sortBy: 'company', sortOrder: 'desc' },
     ];
 
     /** Walks every page and returns ids in page order, checking the page metadata on the way. */
