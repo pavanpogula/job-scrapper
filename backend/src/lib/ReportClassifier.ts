@@ -40,6 +40,8 @@ export interface RunHistoryItem {
     companiesWithJobs: number;
     jobsCollected: number;
     dbActiveJobs?: number;
+    /** Sources scraped in the run (sorted bySource keys); R-GATE-2 compares only runs over the same sources (BF-043) */
+    sources?: string[];
     fingerprints: string[];
     resolvedFingerprints?: string[];
 }
@@ -128,11 +130,13 @@ function formatWriteCounts(summary: ErrorReportDocument['summary']): string {
  */
 function formatActiveJobs(current: number | undefined, previous: number | undefined): string {
     const cur = typeof current === 'number' ? String(current) : '—';
-    const prev = typeof previous === 'number' ? String(previous) : '—';
-    if (typeof current !== 'number' || typeof previous !== 'number') {
+    // History written before BF-043 stores 0 for "never measured": treat it like a missing baseline
+    const hasPrev = typeof previous === 'number' && previous > 0;
+    const prev = hasPrev ? String(previous) : '—';
+    if (typeof current !== 'number' || !hasPrev) {
         return `${cur} | ${prev} | —`;
     }
-    const delta = current - previous;
+    const delta = current - (previous as number);
     return `${cur} | ${prev} | ${delta >= 0 ? `+${delta}` : `${delta}`}`;
 }
 
@@ -446,8 +450,11 @@ export function classifyReport(
         });
     }
 
-    // A measured 0 is the worst drop, not "no data": only an unmeasured count skips the gate (BF-043)
-    if (previousRun && previousRun.dbActiveJobs && typeof report.summary.dbActiveJobsAfter === 'number') {
+    // A measured 0 is the worst drop, not "no data": only an unmeasured count skips the gate. A run over a different
+    // set of sources (the run after a source rollback, a manual one-source run) is not compared (BF-043)
+    const currentSources = Object.keys(report.summary.bySource ?? {}).sort();
+    const sameSources = !previousRun?.sources || previousRun.sources.join(',') === currentSources.join(',');
+    if (previousRun && previousRun.dbActiveJobs && typeof report.summary.dbActiveJobsAfter === 'number' && sameSources) {
         const prevActive = previousRun.dbActiveJobs;
         const currActive = report.summary.dbActiveJobsAfter;
         if (currActive < prevActive * 0.8) {
@@ -544,6 +551,7 @@ export function classifyReport(
         companiesWithJobs: report.summary.companiesWithJobs,
         jobsCollected: report.summary.jobsCollected,
         dbActiveJobs: report.summary.dbActiveJobsAfter,
+        sources: currentSources,
         fingerprints: currentFingerprints,
         resolvedFingerprints
     };
@@ -614,7 +622,7 @@ export function classifyReport(
 
     markdown += `## Noise\n`;
     markdown += `not_found ${report.summary.companiesNotFound} · graphql_fallback ${report.summary.graphqlFallbacksUsed}`;
-    markdown += formatOtherNoise(report, new Set(fixerIssues.map(i => i.category)));
+    markdown += formatOtherNoise(report, new Set(hasActionable ? fixerIssues.map(i => i.category) : []));
     markdown += `\n\n`;
 
     if (report.workers && report.workers.length > 0) {

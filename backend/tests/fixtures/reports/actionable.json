@@ -36,9 +36,7 @@
     "jobsUnchanged": 33200,
     "jobsReactivated": 0,
     "jobsDeactivated": 157,
-    "dbErrors": 0,
-    "dbActiveJobsBefore": 34023,
-    "dbActiveJobsAfter": 34076
+    "dbErrors": 0
   },
   "workers": [
     { "workerId": 0, "pid": 1001, "companies": 437, "status": "ok", "durationSeconds": 79 },

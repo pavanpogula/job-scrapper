@@ -664,10 +664,12 @@ export class AshbyScraper {
                     }
 
                     if (tracker) {
+                        // A raw touch over a closed row reopens it ("active" = true): count it as reactivated (BF-043)
+                        const reopenedByTouch = toRawTouch.filter(id => existingMap.get(id)?.active === false).length;
                         tracker.jobsCreated += createdCount;
-                        tracker.jobsUpdated += toUpdate.length;
-                        tracker.jobsReactivated += toUpdate.filter(j => existingMap.get(j.ashbyId)?.active === false).length;
-                        tracker.jobsUnchanged += batch.length - toCreate.length - toUpdate.length;
+                        tracker.jobsUpdated += toUpdate.length + reopenedByTouch;
+                        tracker.jobsReactivated += toUpdate.filter(j => existingMap.get(j.ashbyId)?.active === false).length + reopenedByTouch;
+                        tracker.jobsUnchanged += batch.length - toCreate.length - toUpdate.length - reopenedByTouch;
                     }
                 } else {
                     // Standard transaction upsert path

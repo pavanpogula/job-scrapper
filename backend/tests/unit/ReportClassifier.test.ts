@@ -414,6 +414,62 @@ describe('ReportClassifier Unit Tests (P1-T10 / LOOP-05)', () => {
             expect(res.markdownSummary).toContain('not_found 5 · graphql_fallback 2 · api_error 104 (greenhouse 104) · rate_limited 3\n');
         });
 
+        test('R-GATE-2 stays quiet when the sources changed since the previous run (source rollback), fires when they match', () => {
+            const historyPath = path.join(tmpDir, 'run-history.json');
+            const prev = (sources: string[]) => fs.writeFileSync(historyPath, JSON.stringify([{
+                runId: 'prev', startedAt: '2026-10-24T04:00:00.000Z', durationSeconds: 60, outcome: 'success',
+                companiesWithJobs: 95, jobsCollected: 2000, dbActiveJobs: 180000, sources, fingerprints: []
+            }]), 'utf8');
+            const afterRollback = () => {
+                const report = createBaseReport();
+                report.summary.dbActiveJobsAfter = 50000;
+                report.summary.bySource = {
+                    ashby: { companiesAttempted: 50, companiesWithJobs: 50, jobsCollected: 1000, notFound: 0, apiErrors: 0 },
+                    greenhouse: { companiesAttempted: 50, companiesWithJobs: 45, jobsCollected: 1000, notFound: 0, apiErrors: 0 }
+                };
+                return report;
+            };
+
+            prev(['ashby', 'greenhouse', 'lever']);
+            const rolledBack = classifyReport(afterRollback(), { outputDir: tmpDir, runHistoryPath: historyPath });
+            expect(rolledBack.issues.map((i) => i.rule)).not.toContain('R-GATE-2');
+
+            prev(['ashby', 'greenhouse']);
+            const sameSources = classifyReport(afterRollback(), { outputDir: tmpDir, runHistoryPath: historyPath });
+            expect(sameSources.issues.map((i) => i.rule)).toContain('R-GATE-2');
+        });
+
+        test('a previous run that never measured active jobs (history written before BF-043 stores 0) shows "—", not +N', () => {
+            const report = createBaseReport();
+            report.summary.dbActiveJobsAfter = 180000;
+
+            const res = classifyReport(report, { outputDir: tmpDir, runHistoryPath: historyWith(0) });
+
+            expect(res.markdownSummary).toContain('| DB active jobs | 180000 | — | — |');
+        });
+
+        test('an infra alert lists no actionable issues, so its db_error stays visible under noise', () => {
+            const report = createBaseReport();
+            report.categories = { db_error: { count: 1 } };
+            report.events.push({
+                id: 'ev-infra', timestamp: new Date().toISOString(), category: 'db_error', companySlug: 'system',
+                message: "PrismaClientInitializationError: P1001: Can't reach database server", actionTaken: 'batch_flush_failed'
+            });
+
+            const res = classifyReport(report, { outputDir: tmpDir });
+
+            expect(res.infraAlert).toBe(true);
+            expect(res.markdownSummary).toContain('not_found 5 · graphql_fallback 2 · db_error 1\n');
+        });
+
+        test('the fixture reports carry no active-job counts, so a fixture run never trips or resets R-GATE-2', () => {
+            for (const name of ['clean-run.json', 'actionable.json']) {
+                const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, '../fixtures/reports', name), 'utf8'));
+                expect(fixture.summary.dbActiveJobsAfter).toBeUndefined();
+                expect(fixture.summary.dbActiveJobsBefore).toBeUndefined();
+            }
+        });
+
         test('a category already listed as actionable is not repeated under noise', () => {
             const report = createBaseReport();
             report.categories = { company_error: { count: 1 } };

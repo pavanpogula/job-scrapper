@@ -467,6 +467,10 @@ The clause-by-clause test mapping and coverage numbers are in [`11-testing-guide
   - The classifier prints "—" for anything not measured (never jobs collected) and the Δ against the previous run. R-GATE-2 runs whenever the count was measured, including 0.
   - "Noise" lists every other category with a count, with the per-source split for `api_error`.
   - Test double: `$executeRaw` reopens a job only when the SQL sets `"active"`, like Postgres; a lastSeenAt-only touch no longer does.
+  - R-GATE-2 compares only runs over the same sources (history now stores `sources`). The run after a source rollback (`deactivate_source`, which skips classify) or a manual one-source run is not compared, so a planned drop never starts the fixer.
+  - The report fixtures (`clean-run.json`, `actionable.json`) carry no active-job counts, so a `fixture_report` run neither trips nor resets the gate.
+  - History written before this fix stores 0 for "never measured"; the summary shows "—" for it, not "+N".
+- **Known approximation:** if a batch's fast path inserts new jobs and then its update transaction fails, the per-row retry counts those jobs as unchanged (telemetry only).
 - **Not changed:** R-API-1 still measures 5% against all companies attempted, not per source (owner decision: a per-source share would start the fixer more often).
 - **Regression Invariant:** the run summary's write counts and active-job count come from the database writes and a count, never from defaults. The drop alarm runs on every measured count.
 - **Guarding tests:**
