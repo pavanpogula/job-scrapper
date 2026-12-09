@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **fix(ui): a page past the end moves to the last page instead of "No postings found" (BF-037, search audit SA-21)**
+  - Root cause: `BrowsePage` showed the empty state whenever a page had no rows, even with a non-zero total, and hid the pager. A shared, bookmarked or back/forward URL after the results shrank left the user stuck.
+  - Changes: when the API returns no rows, a non-zero total and `page > totalPages`, the page replaces the URL with the last page (Back never returns to the empty page); the empty state waits meanwhile.
+  - Tests: `frontend/src/test/pastEndPage.test.tsx` (3 tests; the 2 past-end tests failed first).
+  - Docs: `frontend/docs/frontend-ui.md`, `docs/bug-fix-log.md` BF-037, `docs/testing.md` §6.
+  - Deploy: UI change; it is live after **Deploy to Vercel**.
+
 - **fix(api): "Company (A–Z)" sorts by company name, not slug (BF-036, search audit SA-20)**
   - Root cause: `sortBy=company` ordered by `companySlug`. Greenhouse and Lever slugs start `gh--` / `lv--`, so those companies (84.8% of the 1-day US set) were filed under G and L.
   - Changes: order by `company.name` (nameless last in both directions), then `companySlug`, then `id` (`backend/src/api/db/queries.ts`).

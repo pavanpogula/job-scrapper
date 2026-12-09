@@ -45,6 +45,16 @@ export const BrowsePage: React.FC = () => {
     }
   }, [isDesktop, jobs, selectedJobId, selectJob]);
 
+  // A page past the end (a shared, bookmarked or back/forward URL after the results shrank, or jobs closing between
+  // page loads): the API answers with no rows and the real total. Move to the last page, replacing the history entry so
+  // Back does not return to the empty page (BF-037, search audit SA-21).
+  const pastEnd = Boolean(data) && !isFetching && jobs.length === 0 && total > 0 && page > totalPages;
+  useEffect(() => {
+    if (pastEnd) {
+      updateUrl({ page: totalPages }, { replace: true });
+    }
+  }, [pastEnd, totalPages, updateUrl]);
+
   // Handle page navigation
   const handlePageChange = (newPage: number) => {
     updateUrl({ page: newPage });
@@ -108,7 +118,7 @@ export const BrowsePage: React.FC = () => {
         isFetching={isFetching}
         error={error}
         onRetry={refetch}
-        empty={jobs.length === 0}
+        empty={jobs.length === 0 && !pastEnd}
         emptyMessage={
           filters.search
             ? `No postings found matching "${filters.search}". Try broader keywords or clearing filters.`

@@ -27,7 +27,7 @@ All page routes are asynchronously chunked using `React.lazy` and wrapped in `<S
 
 | Route Path | Component | Primary API Endpoints | Purpose |
 |---|---|---|---|
-| `/` | `BrowsePage` | `GET /v1/jobs`, `GET /v1/facets` | Search ledger, filter pills, desktop two-pane layout (`JobList` + `JobDetailPanel`), mobile drawer, and pagination. |
+| `/` | `BrowsePage` | `GET /v1/jobs`, `GET /v1/facets` | Search ledger, filter pills, desktop two-pane layout (`JobList` + `JobDetailPanel`), mobile drawer, and pagination. A URL whose `page` is past the last page (the API returns no rows with a non-zero total) is replaced with the last page, so it never shows "No postings found" next to a result count (BF-037). |
 | `/jobs/:id` | `JobDetailPage` | `GET /v1/jobs/:id`, `GET /v1/jobs?company=:slug` | Full role description, compensation breakdown, verified employer details, closed-job status banner, and "More jobs at <company>" section. |
 | `/companies` | `CompaniesPage` | `GET /v1/companies` | Directory of verified hiring companies with uncropped logo tiles, search filter, active job counts, and "Most hiring / A–Z" sort toggle. |
 | `/companies/:slug` | `CompanyPage` (Overview tab) | `GET /v1/companies/:slug` | Company profile with hiring metrics, top departments, top locations, workplace mix, and salary transparency. |
