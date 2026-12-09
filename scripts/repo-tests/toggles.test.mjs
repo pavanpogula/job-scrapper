@@ -204,7 +204,7 @@ test('scrape-daily.yml wires LEVER_ENABLED and STAGED_SCRAPE with a timeout belo
   assert.equal(minGapMinutes, 120, 'scheduled runs must stay 2 hours apart (or update the timeout rule and docs)');
   const timeout = Number(scrapeJob['timeout-minutes']);
   assert.equal(timeout, 150, 'scrape job timeout must be 150 minutes (hand-dispatched backfills run up to 130)');
-  const SCHEDULED_WORST_CASE_MIN = 112; // setup 5 + companies 8 + Ashby 15 + Greenhouse 15 + Lever 50 + classify 2 + enrich 17
+  const SCHEDULED_WORST_CASE_MIN = 115; // setup 5 + companies 8 + Ashby 15 + Greenhouse 15 + Lever 50 + classify 2 + enrich 17 + job export and upload 3 (ADR-0025)
   assert.ok(SCHEDULED_WORST_CASE_MIN <= minGapMinutes - 5, `a scheduled run (worst ${SCHEDULED_WORST_CASE_MIN} min) must end before the next one (gap ${minGapMinutes})`);
   assert.equal(cron, '0 1,3,15,17,19,21,23 * * *', 'scheduled runs: every 2 hours, 7 AM to 7 PM PST');
   const scheduledScrapeStep = scrapeJob.steps.find((s) => s.id === 'scrape');
@@ -514,4 +514,72 @@ test('scrape-daily.yml wires US_ENRICH_ENABLED step and us_enrich_backfill dispa
   const backfillUsRun = String(backfillUsStep.run);
   assert.ok(backfillUsRun.includes('enrich:us -- --all --budget-min=$ENRICH_BUDGET_INPUT --model-max-calls=$MAX_CALLS'));
   assert.ok(!backfillUsRun.includes('GEMINI_MAX_CALLS'), 'Backfill US eligibility must not read GEMINI_MAX_CALLS');
+});
+
+test('scrape-daily.yml exports jobs behind EXPORT_ENABLED and uploads a short-lived job-export artifact (ADR-0025)', () => {
+  const root = getRepoRoot();
+  const content = fs.readFileSync(path.join(root, '.github/workflows/scrape-daily.yml'), 'utf-8');
+  const parsed = parseYaml(content);
+  const scrapeJob = parsed.jobs?.scrape;
+  const steps = scrapeJob?.steps || [];
+
+  const checkout = steps.find((/** @type {any} */ s) => s.name === 'Checkout repository');
+  assert.ok(
+    String(checkout?.with?.['sparse-checkout'] || '').includes('scripts/job-export'),
+    'scrape checkout must include scripts/job-export in sparse-checkout'
+  );
+
+  const enrichUsStep = steps.find((/** @type {any} */ s) => s.name === 'Enrich US eligibility');
+  const exportStep = steps.find((/** @type {any} */ s) => s.name === 'Export jobs for the job search');
+  const uploadStep = steps.find((/** @type {any} */ s) => s.name === 'Upload job export artifact');
+  assert.ok(exportStep, 'Export jobs for the job search step must exist');
+  assert.ok(uploadStep, 'Upload job export artifact step must exist');
+  assert.equal(steps.indexOf(exportStep), steps.indexOf(enrichUsStep) + 1, 'Export must run right after Enrich US eligibility');
+  assert.equal(steps.indexOf(uploadStep), steps.indexOf(exportStep) + 1, 'Upload must run right after Export');
+
+  const exportIf = String(exportStep.if);
+  assert.ok(exportIf.includes("vars.EXPORT_ENABLED == 'true'"), 'Export must gate on EXPORT_ENABLED');
+  for (const guard of [
+    'inputs.enrich_backfill != true',
+    'inputs.us_enrich_backfill != true',
+    'inputs.location_audit != true',
+    'inputs.fixture_report',
+    'inputs.deactivate_source',
+    'inputs.publish_only != true',
+    "steps.scrape.outputs.exit_code == '0'",
+    "steps.scrape.outputs.exit_code == '2'",
+  ]) {
+    assert.ok(exportIf.includes(guard), `Export step must guard ${guard}`);
+  }
+  assert.equal(exportStep.id, 'export', 'Export step must have id export');
+  assert.equal(exportStep['continue-on-error'], true, 'Export must be continue-on-error: true (never fails the scrape)');
+  assert.ok(Number(exportStep['timeout-minutes']) <= 3, 'Export timeout-minutes must be at most 3 (it is counted in SCHEDULED_WORST_CASE_MIN)');
+
+  const exportRun = String(exportStep.run);
+  assert.ok(exportRun.includes('scripts/job-export/export_jobs.py'), 'Export must run scripts/job-export/export_jobs.py');
+  assert.ok(exportRun.includes('--sources ashby,greenhouse,lever'), 'Export must include all three sources');
+  assert.ok(!exportRun.includes('--hide-applied'), 'CI export must not hide applied jobs (the tracker stays on the owner Mac)');
+  assert.ok(exportRun.includes('set -o pipefail'), 'Export must set pipefail so a failed export is not masked by tee');
+
+  const exportStr = JSON.stringify(exportStep);
+  for (const secret of ['GEMINI_API_KEY', 'REDIS_URL', 'secrets.']) {
+    assert.ok(!exportStr.includes(secret), `Export step must not reference ${secret} (DATABASE_URL comes from the job env)`);
+  }
+
+  assert.equal(String(uploadStep.if), "steps.export.outcome == 'success'", 'Upload must run only when the export succeeded');
+  assert.equal(uploadStep['continue-on-error'], true, 'Upload must be continue-on-error: true (an artifact hiccup must not fail the scrape)');
+  assert.ok(Number(uploadStep['timeout-minutes']) > 0, 'Upload needs timeout-minutes so a hung upload cannot eat the scheduled budget');
+  assert.ok(Number(exportStep['timeout-minutes']) + Number(uploadStep['timeout-minutes']) <= 3, 'Export + upload timeouts must total at most 3 min (counted in SCHEDULED_WORST_CASE_MIN)');
+  assert.equal(String(exportStep['working-directory']), '.', 'Export must run from the repo root (working-directory: .), not the job default backend/');
+  const failStep = steps.find((/** @type {any} */ s) => s.name === 'Report job export failure');
+  assert.ok(failStep, 'Report job export failure step must exist');
+  assert.equal(String(failStep.if), "steps.export.outcome == 'failure'", 'Failure report must run only when the export failed');
+  assert.ok(String(failStep.run).includes('GITHUB_STEP_SUMMARY'), 'Failure report must write to the step summary');
+  assert.equal(steps.indexOf(failStep), steps.indexOf(uploadStep) + 1, 'Failure report must follow the upload step');
+  assert.ok(exportRun.includes('2160'), 'Export must reject EXPORT_WITHIN outside 1h..90d (2160 h), like parse_within, and fall back to 1d');
+  assert.ok(String(uploadStep.uses).startsWith('actions/upload-artifact@'), 'Upload must use actions/upload-artifact');
+  assert.equal(uploadStep.with?.name, 'job-export', 'Artifact name must be job-export');
+  assert.ok(String(uploadStep.with?.path).includes('jobs-latest.'), 'Artifact must contain only the jobs-latest files');
+  const retention = Number(uploadStep.with?.['retention-days']);
+  assert.ok(retention >= 1 && retention <= 7, 'Artifact retention-days must be 1 to 7');
 });

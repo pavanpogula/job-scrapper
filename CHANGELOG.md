@@ -9,6 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **feat(ci): each scheduled scrape can upload the owner's job export as a `job-export` artifact (ADR-0025)**
+  - Root cause: the owner's Mac ran enrichment + export from a launchd job that never worked. macOS privacy protection blocks launchd-started `/bin/bash` from `~/Documents` (exit 126 at every slot). Its failure notification never fired, because `exit 1` sits inside the logged brace group. And `--ai` was a no-op without a Gemini key (search audit SA-01, SA-25, SA-04). Every export had been run by hand, while the same enrichment already runs after each scrape in CI.
+  - Changes:
+    - `scrape-daily.yml`: new step "Export jobs for the job search" right after "Enrich US eligibility".
+      - Gated by repo variable `EXPORT_ENABLED`, default off; window `EXPORT_WITHIN`, default `1d`.
+      - Same skip gates as enrichment; `continue-on-error`; 2-minute limit (upload 1 minute; a failed export writes a step-summary warning).
+      - Runs `scripts/job-export/export_jobs.py --sources ashby,greenhouse,lever` in a `BEGIN READ ONLY` transaction, never with `--hide-applied`; no secret in the step env.
+    - `scrape-daily.yml`: new step "Upload job export artifact", only on export success: artifact `job-export`, `jobs-latest.json` / `.csv`, 3-day retention.
+    - The scrape checkout adds `scripts/job-export`.
+    - `scripts/job-export/` is a copy of the owner's `Job-Search` export script and its 32 Python tests (both copies now match tracker ids as whole tokens, SA-24; the "limit reached" warning counts hidden rows, SA-23; the summary's newest/oldest use the window date).
+    - The upload step is `continue-on-error` too; `EXPORT_WITHIN` outside 1h–90d falls back to `1d`; local export output (`scripts/job-export/out/`) is git-ignored; Repo CI puts PostgreSQL's `initdb` on PATH and fails if the SQL tests are skipped.
+  - Tests:
+    - `toggles.test.mjs` "scrape-daily.yml exports jobs behind EXPORT_ENABLED and uploads a short-lived job-export artifact (ADR-0025)": step order, gates, no secrets, upload only on success, retention, export + upload ≤ 3 minutes, working directory, failure warning. The scheduled worst case goes from 112 to 115 min, still under the 2-hour gap minus 5.
+    - New `job-export.test.mjs` runs the Python tests in `scripts/check-all.sh` and Repo CI.
+  - Docs: ADR-0025; `deployment-and-operations.md` (steps 7f/7g, timing row, enable/pull/rollback); `ci-and-workflows` rule 10 and the `EXPORT_ENABLED` toggle; `docs/agents/context.md`.
+  - Owner step after merge: confirm `ENRICH_ENABLED=true` and `US_ENRICH_ENABLED=true`, then set `EXPORT_ENABLED=true`. Retire the Mac launchd job.
+
 - **ci(scrape): scheduled scrape every 2 hours from 7 AM to 7 PM PST, Lever stage 45 minutes**
   - Root cause: the owner's Mac now runs enrichment (with AI) and the job export at :30 of each following hour (8:30 AM to 8:30 PM), so the scrape must start on the hour and finish within about 90 minutes; the old 3-hourly :17 schedule did not line up.
   - Changes: `scrape-daily.yml` cron `0 1,3,15,17,19,21,23 * * *` (7 runs, same count as before); scheduled runs pass `--lever-stage-min=45` unless `lever_stage_min` is set; the job limit stays 150 minutes for hand-dispatched backfills. Stages stay separate (Ashby, Greenhouse, Lever) when `STAGED_SCRAPE=true`.
