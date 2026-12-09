@@ -130,14 +130,9 @@ function normalise(raw: string): string {
   return t;
 }
 
-/**
- * @summary True when a multi-place string ("SF | NYC", "London or New York", "SF, NYC") names a US place in one segment.
- * Separator segments are parsed in full, skipping bare 2-letter codes (unless a city alias like SF) and segments that
- * are a country name ("Georgia or Armenia"); a comma list counts only when every part is a known US city ("SF, NYC"),
- * so "Boston, Lincolnshire" stays unresolved (FP3)
- * @tags place, parser, multi-location, FP3
- */
 // "(US hours)", "(US time zones)", "(US company)": a working-hours note, not a location (search audit SA-05).
+// Text that names only a way of working, no place: "", "Remote", "Hybrid or Remote", "On-site"
+const WORK_MODE_ONLY_RE = /^(?:(?:remote|hybrid|on-?site|in[- ]office|flexible|or|and|[/&,-])\s*)*$/i;
 const WORKING_HOURS_NOTE_RE = /\s*\([^)]*\b(?:hours?|time ?zones?|timezones?|company|overlap)\b[^)]*\)/gi;
 
 /**
@@ -164,6 +159,13 @@ function countryListIsos(text: string): string[] | null {
   return isos.every((iso): iso is string => Boolean(iso)) ? (isos as string[]) : null;
 }
 
+/**
+ * @summary True when a multi-place string ("SF | NYC", "London or New York", "SF, NYC") names a US place in one segment.
+ * Separator segments are parsed in full, skipping bare 2-letter codes (unless a city alias like SF) and segments that
+ * are a country name ("Georgia or Armenia"); a comma list counts only when every part is a known US city ("SF, NYC"),
+ * so "Boston, Lincolnshire" stays unresolved (FP3)
+ * @tags place, parser, multi-location, FP3
+ */
 function isUsMultiPlace(norm: string): boolean {
   const isUsCity = (seg: string): boolean => Boolean(US_CITY_LIST[foldCityName(seg)]?.[0]);
   const segments = norm.split(MULTI_PLACE_SPLIT_RE).map((s) => s.trim()).filter((s) => s.length > 0);
@@ -211,10 +213,13 @@ export function parsePlace(text: string | null | undefined): ResolvedPlace {
   // "SF or Remote (US/Canada)": a list in parentheses counts only when the text outside names no place of its own,
   // so "Hyderabad, India (US/UK)" (client markets) stays India and "Remote - LATAM (US/Canada)" stays LATAM
   const paren = /\(([^)]*)\)/.exec(norm);
-  if (paren && countryListIsos(paren[1])) {
-    const outside = parsePlaceText(norm.replace(paren[0], ' ').replace(/\s+/g, ' ').trim(), text);
+  if (paren && isUsCountryList(paren[1])) {
+    const outsideText = norm.replace(paren[0], ' ').replace(/\s+/g, ' ').trim();
+    const outside = parsePlaceText(outsideText, text);
     if (outside.country || outside.scope === 'region-group') return outside;
-    if (isUsCountryList(paren[1])) return usPlace;
+    // Only a bare work mode ("Remote (US/Canada)") lets the list decide; a city the parser cannot place
+    // ("Toronto (US/Canada)", "London (US/UK)") stays unresolved rather than becoming US (SA-05 second review)
+    return WORK_MODE_ONLY_RE.test(outsideText) ? usPlace : empty;
   }
   const result = parsePlaceText(norm, text);
   // A stripped working-hours note may have been the only sign that a code meant a foreign country

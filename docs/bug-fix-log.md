@@ -366,9 +366,10 @@ The clause-by-clause test mapping and coverage numbers are in [`11-testing-guide
 - **Review hardening (adversarial review of PR #90):**
   - Stripping a note must not turn "Remote, CO (Colombia hours)" or "Remote, CA (Canadian company)" into a US state. When a stripped note names a non-US country, or the US answer came from a code that is also a country code, the result is unresolved.
   - A country list in parentheses counts only when the text outside names no place: "Hyderabad, India (US/UK)" stays India, and "Remote - LATAM (US/Canada)" stays LATAM.
+  - Second review: only a bare work mode ("Remote (US/Canada)") lets a bracketed US list decide. A city the parser cannot place ("Toronto (US/Canada)", "London (US/UK)") gives unresolved, never US.
   - `parsePlace` is now a wrapper (notes, list shortcuts, post-check) around the unchanged core `parsePlaceText`.
 - **Regression Invariant:** a region code with its own country suffix keeps that country; a country list that names the US is US unless the text outside it names a place; a working-hours note never makes a place US; every earlier golden row is unchanged.
-- **Guarding tests:** `backend/tests/unit/PlaceGolden.test.ts`. There are 30 new rows in groups `sa05-us-forms` and `sa05-not-us`; the 18 `notUs` rows are in the precision gate.
+- **Guarding tests:** `backend/tests/unit/PlaceGolden.test.ts`. There are 39 new rows in groups `sa05-us-forms` and `sa05-not-us`; the 25 `notUs` rows are in the precision gate.
 - **Data effect:** `country` is hashed, so the next scrape rewrites only the affected rows. BF-033 keeps their `lastUpdatedAt` for Greenhouse and Lever too. No `_normVersion` bump.
 
 ---

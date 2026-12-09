@@ -2534,5 +2534,93 @@
     "scope": "region-group",
     "notUs": true,
     "note": "SA-05 review: text outside the parenthetical country list wins; never US"
+  },
+  {
+    "group": "sa05-not-us",
+    "text": "Toronto (US/Canada)",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "SA-05 2nd review: a city outside a bracketed US list does not make it US (unresolved is safe)"
+  },
+  {
+    "group": "sa05-not-us",
+    "text": "London (US/UK)",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "SA-05 2nd review: a city outside a bracketed US list does not make it US (unresolved is safe)"
+  },
+  {
+    "group": "sa05-not-us",
+    "text": "Sao Paulo (US/Brazil)",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "SA-05 2nd review: a city outside a bracketed US list does not make it US (unresolved is safe)"
+  },
+  {
+    "group": "sa05-not-us",
+    "text": "Tel Aviv (US/Israel)",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "SA-05 2nd review: a city outside a bracketed US list does not make it US (unresolved is safe)"
+  },
+  {
+    "group": "sa05-not-us",
+    "text": "Toronto (Hybrid) (US/Canada)",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "SA-05 2nd review: a city outside a bracketed US list does not make it US (unresolved is safe)"
+  },
+  {
+    "group": "sa05-not-us",
+    "text": "Remote, Toronto (US/Canada)",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "SA-05 2nd review: a city outside a bracketed US list does not make it US (unresolved is safe)"
+  },
+  {
+    "group": "sa05-not-us",
+    "text": "Berlin (US/EU)",
+    "expect": {
+      "country": null
+    },
+    "scope": null,
+    "notUs": true,
+    "note": "SA-05 2nd review: a city outside a bracketed US list does not make it US (unresolved is safe)"
+  },
+  {
+    "group": "sa05-us-forms",
+    "text": "Remote (US/Canada)",
+    "expect": {
+      "country": "US"
+    },
+    "scope": "country",
+    "note": "SA-05: work mode + bracketed country list with the US"
+  },
+  {
+    "group": "sa05-us-forms",
+    "text": "Hybrid (US/Canada)",
+    "expect": {
+      "country": "US"
+    },
+    "scope": "country",
+    "note": "SA-05: work mode + bracketed country list with the US"
   }
 ]
