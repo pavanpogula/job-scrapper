@@ -193,6 +193,29 @@ describe('SA-13: a form answer of none, or mission text about public trust, is n
     ['Must pass a Public Trust background investigation (MBI)', true],
     // A none answer in one field does not cancel a real requirement elsewhere
     ['Clearance: None. Active Secret clearance required for the second phase', true],
+    // PR #96 review: real Public Trust requirements in every common phrasing stay required
+    ['requires a Public Trust', true],
+    ['This role requires a DHS Public Trust', true],
+    ['Position requires Public Trust (High Risk)', true],
+    ['Public Trust needed', true],
+    ['Public Trust or higher', true],
+    ['MBI Public Trust', true],
+    ['CBP Public Trust', true],
+    ['Moderate Risk Public Trust', true],
+    ['must be able to pass a public trust', true],
+    ['Must have or be able to get Public Trust', true],
+    ['Requirements:\n- Public Trust\n- 5 years of Java', true],
+    ['Clearance: Public Trust', true],
+    ['Active Public Trust and Secret clearance', true],
+    ['Must hold an active Public Trust in good standing', true],
+    ['Active Public Trust with DHS or CBP required', true],
+    ['Candidates must maintain public trust eligibility through the contract', true],
+    // PR #96 review: a none answer for another field on the same line never cancels the clearance field
+    ['Security Clearance: TS/SCI with Poly  Travel Required: None', true],
+    ['Clearance: Secret | Relocation: No', true],
+    // more mission text
+    ['We work to rebuild public trust and accountability in government.', false],
+    ['Our platform helps cities build public trust with residents.', false],
   ])('%s -> required=%s', (text, required) => {
     expect(detectClearance(text).required).toBe(required);
   });

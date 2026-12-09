@@ -12,10 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **fix(enrich): "Clearance: None" and mission-text "public trust" are not clearance requirements (BF-040, search audit SA-13)**
   - Root cause: the clearance rules read a form answer ("Security Clearance: None", "Required: N/A") and mission text ("restore public trust in elections") as a high-confidence requirement, so `clearance=exclude` hid jobs that need no clearance.
   - Changes:
-    - A form answer of none, N/A, no or not applicable is a negation.
-    - "Public Trust" counts only in a clearance context; bare "public trust" still selects lines for the model.
+    - A clearance field answered none, N/A, no or not applicable is a negation, for that field only.
+    - "Public trust" still counts by default; only mission phrasings ("restore/earn/build public trust", "public trust in/of …", "public trust and safety") are stripped.
     - `ATTRS_RULES_VERSION` goes from 3 to 4, which re-runs the free rules and keeps model answers.
-  - Tests: `JobAttributesClearance.test.ts` "SA-13" (8 cases failed first; 7 real-requirement controls); backend 1,378/1,378; golden P/R gate unchanged.
+    - After the adversarial review, the first draft (which required clearance context) was replaced because it missed real Public Trust requirements.
+  - Tests: `JobAttributesClearance.test.ts` "SA-13" (not-required cases failed first; 19 real-requirement controls); backend 1,398/1,398; golden P/R gate unchanged.
   - Docs: `docs/bug-fix-log.md` BF-040, `docs/testing.md` §6 (BF-026 version note).
   - Effect: next scheduled enrichment; no deploy needed.
 

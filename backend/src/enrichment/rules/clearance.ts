@@ -32,6 +32,10 @@ export const CLEARANCE_FALSE_FRIENDS: readonly RegExp[] = Object.freeze([
   /\bchild\s+abuse(?:\s+(?:history|register|registry))?\s+clearances?\b/i,
   /\b(?:childcare|working\s+with\s+children|vulnerable\s+sector|police(?:\s+check)?)\s+clearances?\b/i,
   /\b(?:health|tb|tuberculosis|immunization|vaccination|drug(?:\s+(?:screen(?:ing)?|test(?:ing)?))?|pre-?employment|tax|ethics|ethical|visa|work|export|import|parking)\s+clearances?\b/i,
+  // Mission text, not a clearance (SA-13): "restore/earn/build public trust", "public trust in/of/with …"
+  /\b(?:restor(?:e|es|ed|ing)|rebuild(?:s|ing)?|build(?:s|ing)?|earn(?:s|ed|ing)?|win(?:s|ning)?|regain(?:s|ed|ing)?|strengthen(?:s|ed|ing)?|erod(?:e|es|ed|ing)|undermin(?:e|es|ed|ing)|foster(?:s|ed|ing)?|deserv(?:e|es|ed|ing)|protect(?:s|ed|ing)?|enhanc(?:e|es|ed|ing)|improv(?:e|es|ed|ing)|increas(?:e|es|ed|ing)|boost(?:s|ed|ing)?|deepen(?:s|ed|ing)?)\s+(?:the\s+)?public\s+trust\b/i,
+  /\bpublic\s+trust\s+(?:in(?!\s+good\s+standing)|of|across|among|between)\b/i,
+  /\bpublic\s+trust\s+and\s+(?:safety|accountability|transparency|confidence|integrity|engagement)\b/i,
   /\btrade secrets?\b/i,
   /\bsecret sauce\b/i,
 ]);
@@ -41,9 +45,7 @@ export const CLEARANCE_STRONG_PATTERNS: readonly RegExp[] = Object.freeze([
   /\b(security|government|federal|dod|doe|personnel|active|interim)\s+clearances?\b/i,
   /\btop[\s-]secret\b/i,
   /\bTS\s*\/\s*SCI\b|\bTS-SCI\b|\bTS\s+clearances?\b/,
-  // "Public Trust" counts only in a clearance context; mission text ("restore public trust in elections") does not (SA-13)
-  /\bpublic\s+trust\b[^.\n]{0,25}\b(?:clearances?|positions?|investigations?|suitability|background|level|tier|determination|eligib\w*|required|requirements?|adjudicat\w*|designat\w*|MBI|BI)\b/i,
-  /\b(?:obtain|maintain|hold|holding|active|current|existing|eligib\w*|adjudicated|favorable|granted|possess|qualify for)\b[^.\n]{0,30}\bpublic\s+trust\b(?!\s+(?:in|of|and|with)\b)/i,
+  /\bpublic\s+trust\b/i,
   /\bpolygraph\b|\b(ci|full[\s-]scope|lifestyle|counter-?intelligence)\s+poly\b/i,
   /\bsecret\b[^.\n]{0,40}\bclearances?\b|\bclearances?\b[^.\n]{0,40}\bsecret\b/i,
   /\beligib\w*\b[^.\n]{0,30}\b(?:Secret|TS|SCI)\b|\b(?:Secret|TS|SCI)\b[^.\n]{0,30}\beligib\w*\b/,
@@ -66,9 +68,9 @@ export const CLEARANCE_WEAK_PATTERNS: readonly RegExp[] = Object.freeze([
   /\bSCI\b/,
 ]);
 
-/** Negation cues within a sentence containing a clearance keyword; a form answer "Clearance: None / N/A / No" counts too (SA-13). */
+/** Negation cues within a sentence containing a clearance keyword; a clearance field answered "None / N/A / No / Not applicable" counts too (SA-13). */
 export const CLEARANCE_NEGATION: RegExp =
-  /\b(no|not|without|doesn'?t|does not)\b[^.\n]{0,40}\b(required|require|need(ed)?|necessary)\b|beneficial but not required|not a requirement|:\s*(?:none|n\s*\/\s*a|no|not\s+(?:applicable|required|needed|necessary))(?:\s+(?:required|needed))?\s*$/i;
+  /\b(no|not|without|doesn'?t|does not)\b[^.\n]{0,40}\b(required|require|need(ed)?|necessary)\b|beneficial but not required|not a requirement|\bclearances?\b[^:\n]{0,25}:\s*(?:none|n\s*\/\s*a|no|not\s+(?:applicable|required|needed|necessary))\b/i;
 
 /** Preferred/optional cues within a sentence containing a clearance keyword. */
 export const CLEARANCE_PREFERRED: RegExp = /prefer|nice to have|a plus|bonus|desired/i;
@@ -171,19 +173,11 @@ export function detectClearance(text: string): ClearanceResult {
 }
 
 /**
- * Keywords that mark a line as clearance-related for the model (prompt line selection, evidence validation) but are
- * not a rule verdict on their own: bare "public trust" is often mission text (SA-13), so the model decides.
- */
-const CLEARANCE_MODEL_ONLY_KEYWORDS: RegExp = /\bpublic\s+trust\b/i;
-
-/**
- * @summary True when the text contains a clearance keyword after removing false friends (rule patterns, plus the
- *          model-only keywords such as bare "public trust")
+ * @summary True when the text contains a clearance keyword after removing false friends
  */
 export function containsClearanceKeyword(text: string): boolean {
   if (!text || text.trim().length === 0) {
     return false;
   }
-  const clean = stripFalseFriends(text);
-  return matchSentence(clean) !== null || CLEARANCE_MODEL_ONLY_KEYWORDS.test(clean);
+  return matchSentence(stripFalseFriends(text)) !== null;
 }

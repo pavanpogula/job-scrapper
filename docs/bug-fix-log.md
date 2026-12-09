@@ -437,14 +437,15 @@ The clause-by-clause test mapping and coverage numbers are in [`11-testing-guide
   - form answers such as "Security Clearance: None" and "Security Clearance Required: N/A";
   - mission text such as "restore public trust in elections" and "earn public trust".
 - **Root cause & fix (`backend/src/enrichment/rules/clearance.ts`):**
-  - **Negation:** `CLEARANCE_NEGATION` now also treats a form answer of none, N/A, no, not applicable or not required as a negation.
-  - **Public Trust:** the bare `\bpublic trust\b` pattern became two context patterns:
-    - "Public Trust" followed by clearance, position, investigation, suitability, required, MBI and similar words;
-    - obtain, maintain, hold, active, eligible and similar words before "Public Trust", but not "public trust in/of/and/with …".
-  - **Model paths unchanged:** bare "public trust" still marks a line for the model's prompt and evidence check, via `CLEARANCE_MODEL_ONLY_KEYWORDS` in `containsClearanceKeyword`.
-  - **Re-run:** `ATTRS_RULES_VERSION` goes from 3 to 4, so the picker re-runs the free rules on older rows over the next scheduled runs. Model answers with unchanged input are kept (BF-032).
-- **Regression Invariant:** a none answer or mission text never makes clearance required. Real Public Trust requirements stay required, and a none answer in one sentence never cancels a real requirement in another.
-- **Guarding tests:** `backend/tests/unit/JobAttributesClearance.test.ts` "SA-13": the 8 not-required cases failed first; 7 requirement controls stay required. `ModelValidate.test.ts` keeps "Public Trust" as a keyword. The golden-set gate is unchanged (P/R ≥ 0.90).
+  - **Negation:** `CLEARANCE_NEGATION` also treats a clearance field answered none, N/A, no, not applicable or not required as a negation. It applies only to the clearance field itself, so "Clearance: TS/SCI … Travel Required: None" stays required.
+  - **Public Trust:** "public trust" still counts by default, so every real phrasing stays required ("requires a Public Trust", "DHS Public Trust", "Public Trust or higher", a bare "Public Trust" bullet). Only mission phrasings are stripped as false friends:
+    - "restore, earn, build, rebuild … public trust";
+    - "public trust in, of, across …", except "in good standing";
+    - "public trust and safety, accountability …".
+  - **Re-run:** `ATTRS_RULES_VERSION` goes from 3 to 4, so the picker re-runs the free rules on older rows. Model answers with unchanged input are kept (BF-032).
+  - **History:** the first version of this fix required clearance context around "Public Trust". The PR #96 adversarial review showed it missed real requirements, so the default was flipped: a requirement unless the text is mission language.
+- **Regression Invariant:** a none answer in the clearance field, or mission text, never makes clearance required. Every common Public Trust requirement phrasing stays required, and a none answer for another field never cancels the clearance field.
+- **Guarding tests:** `backend/tests/unit/JobAttributesClearance.test.ts` "SA-13" covers the not-required cases plus 19 real-requirement controls. `ModelValidate.test.ts` checks the model contract, and the golden-set gate is unchanged (P/R ≥ 0.90). The golden set has no "public trust" text, so the unit table is the guard.
 - **Effect:** takes effect at the next scheduled enrichment, with no deploy needed. Rows are corrected gradually within each run's 15-minute budget.
 
 ---
