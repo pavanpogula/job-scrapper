@@ -9,6 +9,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **fix(api): "Company (A–Z)" sorts by company name, not slug (BF-036, search audit SA-20)**
+  - Root cause: `sortBy=company` ordered by `companySlug`. Greenhouse and Lever slugs start `gh--` / `lv--`, so those companies (84.8% of the 1-day US set) were filed under G and L.
+  - Changes: order by `company.name` (nameless last in both directions), then `companySlug`, then `id` (`backend/src/api/db/queries.ts`).
+  - Tests:
+    - Real-Postgres `Search.test.ts` "SA-20" asc/desc failed first; all 261 integration tests pass, including the paging walk.
+    - `ApiServer.test.ts` pins the `orderBy`; backend unit 1,351/1,351.
+  - Docs: `backend/docs/api.md` (`sortBy`), `docs/bug-fix-log.md` BF-036, `docs/testing.md` §6.
+  - Deploy: API change; it is live after **Deploy to Vercel**.
+
 - **fix(scraper): failed deactivation writes are reported, and a failed quarantine never hides jobs (BF-035, search audit SA-16, SA-17)**
   - Root cause: `deactivateStaleJobs` and the 3-strike quarantine both swallowed `updateMany` errors. Closed jobs stayed listed with nothing in the run report, and a quarantined company became `NOT_FOUND` with its jobs still active, so weekday runs never revisited it.
   - Changes:

@@ -382,6 +382,15 @@ The clause-by-clause test mapping and coverage numbers are in [`11-testing-guide
 - **Regression Invariant:** a deactivation write failure is never silent, and a company is never `NOT_FOUND` while its jobs are still active.
 - **Guarding tests:** `backend/tests/unit/DeactivationErrors.test.ts`. The SA-17 event test has a control showing the same run deactivates when the write succeeds; the SA-16 test runs a deferred quarantine, then a completed one.
 
+### BF-036: "Company (A–Z)" sorts by company name, not slug (search audit SA-20)
+- **Symptom:** sorting by company put Greenhouse companies under G and Lever companies under L, because their slugs start `gh--` and `lv--`. On live page 2 the order was "Generate" (Ashby), then "Lume Deodorant" (`gh--…`), then "3MG Roofing". Greenhouse and Lever are 84.8% of the 1-day US set.
+- **Root cause & fix:** `queryJobs` ordered by `companySlug` (`backend/src/api/db/queries.ts`). It now orders by `company.name`, with nameless companies last in both directions, then `companySlug` (keeps one company's jobs together), then `id` (stable paging, BF-020).
+- **Regression Invariant:** `sortBy=company` follows the company's display name, and paging never loses or repeats a job.
+- **Guarding tests:**
+  - `backend/tests/integration/Search.test.ts`, "SA-20" asc and desc on real Postgres. Both failed before the fix; the paging walk is unchanged.
+  - `backend/tests/unit/ApiServer.test.ts` pins the Prisma `orderBy`.
+- **Effect:** API change, so it is live only after the owner runs **Deploy to Vercel**.
+
 ---
 
 ## 📈 Improvement Log & Future Packaging Roadmap

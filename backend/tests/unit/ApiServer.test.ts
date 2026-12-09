@@ -259,7 +259,7 @@ describe('API Server Contract & Snapshot Tests', () => {
       );
     });
 
-    it('supports sortBy=company and appends id asc tie-breaker', async () => {
+    it('supports sortBy=company: orders by company name (nulls last), then slug, then id (SA-20)', async () => {
       mockJob.findMany.mockResolvedValueOnce([]);
       mockJob.count.mockResolvedValueOnce(0);
 
@@ -269,7 +269,7 @@ describe('API Server Contract & Snapshot Tests', () => {
 
       expect(mockJob.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          orderBy: [{ companySlug: 'asc' }, { id: 'asc' }],
+          orderBy: [{ company: { name: { sort: 'asc', nulls: 'last' } } }, { companySlug: 'asc' }, { id: 'asc' }],
         })
       );
     });
