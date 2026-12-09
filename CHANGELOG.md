@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **fix(api): the jobs cache key never throws on a lone surrogate (BF-042, hardening)**
+  - Root cause: `encodeURIComponent` in `canonicalJobsKey` throws on a lone UTF-16 surrogate in any value. HTTP cannot deliver one today; this guards in-process callers. Found by the BF-038 review.
+  - Changes: `encodeKeyValue` writes a lone surrogate as `%uXXXX`, which keeps keys distinct (BF-038); `isCacheableView` treats an undecodable value as not pre-rendered.
+  - Tests: `CacheKeyQueryParity.test.ts` "BF-042" (4 cases failed first; well-formed keys unchanged).
+  - Docs: `docs/bug-fix-log.md` BF-042, `docs/testing.md` §6.
+
 - **fix(ui): the companies pages handle a page past the end, and a quick pager click is not reset (BF-041)**
   - Root cause: `CompaniesPage` and the company job list (`DepartmentGroups`) showed an empty page when results shrank between loads, the same bug as BF-037 on the jobs page. The directory's search debounce also reset to page 1 once on load, bouncing a quick pager click.
   - Changes: move to the last page when a page has no rows but a non-zero total; the debounce resets the page only when the search text changes.

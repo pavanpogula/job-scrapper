@@ -161,13 +161,39 @@ export function parseJobsQuery(query: Record<string, unknown>): Record<string, s
 }
 
 /**
+ * @summary encodeURIComponent that never throws: a lone UTF-16 surrogate (which encodeURIComponent rejects) is written
+ *          as "%uXXXX", a form encodeURIComponent never produces, so distinct values keep distinct keys (BF-042, BF-038)
+ * @tags cache, canonicalizer, BF-042
+ */
+function encodeKeyValue(value: string): string {
+  try {
+    return encodeURIComponent(value);
+  } catch {
+    let out = '';
+    for (let i = 0; i < value.length; i++) {
+      const code = value.charCodeAt(i);
+      const next = value.charCodeAt(i + 1);
+      if (code >= 0xd800 && code <= 0xdbff && next >= 0xdc00 && next <= 0xdfff) {
+        out += encodeURIComponent(value.slice(i, i + 2));
+        i++;
+      } else if (code >= 0xd800 && code <= 0xdfff) {
+        out += `%u${code.toString(16).toUpperCase()}`;
+      } else {
+        out += encodeURIComponent(value[i]);
+      }
+    }
+    return out;
+  }
+}
+
+/**
  * Builds the canonical cache key for a jobs listing query.
  * @param query Raw query object
  */
 export function canonicalJobsKey(query: Record<string, unknown>): string {
   const normalized = parseJobsQuery(query);
   const keys = Object.keys(normalized).sort();
-  const pairs = keys.map((k) => `${k}=${encodeURIComponent(normalized[k])}`);
+  const pairs = keys.map((k) => `${k}=${encodeKeyValue(normalized[k])}`);
   return `jobs?${pairs.join('&')}`;
 }
 
@@ -184,7 +210,12 @@ export function isCacheableView(query: Record<string, any> | string): boolean {
     for (const part of qs.split('&')) {
       if (!part) continue;
       const [k, v] = part.split('=');
-      parsedQuery[decodeURIComponent(k)] = v ? decodeURIComponent(v) : '';
+      try {
+        parsedQuery[decodeURIComponent(k)] = v ? decodeURIComponent(v) : '';
+      } catch {
+        // A "%uXXXX" lone-surrogate value (encodeKeyValue) is never a pre-rendered view: serve it from the DB (BF-042)
+        return false;
+      }
     }
   } else {
     parsedQuery = query;
