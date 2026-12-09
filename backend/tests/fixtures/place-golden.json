@@ -2220,5 +2220,199 @@
     },
     "scope": "country",
     "note": "SF alias inside a separator list (FP3 review)"
+  },
+  {
+    "group": "sa05-us-forms",
+    "text": "Fremont, CA - US",
+    "expect": {
+      "country": "US",
+      "region": "CA",
+      "city": "Fremont"
+    },
+    "scope": "country",
+    "note": "SA-05: state code + '- US' was read as Canada"
+  },
+  {
+    "group": "sa05-us-forms",
+    "text": "Santa Ana, CA - USA",
+    "expect": {
+      "country": "US",
+      "region": "CA",
+      "city": "Santa Ana"
+    },
+    "scope": "country",
+    "note": "SA-05"
+  },
+  {
+    "group": "sa05-us-forms",
+    "text": "Wilmington, DE - US",
+    "expect": {
+      "country": "US",
+      "region": "DE",
+      "city": "Wilmington"
+    },
+    "scope": "country",
+    "note": "SA-05: DE was Germany"
+  },
+  {
+    "group": "sa05-us-forms",
+    "text": "Scottsdale, AZ - USA",
+    "expect": {
+      "country": "US",
+      "region": "AZ",
+      "city": "Scottsdale"
+    },
+    "scope": "country",
+    "note": "SA-05: AZ was Azerbaijan"
+  },
+  {
+    "group": "sa05-us-forms",
+    "text": "Arlington, VA - US",
+    "expect": {
+      "country": "US",
+      "region": "VA",
+      "city": "Arlington"
+    },
+    "scope": "country",
+    "note": "SA-05: VA was Vatican"
+  },
+  {
+    "group": "sa05-us-forms",
+    "text": "Atlanta, GA - US",
+    "expect": {
+      "country": "US",
+      "region": "GA",
+      "city": "Atlanta"
+    },
+    "scope": "country",
+    "note": "SA-05: GA was Gabon"
+  },
+  {
+    "group": "sa05-us-forms",
+    "text": "US/Canada",
+    "expect": {
+      "country": "US",
+      "region": null,
+      "city": null
+    },
+    "scope": "country",
+    "note": "SA-05: country list with the US is US (ADR-0024 US-first)"
+  },
+  {
+    "group": "sa05-us-forms",
+    "text": "US, Canada",
+    "expect": {
+      "country": "US",
+      "region": null,
+      "city": null
+    },
+    "scope": "country",
+    "note": "SA-05"
+  },
+  {
+    "group": "sa05-us-forms",
+    "text": "United States / Canada",
+    "expect": {
+      "country": "US",
+      "region": null,
+      "city": null
+    },
+    "scope": "country",
+    "note": "SA-05"
+  },
+  {
+    "group": "sa05-us-forms",
+    "text": "Remote - US/Canada",
+    "expect": {
+      "country": "US",
+      "region": null,
+      "city": null
+    },
+    "scope": "country",
+    "note": "SA-05"
+  },
+  {
+    "group": "sa05-us-forms",
+    "text": "US/UK",
+    "expect": {
+      "country": "US",
+      "region": null,
+      "city": null
+    },
+    "scope": "country",
+    "note": "SA-05: was GB"
+  },
+  {
+    "group": "sa05-us-forms",
+    "text": "SF or Remote (US/Canada)",
+    "expect": {
+      "country": "US"
+    },
+    "scope": "country",
+    "note": "SA-05: was CA"
+  },
+  {
+    "group": "sa05-not-us",
+    "text": "Vancouver, BC - CA",
+    "expect": {
+      "country": "CA",
+      "region": "BC",
+      "city": "Vancouver"
+    },
+    "scope": "country",
+    "notUs": true,
+    "note": "SA-05: was US/California (false US)"
+  },
+  {
+    "group": "sa05-not-us",
+    "text": "Toronto, ON - Canada",
+    "expect": {
+      "country": "CA",
+      "region": "ON",
+      "city": "Toronto"
+    },
+    "scope": "country",
+    "notUs": true,
+    "note": "SA-05: was unresolved"
+  },
+  {
+    "group": "sa05-not-us",
+    "text": "Canada (US time zones)",
+    "expect": {
+      "country": "CA"
+    },
+    "scope": "country",
+    "notUs": true,
+    "note": "SA-05: a working-hours note is not a location (was US)"
+  },
+  {
+    "group": "sa05-not-us",
+    "text": "Remote, Canada (US hours)",
+    "expect": {
+      "country": "CA"
+    },
+    "scope": "country",
+    "notUs": true,
+    "note": "SA-05 (was US)"
+  },
+  {
+    "group": "sa05-not-us",
+    "text": "Mexico (US hours)",
+    "expect": {
+      "country": "MX"
+    },
+    "scope": "country",
+    "notUs": true,
+    "note": "SA-05 (was US)"
+  },
+  {
+    "group": "sa05-not-us",
+    "text": "Remote - Brazil (US company)",
+    "expect": {
+      "country": "BR"
+    },
+    "scope": "country",
+    "notUs": true,
+    "note": "SA-05 (was US)"
   }
 ]
