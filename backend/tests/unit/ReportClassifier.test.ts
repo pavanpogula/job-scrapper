@@ -441,6 +441,42 @@ describe('ReportClassifier Unit Tests (P1-T10 / LOOP-05)', () => {
             expect(rules(res)).toContain('R-GATE-2');
         });
 
+        test('R-GATE-2 checks each scraped source on its own: a big drop in one source is not hidden by the others', () => {
+            const res = classifyReport(measured(['ashby', 'greenhouse'], { ashby: 4000, greenhouse: 30000 }), {
+                outputDir: tmpDir, runHistoryPath: historyWith(42000, { ashby: 12000, greenhouse: 30000 })
+            });
+            expect(rules(res)).toContain('R-GATE-2');
+            expect(res.issues.find((i) => i.rule === 'R-GATE-2')?.suggestedAction).toContain('ashby 12000 -> 4000');
+        });
+
+        test('R-GATE-2 ignores a source below 100 active jobs before the run, and a source enabled for the first time', () => {
+            const tiny = classifyReport(measured(['ashby', 'lever'], { ashby: 30000, lever: 10 }), {
+                outputDir: tmpDir, runHistoryPath: historyWith(30090, { ashby: 30000, lever: 90 })
+            });
+            expect(rules(tiny)).not.toContain('R-GATE-2');
+
+            const firstRun = classifyReport(measured(['ashby', 'lever'], { ashby: 30000, lever: 60000 }), {
+                outputDir: tmpDir, runHistoryPath: historyWith(30000, { ashby: 30000 })
+            });
+            expect(rules(firstRun)).not.toContain('R-GATE-2');
+        });
+
+        test('R-GATE-2 compares with the latest run that has per-source counts, so a fixture run in between hides nothing', () => {
+            const historyPath = path.join(tmpDir, 'run-history.json');
+            const entry = (runId: string, extra: Record<string, unknown>) => ({
+                runId, startedAt: '2026-10-24T04:00:00.000Z', durationSeconds: 60, outcome: 'success',
+                companiesWithJobs: 95, jobsCollected: 2000, fingerprints: [], ...extra
+            });
+            fs.writeFileSync(historyPath, JSON.stringify([
+                entry('real', { dbActiveJobs: 10000, activeBySource: { ashby: 10000 } }),
+                entry('fixture', {})
+            ]), 'utf8');
+
+            const res = classifyReport(measured(['ashby'], { ashby: 6000 }), { outputDir: tmpDir, runHistoryPath: historyPath });
+
+            expect(rules(res)).toContain('R-GATE-2');
+        });
+
         test('run history stores the per-source active counts for the next run', () => {
             const historyPath = historyWith(1000, { ashby: 1000 });
             classifyReport(measured(['ashby'], { ashby: 990 }), { outputDir: tmpDir, runHistoryPath: historyPath });
