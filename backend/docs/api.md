@@ -28,7 +28,7 @@ Returns a paginated list of active and listed jobs matching filter criteria. Inc
   - `clearance` (string, optional): `required` (`clearanceRequired = true`) or `exclude` (`clearanceRequired IS NOT TRUE`, keeping `false` and unprocessed `NULL` jobs). Invalid values are silently dropped. Single-filter `clearance=required|exclude` views are pre-rendered in Redis; combined filters take the DB path.
   - `salaryMin` (number, optional): Minimum required salary threshold.
   - `salaryInterval` (string, optional): Ignored unless `salaryMin` is present; e.g. `1 YEAR`, `1 MONTH`.
-  - `sortBy` (string, default: `publishedAt`): Sort field (`publishedAt`, `salary`, `company`).
+  - `sortBy` (string, default: `publishedAt`): Sort field (`publishedAt`, `salary`, `company`). `company` orders by company **name** (companies without a name last, in both directions), then slug, then id (BF-036).
   - `sortOrder` (string, default: `desc`): `asc` or `desc`.
 
 - **Response:**

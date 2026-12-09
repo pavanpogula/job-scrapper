@@ -279,6 +279,39 @@ describeIfDb('BF-020: job search against real PostgreSQL', () => {
     });
   });
 
+  describe('SA-20: sortBy=company orders by company name, not slug', () => {
+    /** Company names of the returned jobs, in result order */
+    async function companyOrder(sortOrder: 'asc' | 'desc'): Promise<Array<string | null>> {
+      const res = await queryJobs(prisma, { sortBy: 'company', sortOrder, pageSize: '100' });
+      const slugs = res.data.map((j) => j.companySlug);
+      const names = new Map(SEED_COMPANIES.map((c) => [c.slug, c.name]));
+      const renamed = await prisma.company.findMany({ select: { slug: true, name: true } });
+      for (const c of renamed) names.set(c.slug, c.name);
+      return slugs.map((slug) => names.get(slug) ?? null);
+    }
+
+    /** Collapses runs so ["A","A","B"] -> ["A","B"] */
+    function runs<T>(xs: T[]): T[] {
+      return xs.filter((x, i) => i === 0 || x !== xs[i - 1]);
+    }
+
+    it('asc: A-Z by name (a Greenhouse-style "gh--" slug files under its name), nameless companies last', async () => {
+      // Slug order would put gh-- style slugs (and "nameless") by their prefix; rename acme so slug and name disagree
+      await prisma.company.update({ where: { slug: 'acme' }, data: { name: 'Zulu Acme' } });
+      try {
+        const order = runs(await companyOrder('asc'));
+        expect(order).toEqual(['Globex Corporation', 'Initech', 'Senior Living Co', 'Transfer Labs', 'Zulu Acme', null]);
+      } finally {
+        await prisma.company.update({ where: { slug: 'acme' }, data: { name: 'Acme' } });
+      }
+    });
+
+    it('desc: Z-A by name, nameless companies still last', async () => {
+      const order = runs(await companyOrder('desc'));
+      expect(order).toEqual(['Transfer Labs', 'Senior Living Co', 'Initech', 'Globex Corporation', 'Acme', null]);
+    });
+  });
+
   describe('pagination never loses or repeats jobs', () => {
     const SORTS: Array<Pick<JobQueryParams, 'sortBy' | 'sortOrder'>> = [
       {},
@@ -286,6 +319,7 @@ describeIfDb('BF-020: job search against real PostgreSQL', () => {
       { sortBy: 'salary' },
       { sortBy: 'salary', sortOrder: 'asc' },
       { sortBy: 'company', sortOrder: 'asc' },
+      { sortBy: 'company', sortOrder: 'desc' },
     ];
 
     /** Walks every page and returns ids in page order, checking the page metadata on the way. */

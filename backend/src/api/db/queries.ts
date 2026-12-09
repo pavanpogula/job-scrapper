@@ -135,7 +135,9 @@ export async function queryJobs(
   let orderBy: Prisma.JobOrderByWithRelationInput[];
 
   if (params.sortBy === 'company') {
-    orderBy = [{ companySlug: sortDirection }, { id: 'asc' }];
+    // By company name, not slug: Greenhouse/Lever slugs start "gh--"/"lv--" and filed those companies under G and L
+    // (SA-20). Nameless companies go last either way; slug keeps one company's jobs together; id keeps paging stable.
+    orderBy = [{ company: { name: { sort: sortDirection, nulls: 'last' } } }, { companySlug: 'asc' }, { id: 'asc' }];
   } else if (params.sortBy === 'salary') {
     orderBy = [{ salaryMin: { sort: sortDirection, nulls: 'last' } }, { id: 'asc' }];
   } else {
