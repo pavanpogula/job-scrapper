@@ -173,3 +173,27 @@ describe('detectClearance', () => {
     expect(CLEARANCE_FALSE_FRIENDS.some((r) => r.test('range clearance'))).toBe(true);
   });
 });
+
+describe('SA-13: a form answer of none, or mission text about public trust, is not a clearance requirement', () => {
+  it.each<[string, boolean]>([
+    ['Security Clearance: None', false],
+    ['Security Clearance Required: N/A', false],
+    ['Clearance Required: No', false],
+    ['Clearance: Not Applicable', false],
+    ['Security clearance: none required', false],
+    ['Our mission is to restore public trust in elections.', false],
+    ['We build tools that help agencies earn public trust.', false],
+    ['We maintain public trust in our platform through transparency.', false],
+    // Real public-trust requirements stay required
+    ['Public Trust required', true],
+    ['Must be eligible for Public Trust or Secret eligibility', true],
+    ['Ability to obtain and maintain a Public Trust clearance', true],
+    ['This is a Public Trust position', true],
+    ['Candidates must hold an active Public Trust', true],
+    ['Must pass a Public Trust background investigation (MBI)', true],
+    // A none answer in one field does not cancel a real requirement elsewhere
+    ['Clearance: None. Active Secret clearance required for the second phase', true],
+  ])('%s -> required=%s', (text, required) => {
+    expect(detectClearance(text).required).toBe(required);
+  });
+});

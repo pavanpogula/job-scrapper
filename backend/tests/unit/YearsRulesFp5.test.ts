@@ -44,8 +44,8 @@ describe('FP5 years rules', () => {
     expect(years(`About us\nWe help executives.\n${heading}\n- 5+ years in data engineering`)).toBe(5);
   });
 
-  it('bumps only the rules version', () => {
-    expect(ATTRS_RULES_VERSION).toBe(3);
+  it('bumps only the rules version (FP5 made it 3; later rule fixes only raise it)', () => {
+    expect(ATTRS_RULES_VERSION).toBeGreaterThanOrEqual(3);
     expect(ATTRS_MODEL_VERSION).toBe(2);
   });
 });

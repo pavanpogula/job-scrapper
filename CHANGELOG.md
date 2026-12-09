@@ -9,6 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **fix(enrich): "Clearance: None" and mission-text "public trust" are not clearance requirements (BF-040, search audit SA-13)**
+  - Root cause: the clearance rules read a form answer ("Security Clearance: None", "Required: N/A") and mission text ("restore public trust in elections") as a high-confidence requirement, so `clearance=exclude` hid jobs that need no clearance.
+  - Changes:
+    - A form answer of none, N/A, no or not applicable is a negation.
+    - "Public Trust" counts only in a clearance context; bare "public trust" still selects lines for the model.
+    - `ATTRS_RULES_VERSION` goes from 3 to 4, which re-runs the free rules and keeps model answers.
+  - Tests: `JobAttributesClearance.test.ts` "SA-13" (8 cases failed first; 7 real-requirement controls); backend 1,378/1,378; golden P/R gate unchanged.
+  - Docs: `docs/bug-fix-log.md` BF-040, `docs/testing.md` §6 (BF-026 version note).
+  - Effect: next scheduled enrichment; no deploy needed.
+
 - **fix(api): a long emoji search no longer returns 500 (BF-039)**
   - Root cause: `tokenizeSearch` cut the text (100) and tokens (50) with `String.slice`, which could split an emoji into a lone surrogate. `encodeURIComponent` in `canonicalJobsKey` then threw, so `/v1/jobs` returned 500. Found by the adversarial review of #94.
   - Changes: `cutAt` in `backend/src/lib/search.ts` drops a trailing high surrogate after each cut. The `/v1/companies` search cut uses it too; it returned 500 on Postgres.

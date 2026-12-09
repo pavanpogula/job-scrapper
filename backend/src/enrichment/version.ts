@@ -8,7 +8,8 @@
  * Rules version stored in `attrsVersion`. Bump when the rules change: every job is re-processed by the
  * picker (attrsVersion < ATTRS_RULES_VERSION) and stored model answers are kept when their input is unchanged.
  */
-export const ATTRS_RULES_VERSION = 3;
+// 4: clearance form answers ("Clearance: None") and mission-text "public trust" are not requirements (SA-13, BF-040)
+export const ATTRS_RULES_VERSION = 4;
 
 /**
  * Model prompt/validator version stored in `attrsModelVersion`. Bump only when the prompt or validator

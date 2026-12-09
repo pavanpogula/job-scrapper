@@ -41,7 +41,9 @@ export const CLEARANCE_STRONG_PATTERNS: readonly RegExp[] = Object.freeze([
   /\b(security|government|federal|dod|doe|personnel|active|interim)\s+clearances?\b/i,
   /\btop[\s-]secret\b/i,
   /\bTS\s*\/\s*SCI\b|\bTS-SCI\b|\bTS\s+clearances?\b/,
-  /\bpublic\s+trust\b/i,
+  // "Public Trust" counts only in a clearance context; mission text ("restore public trust in elections") does not (SA-13)
+  /\bpublic\s+trust\b[^.\n]{0,25}\b(?:clearances?|positions?|investigations?|suitability|background|level|tier|determination|eligib\w*|required|requirements?|adjudicat\w*|designat\w*|MBI|BI)\b/i,
+  /\b(?:obtain|maintain|hold|holding|active|current|existing|eligib\w*|adjudicated|favorable|granted|possess|qualify for)\b[^.\n]{0,30}\bpublic\s+trust\b(?!\s+(?:in|of|and|with)\b)/i,
   /\bpolygraph\b|\b(ci|full[\s-]scope|lifestyle|counter-?intelligence)\s+poly\b/i,
   /\bsecret\b[^.\n]{0,40}\bclearances?\b|\bclearances?\b[^.\n]{0,40}\bsecret\b/i,
   /\beligib\w*\b[^.\n]{0,30}\b(?:Secret|TS|SCI)\b|\b(?:Secret|TS|SCI)\b[^.\n]{0,30}\beligib\w*\b/,
@@ -64,9 +66,9 @@ export const CLEARANCE_WEAK_PATTERNS: readonly RegExp[] = Object.freeze([
   /\bSCI\b/,
 ]);
 
-/** Negation cues within a sentence containing a clearance keyword. */
+/** Negation cues within a sentence containing a clearance keyword; a form answer "Clearance: None / N/A / No" counts too (SA-13). */
 export const CLEARANCE_NEGATION: RegExp =
-  /\b(no|not|without|doesn'?t|does not)\b[^.\n]{0,40}\b(required|require|need(ed)?|necessary)\b|beneficial but not required|not a requirement/i;
+  /\b(no|not|without|doesn'?t|does not)\b[^.\n]{0,40}\b(required|require|need(ed)?|necessary)\b|beneficial but not required|not a requirement|:\s*(?:none|n\s*\/\s*a|no|not\s+(?:applicable|required|needed|necessary))(?:\s+(?:required|needed))?\s*$/i;
 
 /** Preferred/optional cues within a sentence containing a clearance keyword. */
 export const CLEARANCE_PREFERRED: RegExp = /prefer|nice to have|a plus|bonus|desired/i;
@@ -169,11 +171,19 @@ export function detectClearance(text: string): ClearanceResult {
 }
 
 /**
- * @summary True when the text contains a clearance keyword after removing false friends
+ * Keywords that mark a line as clearance-related for the model (prompt line selection, evidence validation) but are
+ * not a rule verdict on their own: bare "public trust" is often mission text (SA-13), so the model decides.
+ */
+const CLEARANCE_MODEL_ONLY_KEYWORDS: RegExp = /\bpublic\s+trust\b/i;
+
+/**
+ * @summary True when the text contains a clearance keyword after removing false friends (rule patterns, plus the
+ *          model-only keywords such as bare "public trust")
  */
 export function containsClearanceKeyword(text: string): boolean {
   if (!text || text.trim().length === 0) {
     return false;
   }
-  return matchSentence(stripFalseFriends(text)) !== null;
+  const clean = stripFalseFriends(text);
+  return matchSentence(clean) !== null || CLEARANCE_MODEL_ONLY_KEYWORDS.test(clean);
 }

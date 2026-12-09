@@ -70,7 +70,7 @@ describe('experience buckets and enrichment version', () => {
     expect(ATTRS_VERSION).toBeGreaterThan(0);
   });
 
-  it('ATTRS_VERSION (rules) is 3 after FP5', () => {
-    expect(ATTRS_VERSION).toBe(3);
+  it('ATTRS_VERSION (rules) is 4 after SA-13 (BF-040); the model version is unchanged', () => {
+    expect(ATTRS_VERSION).toBe(4);
   });
 });
