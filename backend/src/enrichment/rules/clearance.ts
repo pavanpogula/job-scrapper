@@ -53,8 +53,9 @@ export const CLEARANCE_STRONG_PATTERNS: readonly RegExp[] = Object.freeze([
   /\beligib\w*\b[^.\n]{0,30}\b(?:Secret|TS|SCI)\b|\b(?:Secret|TS|SCI)\b[^.\n]{0,30}\beligib\w*\b/,
   /\b[QL][\s-]clearances?\b/,
   // "Must obtain Secret within 90 days", "hold an active TS/SCI": the level names a clearance (case-sensitive) (SA-13)
-  // TS only as TS/SCI ("maintain TS code" is TypeScript); never a product name ("Secret Manager", "Secret Server")
-  /\b(?:obtain|maintain|hold|holds|holding|possess|active|interim|current)\b[^.\n]{0,25}\b(?:DoD\s+|DOE\s+)?(?:Top\s+Secret|Secret|TS\s*\/\s*SCI)\b(?!\s+(?:Manager|Server|Store|Key|Keys|Vault|Santa|Service))/,
+  // Only with a clearance-style ending, so DevOps text ("maintain Kubernetes Secret objects", "hold Secret values")
+  // and TypeScript ("TS") never count (SA-13)
+  /\b(?:obtain|maintain|hold|possess)\b[^.\n]{0,25}\b(?:DoD\s+|DOE\s+)?(?:Top\s+Secret|Secret|TS\s*\/\s*SCI)\b(?=\s*$|\s+(?:within|upon|after|before|prior|or\s+higher|or\s+above|eligibility|level)\b)/,
   /\bobtain\b[^.\n]{0,40}\bclearances?\b|\beligib\w*\b[^.\n]{0,40}\bclearances?\b/i,
 ]);
 
@@ -78,15 +79,16 @@ export const CLEARANCE_NEGATION: RegExp =
   /\b(no|not|without|doesn'?t|does not)\b[^.\n]{0,40}\b(required|require|need(ed)?|necessary)\b|beneficial but not required|not a requirement/i;
 
 /**
- * A clearance field answered "None / N/A / No / Not applicable" ("Security Clearance: None", "Clearance Required: No").
- * Scoped to the clearance field (a later "Travel Required: None" never counts) and ignored when the same segment goes
- * on to state a requirement ("Clearance: None currently, must obtain Secret within 90 days") (SA-13).
+ * A clearance field whose whole answer is "None / N/A / No / Not applicable" ("Security Clearance: None",
+ * "Clearance Required: No"). The answer must end the field ("No less than Secret" is not an answer of no), and it only
+ * negates when nothing after it looks like a requirement (SA-13).
  */
 export const CLEARANCE_FORM_NONE: RegExp =
-  /\bclearances?\b[^:\n]{0,25}:\s*(?:none|n\s*\/\s*a|no|not\s+(?:applicable|required|needed|necessary))\b/i;
+  /\bclearances?\b[^:\n]{0,25}:\s*(?:none|n\s*\/\s*a|no|not\s+applicable)(?:\s+(?:required|needed))?\s*(?=$|[|,;()\-–—])/i;
 
-/** Requirement cues after a form "none" answer that mean the job still needs a clearance (SA-13). */
-const CLEARANCE_LATER_REQUIREMENT: RegExp = /\b(?:obtain|must|within|interim|eligib\w*|granted|upon\s+hire|required\s+to|will\s+need|need\s+to)\b/i;
+/** Anything after a none answer that may state a requirement: then the none answer is not trusted (SA-13). */
+const CLEARANCE_LATER_REQUIREMENT: RegExp =
+  /\b(?:requir\w*|prefer\w*|sponsor\w*|clearable|obtain|eligib\w*|must|interim|within|upon\s+hire|need\w*)\b/i;
 
 /** Preferred/optional cues within a sentence containing a clearance keyword. */
 export const CLEARANCE_PREFERRED: RegExp = /prefer|nice to have|a plus|bonus|desired/i;
@@ -147,7 +149,9 @@ function matchSentence(cleaned: string): { kind: 'strong' | 'weak'; index: numbe
 function isNegated(cleaned: string): boolean {
   if (CLEARANCE_NEGATION.test(cleaned)) return true;
   const none = CLEARANCE_FORM_NONE.exec(cleaned);
-  return none !== null && !CLEARANCE_LATER_REQUIREMENT.test(cleaned.slice(none.index + none[0].length));
+  if (none === null) return false;
+  const rest = cleaned.slice(none.index + none[0].length);
+  return matchSentence(rest) === null && !CLEARANCE_LATER_REQUIREMENT.test(rest);
 }
 
 /**

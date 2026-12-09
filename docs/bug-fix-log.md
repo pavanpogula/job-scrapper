@@ -437,16 +437,17 @@ The clause-by-clause test mapping and coverage numbers are in [`11-testing-guide
   - form answers such as "Security Clearance: None" and "Security Clearance Required: N/A";
   - mission text such as "restore public trust in elections" and "earn public trust".
 - **Root cause & fix (`backend/src/enrichment/rules/clearance.ts`). Every exclusion is narrow, because a missed requirement is worse than a false flag:**
-  - **Field answer of none:** `CLEARANCE_FORM_NONE` treats a clearance field answered none, N/A, no or not applicable as a negation, through `isNegated`.
-    - It applies only to the clearance field ("Clearance: TS/SCI … Travel Required: None" stays required).
-    - It is ignored when the same segment goes on to state a requirement, such as obtain, must, within, interim, eligible, granted or upon hire ("Clearance: None currently, must obtain Secret within 90 days").
+  - **Field answer of none:** `CLEARANCE_FORM_NONE` treats a clearance field whose **whole answer** is none, N/A, no or not applicable (optionally "required") as a negation, through `isNegated`.
+    - The answer must end the field, so "Clearance Level: No less than Secret" still counts.
+    - The negation applies only when nothing after it looks like a requirement: any clearance pattern, or require, prefer, sponsor, clearable, obtain, eligible, must, interim, within or need.
+    - Any doubt keeps the job flagged, as on `main`.
   - **Public Trust:** it still counts by default. Only mission phrasings are stripped as false friends:
     - base-form verbs (restore, build, earn, rebuild …) + "public trust", never before a requirement word (tier, level, risk, clearance, MBI, "(", of, in place, in progress …), and never the -ed forms ("Enhanced/Earned Public Trust" are requirement names);
     - "public trust in" + a mission object (government, elections, institutions, media …), never an agency;
     - "public trust and safety, accountability, transparency, confidence".
-  - **New strong pattern:** obtain, maintain, hold, possess, active, interim or current + Secret, Top Secret or TS/SCI (case-sensitive) counts even without the word "clearance". This fixes "Must obtain Secret within 90 days", which `main` also missed. Bare "TS" (TypeScript) and product names ("Secret Manager", "Secret Server") never count.
+  - **New strong pattern:** obtain, maintain, hold or possess + Secret, Top Secret or TS/SCI (case-sensitive) counts without the word "clearance", but only when followed by within, upon, after, before, or higher, eligibility or level, or the end of the line ("Must obtain Secret within 90 days"). DevOps text ("maintain Kubernetes Secret objects", "hold Secret values") and TypeScript "TS" never match.
   - **Re-run:** `ATTRS_RULES_VERSION` goes from 3 to 4, so the picker re-runs the free rules on older rows. Model answers with unchanged input are kept (BF-032).
-  - **History:** two adversarial reviews of PR #96 found real requirements missed by earlier drafts ("requires a Public Trust", "Public Trust of Moderate Risk", "Public Trust in DHS", "Enhanced Public Trust", a none answer followed by "must obtain Secret"). Each became a test.
+  - **History:** three adversarial reviews of PR #96 found real requirements missed, or DevOps text flagged, by earlier drafts ("requires a Public Trust", "Public Trust of Moderate Risk", "Public Trust in DHS", "Enhanced Public Trust", a none answer followed by "must obtain Secret"). Each became a test.
 - **Regression Invariant:** a none answer in the clearance field, or mission text, never makes clearance required. Every common Public Trust phrasing and every "none now, must obtain later" line stays required, and software text (TS, Secret Manager) never counts as a clearance.
 - **Guarding tests:** `backend/tests/unit/JobAttributesClearance.test.ts` "SA-13" covers the not-required cases plus 40+ real-requirement and software controls. `ModelValidate.test.ts` checks the model contract, and the golden-set gate is unchanged (P/R ≥ 0.90). The golden set has no "public trust" text, so the unit table is the guard.
 - **Effect:** takes effect at the next scheduled enrichment, with no deploy needed. Rows are corrected gradually within each run's 15-minute budget.
