@@ -11,12 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **fix(enrich): "Clearance: None" and mission-text "public trust" are not clearance requirements (BF-040, search audit SA-13)**
   - Root cause: the clearance rules read a form answer ("Security Clearance: None", "Required: N/A") and mission text ("restore public trust in elections") as a high-confidence requirement, so `clearance=exclude` hid jobs that need no clearance.
-  - Changes:
-    - A clearance field answered none, N/A, no or not applicable is a negation, for that field only.
-    - "Public trust" still counts by default; only mission phrasings ("restore/earn/build public trust", "public trust in/of …", "public trust and safety") are stripped.
+  - Changes (narrow by design: a missed requirement is worse than a false flag):
+    - A clearance field answered none, N/A or no is a negation, but only for that field and only when the line states no later requirement ("must obtain Secret within 90 days" stays required).
+    - "Public trust" counts by default; only mission phrasings are stripped. "Public Trust of Moderate Risk", "Public Trust in DHS" and "Enhanced Public Trust" stay required.
+    - New: obtain/hold/active + Secret/Top Secret/TS/SCI counts without the word "clearance" (never TypeScript "TS" or "Secret Manager").
     - `ATTRS_RULES_VERSION` goes from 3 to 4, which re-runs the free rules and keeps model answers.
-    - After the adversarial review, the first draft (which required clearance context) was replaced because it missed real Public Trust requirements.
-  - Tests: `JobAttributesClearance.test.ts` "SA-13" (not-required cases failed first; 19 real-requirement controls); backend 1,398/1,398; golden P/R gate unchanged.
+  - Tests: `JobAttributesClearance.test.ts` "SA-13" (not-required cases failed first; 40+ requirement and software controls from two adversarial reviews); backend 1,424/1,424; golden P/R gate unchanged.
   - Docs: `docs/bug-fix-log.md` BF-040, `docs/testing.md` §6 (BF-026 version note).
   - Effect: next scheduled enrichment; no deploy needed.
 

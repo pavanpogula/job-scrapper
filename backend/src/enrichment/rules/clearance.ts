@@ -32,10 +32,12 @@ export const CLEARANCE_FALSE_FRIENDS: readonly RegExp[] = Object.freeze([
   /\bchild\s+abuse(?:\s+(?:history|register|registry))?\s+clearances?\b/i,
   /\b(?:childcare|working\s+with\s+children|vulnerable\s+sector|police(?:\s+check)?)\s+clearances?\b/i,
   /\b(?:health|tb|tuberculosis|immunization|vaccination|drug(?:\s+(?:screen(?:ing)?|test(?:ing)?))?|pre-?employment|tax|ethics|ethical|visa|work|export|import|parking)\s+clearances?\b/i,
-  // Mission text, not a clearance (SA-13): "restore/earn/build public trust", "public trust in/of/with …"
-  /\b(?:restor(?:e|es|ed|ing)|rebuild(?:s|ing)?|build(?:s|ing)?|earn(?:s|ed|ing)?|win(?:s|ning)?|regain(?:s|ed|ing)?|strengthen(?:s|ed|ing)?|erod(?:e|es|ed|ing)|undermin(?:e|es|ed|ing)|foster(?:s|ed|ing)?|deserv(?:e|es|ed|ing)|protect(?:s|ed|ing)?|enhanc(?:e|es|ed|ing)|improv(?:e|es|ed|ing)|increas(?:e|es|ed|ing)|boost(?:s|ed|ing)?|deepen(?:s|ed|ing)?)\s+(?:the\s+)?public\s+trust\b/i,
-  /\bpublic\s+trust\s+(?:in(?!\s+good\s+standing)|of|across|among|between)\b/i,
-  /\bpublic\s+trust\s+and\s+(?:safety|accountability|transparency|confidence|integrity|engagement)\b/i,
+  // Mission text, not a clearance (SA-13). Kept deliberately narrow: a missed requirement is worse than a false flag.
+  // Base verb forms only ("Enhanced/Earned Public Trust" are requirement names), never before a requirement word.
+  /\b(?:restore|restores|restoring|rebuild|rebuilds|rebuilding|build|builds|building|earn|earns|earning|win|wins|winning|regain|regains|regaining|strengthen|strengthens|strengthening|erode|erodes|eroding|undermine|undermines|undermining|foster|fosters|fostering|deserve|deserves|deserving|boost|boosts|boosting|deepen|deepens|deepening)\s+(?:the\s+)?public\s+trust\b(?!\s*(?:\(|clearances?|tier|level|risk|positions?|investigations?|required|determination|eligib|MBI|BI\b|information|data|of\b|in\s+(?:place|progress)))/i,
+  // "public trust in <mission object>", never an agency ("Public Trust in DHS") or a status ("in place", "in progress")
+  /\bpublic\s+trust\s+in\s+(?:(?:the\s+|our\s+|their\s+)?(?:government|institutions?|elections?|democracy|science|media|news|journalism|courts?|justice|policing|police|public\s+health|healthcare|technology|AI|data|markets?|financial\s+system|system|process|platform|brands?|companies|business))\b/i,
+  /\bpublic\s+trust\s+and\s+(?:safety|accountability|transparency|confidence)\b/i,
   /\btrade secrets?\b/i,
   /\bsecret sauce\b/i,
 ]);
@@ -50,6 +52,9 @@ export const CLEARANCE_STRONG_PATTERNS: readonly RegExp[] = Object.freeze([
   /\bsecret\b[^.\n]{0,40}\bclearances?\b|\bclearances?\b[^.\n]{0,40}\bsecret\b/i,
   /\beligib\w*\b[^.\n]{0,30}\b(?:Secret|TS|SCI)\b|\b(?:Secret|TS|SCI)\b[^.\n]{0,30}\beligib\w*\b/,
   /\b[QL][\s-]clearances?\b/,
+  // "Must obtain Secret within 90 days", "hold an active TS/SCI": the level names a clearance (case-sensitive) (SA-13)
+  // TS only as TS/SCI ("maintain TS code" is TypeScript); never a product name ("Secret Manager", "Secret Server")
+  /\b(?:obtain|maintain|hold|holds|holding|possess|active|interim|current)\b[^.\n]{0,25}\b(?:DoD\s+|DOE\s+)?(?:Top\s+Secret|Secret|TS\s*\/\s*SCI)\b(?!\s+(?:Manager|Server|Store|Key|Keys|Vault|Santa|Service))/,
   /\bobtain\b[^.\n]{0,40}\bclearances?\b|\beligib\w*\b[^.\n]{0,40}\bclearances?\b/i,
 ]);
 
@@ -68,9 +73,20 @@ export const CLEARANCE_WEAK_PATTERNS: readonly RegExp[] = Object.freeze([
   /\bSCI\b/,
 ]);
 
-/** Negation cues within a sentence containing a clearance keyword; a clearance field answered "None / N/A / No / Not applicable" counts too (SA-13). */
+/** Negation cues within a sentence containing a clearance keyword. */
 export const CLEARANCE_NEGATION: RegExp =
-  /\b(no|not|without|doesn'?t|does not)\b[^.\n]{0,40}\b(required|require|need(ed)?|necessary)\b|beneficial but not required|not a requirement|\bclearances?\b[^:\n]{0,25}:\s*(?:none|n\s*\/\s*a|no|not\s+(?:applicable|required|needed|necessary))\b/i;
+  /\b(no|not|without|doesn'?t|does not)\b[^.\n]{0,40}\b(required|require|need(ed)?|necessary)\b|beneficial but not required|not a requirement/i;
+
+/**
+ * A clearance field answered "None / N/A / No / Not applicable" ("Security Clearance: None", "Clearance Required: No").
+ * Scoped to the clearance field (a later "Travel Required: None" never counts) and ignored when the same segment goes
+ * on to state a requirement ("Clearance: None currently, must obtain Secret within 90 days") (SA-13).
+ */
+export const CLEARANCE_FORM_NONE: RegExp =
+  /\bclearances?\b[^:\n]{0,25}:\s*(?:none|n\s*\/\s*a|no|not\s+(?:applicable|required|needed|necessary))\b/i;
+
+/** Requirement cues after a form "none" answer that mean the job still needs a clearance (SA-13). */
+const CLEARANCE_LATER_REQUIREMENT: RegExp = /\b(?:obtain|must|within|interim|eligib\w*|granted|upon\s+hire|required\s+to|will\s+need|need\s+to)\b/i;
 
 /** Preferred/optional cues within a sentence containing a clearance keyword. */
 export const CLEARANCE_PREFERRED: RegExp = /prefer|nice to have|a plus|bonus|desired/i;
@@ -125,6 +141,16 @@ function matchSentence(cleaned: string): { kind: 'strong' | 'weak'; index: numbe
 }
 
 /**
+ * @summary True when a clearance sentence negates the requirement: a negation phrase, or a clearance field answered
+ *          none that the rest of the segment does not overturn (SA-13)
+ */
+function isNegated(cleaned: string): boolean {
+  if (CLEARANCE_NEGATION.test(cleaned)) return true;
+  const none = CLEARANCE_FORM_NONE.exec(cleaned);
+  return none !== null && !CLEARANCE_LATER_REQUIREMENT.test(cleaned.slice(none.index + none[0].length));
+}
+
+/**
  * @summary Detects government security clearance requirements or eligibility from job title and/or description
  */
 export function detectClearance(text: string): ClearanceResult {
@@ -145,7 +171,7 @@ export function detectClearance(text: string): ClearanceResult {
     const match = matchSentence(cleaned);
     if (!match) continue;
 
-    if (CLEARANCE_NEGATION.test(cleaned)) {
+    if (isNegated(cleaned)) {
       hasNegated = true;
       continue;
     }
