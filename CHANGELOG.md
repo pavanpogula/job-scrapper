@@ -11,12 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **fix(enrich): "Clearance: None" and mission-text "public trust" are not clearance requirements (BF-040, search audit SA-13)**
   - Root cause: the clearance rules read a form answer ("Security Clearance: None", "Required: N/A") and mission text ("restore public trust in elections") as a high-confidence requirement, so `clearance=exclude` hid jobs that need no clearance.
-  - Changes (narrow by design: a missed requirement is worse than a false flag):
-    - A clearance field whose whole answer is none, N/A or no is a negation, but only when nothing after it looks like a requirement ("None to start, Secret required later" and "No less than Secret" stay required).
-    - "Public trust" counts by default; only mission phrasings are stripped. "Public Trust of Moderate Risk", "Public Trust in DHS" and "Enhanced Public Trust" stay required.
-    - New: obtain/maintain/hold/possess + Secret/Top Secret/TS/SCI + within/upon/after/or higher (or end of line) counts without the word "clearance". DevOps "Kubernetes Secret" and TypeScript "TS" never count.
+  - Changes (30 lines added to `clearance.ts`; the result can differ from before only on the intended cases):
+    - A line that is only "Clearance: None / N/A / No" is not-required, but only when nothing else in the posting mentions any clearance.
+    - Mission "public trust" is stripped only in narrow forms and never in a sentence that names a requirement.
     - `ATTRS_RULES_VERSION` goes from 3 to 4, which re-runs the free rules and keeps model answers.
-  - Tests: `JobAttributesClearance.test.ts` "SA-13" (not-required cases failed first; 60+ requirement and software controls from three adversarial reviews); backend 1,445/1,445; golden P/R gate unchanged.
+    - Four adversarial reviews rejected broader drafts that hid real requirements or flagged DevOps text.
+  - Tests: `JobAttributesClearance.test.ts` "SA-13" (cases from all four reviews; not-required cases failed first); golden P/R gate unchanged.
   - Docs: `docs/bug-fix-log.md` BF-040, `docs/testing.md` §6 (BF-026 version note).
   - Effect: next scheduled enrichment; no deploy needed.
 
