@@ -30,14 +30,18 @@ export const CompaniesPage: React.FC = () => {
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState<'jobs' | 'name'>('jobs');
 
-  // Debounce search input by 300ms
+  // Debounce search input by 300ms. Reset to page 1 only when the search text really changed: the timer also runs
+  // once on load, and resetting then bounced a quick pager click back to page 1 (BF-041)
   useEffect(() => {
     const timer = setTimeout(() => {
-      setDebouncedSearch(searchTerm.trim());
-      setPage(1);
+      const next = searchTerm.trim();
+      if (next !== debouncedSearch) {
+        setDebouncedSearch(next);
+        setPage(1);
+      }
     }, 300);
     return () => clearTimeout(timer);
-  }, [searchTerm]);
+  }, [searchTerm, debouncedSearch]);
 
   const { data, isLoading, isFetching, error, refetch } = useGetCompaniesQuery({
     search: debouncedSearch,
@@ -48,6 +52,13 @@ export const CompaniesPage: React.FC = () => {
 
   const total = data?.total ?? 0;
   const totalPages = data?.totalPages ?? 1;
+
+  // Companies can stop hiring between page loads: a page past the end comes back with no rows and the real total.
+  // Move to the last page instead of showing "No companies found" next to a count (BF-041, as BF-037 on jobs).
+  const pastEnd = Boolean(data) && !isFetching && data!.data.length === 0 && total > 0 && page > totalPages;
+  // Adjusting state while rendering (React's pattern for state derived from props/data): once page === totalPages,
+  // pastEnd is false, so this runs once
+  if (pastEnd) setPage(totalPages);
 
   const handleSortChange = (
     _: React.MouseEvent<HTMLElement>,
@@ -145,7 +156,7 @@ export const CompaniesPage: React.FC = () => {
         isFetching={isFetching}
         error={error}
         onRetry={refetch}
-        empty={data?.data.length === 0}
+        empty={data?.data.length === 0 && !pastEnd}
         emptyMessage={`No companies found matching "${debouncedSearch}".`}
       >
         {data && data.data.length > 0 && (

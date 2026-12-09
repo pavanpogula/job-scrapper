@@ -84,6 +84,12 @@ export const DepartmentGroups: React.FC<DepartmentGroupsProps> = ({
   const pageJobs = useMemo(() => data?.data || [], [data?.data]);
   const total = data?.meta.total ?? 0;
   const totalPages = data?.meta.totalPages ?? 1;
+
+  // Jobs can close between page loads: a page past the end has no rows and the real total; move to the last page
+  // (BF-041, as BF-037 on the jobs page)
+  const pastEnd = Boolean(data) && !isFetching && pageJobs.length === 0 && total > 0 && page > totalPages;
+  // Adjusting state while rendering: once page === totalPages, pastEnd is false, so this runs once
+  if (pastEnd) setPage(totalPages);
   const firstShown = total === 0 ? 0 : (page - 1) * PAGE_SIZE + 1;
   const lastShown = Math.min(page * PAGE_SIZE, total);
 

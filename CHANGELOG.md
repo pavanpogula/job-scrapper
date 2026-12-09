@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **fix(ui): the companies pages handle a page past the end, and a quick pager click is not reset (BF-041)**
+  - Root cause: `CompaniesPage` and the company job list (`DepartmentGroups`) showed an empty page when results shrank between loads, the same bug as BF-037 on the jobs page. The directory's search debounce also reset to page 1 once on load, bouncing a quick pager click.
+  - Changes: move to the last page when a page has no rows but a non-zero total; the debounce resets the page only when the search text changes.
+  - Tests: `frontend/src/test/companiesPastEnd.test.tsx` (past-end and debounce tests failed first; empty-search control) and `companyJobsTab.test.tsx` "BF-041" (company job list).
+  - Docs: `docs/bug-fix-log.md` BF-041, `docs/testing.md` §6.
+  - Deploy: UI change; it is live after **Deploy to Vercel**.
+
 - **fix(api): a long emoji search no longer returns 500 (BF-039)**
   - Root cause: `tokenizeSearch` cut the text (100) and tokens (50) with `String.slice`, which could split an emoji into a lone surrogate. `encodeURIComponent` in `canonicalJobsKey` then threw, so `/v1/jobs` returned 500. Found by the adversarial review of #94.
   - Changes: `cutAt` in `backend/src/lib/search.ts` drops a trailing high surrogate after each cut. The `/v1/companies` search cut uses it too; it returned 500 on Postgres.
