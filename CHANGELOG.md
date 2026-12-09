@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **fix(scraper): a place-parser fix no longer marks Greenhouse and Lever jobs as "updated" (BF-033, search audit SA-15)**
   - Root cause: `isPlaceOnlyChange` (BF-031) compares the structured place inputs, including `postalAddress`, before and after. For Greenhouse and Lever that postal is our own parser output, so any parser fix moved it and the change counted as a real edit (`lastUpdatedSource = 'detected'`). This already happened with FP3 (#83), and the SA-05 parser fix would stamp more rows.
   - Changes: `AtsSourceInfo.postalFromSource` (Ashby `true`, Greenhouse/Lever `false`); `isPlaceOnlyChange` leaves a parser-made postal out of the comparison. Greenhouse offices and Lever's explicit country still count.
-  - Tests: `PlaceOnlyFreshness.test.ts` (new SA-15 case: GH and Lever parser fix stay place-only; offices, explicit country and Ashby address changes do not), `AtsSource.test.ts` (registry shape).
+  - Tests: `PlaceOnlyFreshness.test.ts` (new SA-15 case: GH and Lever parser fix stay place-only; offices, explicit country, Ashby address changes and calls without a source do not), `AtsSource.test.ts` (registry shape).
   - Docs: `docs/bug-fix-log.md` BF-033, `docs/testing.md` §6, `docs/agents/context.md`.
 
 - **test(frontend): stop timing-sensitive UI tests from failing when the machine is busy**

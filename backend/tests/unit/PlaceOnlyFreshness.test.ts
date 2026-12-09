@@ -76,6 +76,8 @@ describe('isPlaceOnlyChange (BF-031)', () => {
     expect(isPlaceOnlyChange({ ...prevCa, metadata: lvMeta }, { contentHash, hashInput, postalAddress: nextUs, metadata: { country: 'CA' }, source: 'LEVER' })).toBe(false);
     // Ashby postal comes from Ashby itself: an address change there is an employer edit, never place-only
     expect(isPlaceOnlyChange({ ...prevCa, metadata: {} }, { contentHash, hashInput, postalAddress: nextUs, metadata: {}, source: 'ASHBY' })).toBe(false);
+    // No source given (older callers): postal still counts, the strict pre-SA-15 behaviour
+    expect(isPlaceOnlyChange({ ...prevCa, metadata: {} }, { contentHash, hashInput, postalAddress: nextUs, metadata: {} })).toBe(false);
   });
 
   it('placeInputsKey treats null, undefined and a Prisma DbNull-like object alike', () => {
