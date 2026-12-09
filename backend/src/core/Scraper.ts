@@ -674,6 +674,7 @@ export class AshbyScraper {
                 } else {
                     // Standard transaction upsert path
                     const toRawTouch: string[] = [];
+                    let reopenedByTouch = 0;
                     const toUpsert: { job: ProcessedJob; existing?: PrevJobState | null }[] = [];
 
                     for (const job of batch) {
@@ -687,6 +688,7 @@ export class AshbyScraper {
                         }
                         if (job.fetchMode === 'fallback' && existing && existing.metadata?._source === 'rest') {
                             toRawTouch.push(job.ashbyId);
+                            if (!existing.active) reopenedByTouch++;
                             continue;
                         }
                         toUpsert.push({ job: withStoredPublishedAt(job, existing), existing });
@@ -703,7 +705,9 @@ export class AshbyScraper {
                         );
                     }
                     if (tracker) {
-                        tracker.jobsUnchanged += toRawTouch.length;
+                        tracker.jobsUnchanged += toRawTouch.length - reopenedByTouch;
+                        tracker.jobsUpdated += reopenedByTouch;
+                        tracker.jobsReactivated += reopenedByTouch;
                         for (const { job, existing } of toUpsert) countWrite(tracker, existing, job);
                     }
                 }
@@ -728,7 +732,12 @@ export class AshbyScraper {
                                 await this.db.$executeRaw`UPDATE "Job" SET "active" = true, "lastSeenAt" = ${now} WHERE "ashbyId" = ${job.ashbyId}`.catch(() => {});
                             }
                             succeededJobs.push(job);
-                            if (tracker) tracker.jobsUnchanged++;
+                            if (tracker && existing.active) {
+                                tracker.jobsUnchanged++;
+                            } else if (tracker) {
+                                tracker.jobsUpdated++;
+                                tracker.jobsReactivated++;
+                            }
                             continue;
                         }
                         const fallbackJob = withStoredPublishedAt(job, existing);

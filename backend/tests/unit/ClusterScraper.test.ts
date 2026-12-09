@@ -424,25 +424,31 @@ describe('ClusterScraper Unit Tests', () => {
             return mockPrisma;
         }
 
-        test('the report carries the active job count measured after the workers finish', async () => {
+        test('the report carries the active job counts, total and per source, measured after the workers finish', async () => {
             const mockPrisma = oneCleanWorker();
-            mockPrisma.job.count.mockResolvedValueOnce(175000);
+            mockPrisma.job.groupBy.mockResolvedValueOnce([
+                { source: 'ASHBY', _count: { _all: 32000 } },
+                { source: 'GREENHOUSE', _count: { _all: 77000 } },
+                { source: 'LEVER', _count: { _all: 66000 } }
+            ]);
 
             const report = await runClusterScrape(['node', 'ClusterScraper.ts', '--workers=1', '--skip-publish']);
 
-            expect(mockPrisma.job.count).toHaveBeenCalledWith({ where: { active: true } });
+            expect(mockPrisma.job.groupBy).toHaveBeenCalledWith({ by: ['source'], where: { active: true }, _count: { _all: true } });
             expect(report?.summary.dbActiveJobsAfter).toBe(175000);
+            expect(report?.summary.dbActiveJobsBySource).toEqual({ ashby: 32000, greenhouse: 77000, lever: 66000 });
             expect(report?.summary.jobsCreated).toBe(2);
             expect(report?.summary.jobsDeactivated).toBe(1);
         });
 
         test('a failed count leaves the field unset and never changes the run outcome', async () => {
             const mockPrisma = oneCleanWorker();
-            mockPrisma.job.count.mockRejectedValueOnce(new Error("P1001: Can't reach database server"));
+            mockPrisma.job.groupBy.mockRejectedValueOnce(new Error("P1001: Can't reach database server"));
 
             const report = await runClusterScrape(['node', 'ClusterScraper.ts', '--workers=1', '--skip-publish']);
 
             expect(report?.summary.dbActiveJobsAfter).toBeUndefined();
+            expect(report?.summary.dbActiveJobsBySource).toBeUndefined();
             expect(report?.run.outcome).toBe('success');
             expect(report?.run.exitCode).toBe(0);
         });

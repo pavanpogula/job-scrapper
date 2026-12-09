@@ -40,8 +40,8 @@ export interface RunHistoryItem {
     companiesWithJobs: number;
     jobsCollected: number;
     dbActiveJobs?: number;
-    /** Sources scraped in the run (sorted bySource keys); R-GATE-2 compares only runs over the same sources (BF-043) */
-    sources?: string[];
+    /** Active jobs per source after the run; R-GATE-2 compares the sources the next run scraped (BF-043) */
+    activeBySource?: Record<string, number>;
     fingerprints: string[];
     resolvedFingerprints?: string[];
 }
@@ -450,14 +450,16 @@ export function classifyReport(
         });
     }
 
-    // A measured 0 is the worst drop, not "no data": only an unmeasured count skips the gate. A run over a different
-    // set of sources (the run after a source rollback, a manual one-source run) is not compared (BF-043)
-    const currentSources = Object.keys(report.summary.bySource ?? {}).sort();
-    const sameSources = !previousRun?.sources || previousRun.sources.join(',') === currentSources.join(',');
-    if (previousRun && previousRun.dbActiveJobs && typeof report.summary.dbActiveJobsAfter === 'number' && sameSources) {
-        const prevActive = previousRun.dbActiveJobs;
-        const currActive = report.summary.dbActiveJobsAfter;
-        if (currActive < prevActive * 0.8) {
+    // R-GATE-2 compares active jobs of the sources this run scraped, measured per source, so a source switched off and
+    // rolled back (deactivate_source) never alarms while a drop in a scraped source does. A measured 0 is the worst
+    // drop; an unmeasured count or a history entry without per-source counts (older runs, fixtures) skips (BF-043)
+    const prevBySource = previousRun?.activeBySource;
+    const currBySource = report.summary.dbActiveJobsBySource as Record<string, number> | undefined;
+    if (prevBySource && currBySource) {
+        const scraped = Object.keys(report.summary.bySource ?? {});
+        const prevActive = scraped.reduce((sum, src) => sum + (prevBySource[src] ?? 0), 0);
+        const currActive = scraped.reduce((sum, src) => sum + (currBySource[src] ?? 0), 0);
+        if (prevActive > 0 && currActive < prevActive * 0.8) {
             const fp = computeIssueFingerprint('early_warning', 'jobs_drop', undefined, 'Active jobs dropped by > 20%');
             classifiedIssues.push({
                 fingerprint: fp,
@@ -551,7 +553,7 @@ export function classifyReport(
         companiesWithJobs: report.summary.companiesWithJobs,
         jobsCollected: report.summary.jobsCollected,
         dbActiveJobs: report.summary.dbActiveJobsAfter,
-        sources: currentSources,
+        ...(report.summary.dbActiveJobsBySource ? { activeBySource: report.summary.dbActiveJobsBySource as Record<string, number> } : {}),
         fingerprints: currentFingerprints,
         resolvedFingerprints
     };

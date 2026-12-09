@@ -10,7 +10,7 @@ import * as path from 'path';
 import { PrismaClient, type Prisma } from '@prisma/client';
 import { ErrorReportDocument, ErrorTracker } from '../lib/ErrorTracker';
 import { publishCacheGeneration, recordScrapeFinished } from '../cache/Publisher';
-import { AtsSource, SUPPORTED_ATS_SOURCES, parseAtsSources } from '../lib/ats/source';
+import { AtsSource, SUPPORTED_ATS_SOURCES, parseAtsSources, toAtsSource } from '../lib/ats/source';
 import { parseLeverMaxBoards, selectCompanies } from './selectCompanies';
 
 const prisma = new PrismaClient();
@@ -318,13 +318,23 @@ export function runWorkerShard(
 }
 
 /**
- * @summary Counts active jobs in the database after the workers finish, for the report's "DB active jobs" row and the
- *          R-GATE-2 drop alarm; a failed count returns undefined and never changes the run outcome (BF-043)
+ * @summary Counts active jobs in the database per source after the workers finish (one read-only GROUP BY), for the
+ *          report's "DB active jobs" row and the R-GATE-2 drop alarm; a failed count returns undefined and never
+ *          changes the run outcome (BF-043)
  * @tags Telemetry, Report, BF-043
  */
-async function countActiveJobs(): Promise<number | undefined> {
+async function countActiveJobs(): Promise<{ total: number; bySource: Partial<Record<AtsSource, number>> } | undefined> {
     try {
-        return await prisma.job.count({ where: { active: true } });
+        const rows = await prisma.job.groupBy({ by: ['source'], where: { active: true }, _count: { _all: true } });
+        const bySource: Partial<Record<AtsSource, number>> = {};
+        let total = 0;
+        for (const row of rows) {
+            const n = row._count._all;
+            const src = toAtsSource(row.source);
+            bySource[src] = (bySource[src] ?? 0) + n;
+            total += n;
+        }
+        return { total, bySource };
     } catch (err: unknown) {
         console.warn(`⚠️  Could not count active jobs for the report: ${err instanceof Error ? err.message : String(err)}`);
         return undefined;
@@ -362,7 +372,9 @@ async function finalizeRun(params: {
         ...(r.stage ? { stage: r.stage } : {})
     }));
     params.decorate?.(mergedReport);
-    mergedReport.summary.dbActiveJobsAfter = await countActiveJobs();
+    const active = await countActiveJobs();
+    mergedReport.summary.dbActiveJobsAfter = active?.total;
+    mergedReport.summary.dbActiveJobsBySource = active?.bySource;
 
     if (hasFailures) {
         mergedReport.run.outcome = 'failed';
