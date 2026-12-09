@@ -36,9 +36,7 @@
     "jobsUnchanged": 33900,
     "jobsReactivated": 0,
     "jobsDeactivated": 0,
-    "dbErrors": 0,
-    "dbActiveJobsBefore": 34000,
-    "dbActiveJobsAfter": 34050
+    "dbErrors": 0
   },
   "categories": {
     "not_found": {

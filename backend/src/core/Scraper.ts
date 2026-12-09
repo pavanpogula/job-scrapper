@@ -204,6 +204,26 @@ export function needsExistingRowUpdate(
     return prev.contentHash !== next.contentHash || !prev.active || extractNormVersion(prev.metadata) !== extractNormVersion(next.metadata);
 }
 
+/**
+ * @summary Counts one written job on the tracker for the slow (per-row upsert) paths: no stored row = created, a
+ *          stored row that needed a rewrite = updated (reactivated when it was closed), anything else = unchanged (BF-043)
+ * @tags Telemetry, Report, BF-043
+ */
+function countWrite(
+    tracker: ErrorTracker,
+    prev: { contentHash: string; active: boolean; metadata?: unknown } | null | undefined,
+    next: { contentHash: string; metadata?: unknown }
+): void {
+    if (!prev) {
+        tracker.jobsCreated++;
+    } else if (needsExistingRowUpdate(prev, next)) {
+        tracker.jobsUpdated++;
+        if (!prev.active) tracker.jobsReactivated++;
+    } else {
+        tracker.jobsUnchanged++;
+    }
+}
+
 export interface ProcessedJob {
     ashbyId: string;
     externalId: string;
@@ -318,7 +338,8 @@ export class AshbyScraper {
     /**
      * @summary Runs deactivateStaleJobs and records a failed write as a db_error event without counting it in
      *          dbErrors, so the report shows it while the run's exit code, enrichment and publish are unchanged
-     *          (the next successful run closes the jobs) (BF-035, search audit SA-17)
+     *          (the next successful run closes the jobs) (BF-035, search audit SA-17). Closed jobs are counted in
+     *          jobsDeactivated (BF-043)
      */
     private async deactivateStaleJobsReported(
         companySlug: string,
@@ -327,7 +348,7 @@ export class AshbyScraper {
         source: AtsSource
     ): Promise<void> {
         try {
-            await this.deactivateStaleJobs(companySlug, activeIds);
+            tracker.jobsDeactivated += await this.deactivateStaleJobs(companySlug, activeIds);
         } catch (err: unknown) {
             tracker.recordEvent({
                 category: 'db_error',
@@ -478,7 +499,8 @@ export class AshbyScraper {
     }
 
     /**
-     * @summary Processes jobs in batches using database transactions with per-job fallback on error
+     * @summary Processes jobs in batches using database transactions with per-job fallback on error, counting created,
+     *          updated (reactivated), and unchanged jobs on the tracker once each batch's writes succeed (BF-043)
      */
     private async batchUpsertJobs(processedJobs: ProcessedJob[], tracker?: ErrorTracker) {
         if (processedJobs.length === 0) return;
@@ -594,9 +616,10 @@ export class AshbyScraper {
                         await this.db.$executeRaw`UPDATE "Job" SET "active" = true, "lastSeenAt" = ${now} WHERE "ashbyId" = ANY(${toRawTouch})`.catch(() => {});
                     }
 
+                    let createdCount = 0;
                     if (toCreate.length > 0) {
                         const now = new Date();
-                        await createManyFn({
+                        const createdRes = await createManyFn({
                             data: toCreate.map(job => {
                                 const resolved = resolveLastUpdated(null, job, now);
                                 return {
@@ -631,6 +654,7 @@ export class AshbyScraper {
                             }),
                             skipDuplicates: true
                         });
+                        createdCount = typeof createdRes?.count === 'number' ? createdRes.count : toCreate.length;
                     }
 
                     if (toUpdate.length > 0) {
@@ -638,9 +662,19 @@ export class AshbyScraper {
                             toUpdate.map(job => this.db.job.upsert(buildUpsertArgs(job, existingMap.get(job.ashbyId))))
                         );
                     }
+
+                    if (tracker) {
+                        // A raw touch over a closed row reopens it ("active" = true): count it as reactivated (BF-043)
+                        const reopenedByTouch = toRawTouch.filter(id => existingMap.get(id)?.active === false).length;
+                        tracker.jobsCreated += createdCount;
+                        tracker.jobsUpdated += toUpdate.length + reopenedByTouch;
+                        tracker.jobsReactivated += toUpdate.filter(j => existingMap.get(j.ashbyId)?.active === false).length + reopenedByTouch;
+                        tracker.jobsUnchanged += batch.length - toCreate.length - toUpdate.length - reopenedByTouch;
+                    }
                 } else {
                     // Standard transaction upsert path
                     const toRawTouch: string[] = [];
+                    let reopenedByTouch = 0;
                     const toUpsert: { job: ProcessedJob; existing?: PrevJobState | null }[] = [];
 
                     for (const job of batch) {
@@ -654,6 +688,7 @@ export class AshbyScraper {
                         }
                         if (job.fetchMode === 'fallback' && existing && existing.metadata?._source === 'rest') {
                             toRawTouch.push(job.ashbyId);
+                            if (!existing.active) reopenedByTouch++;
                             continue;
                         }
                         toUpsert.push({ job: withStoredPublishedAt(job, existing), existing });
@@ -668,6 +703,12 @@ export class AshbyScraper {
                         await this.db.$transaction(
                             toUpsert.map(({ job, existing }) => this.db.job.upsert(buildUpsertArgs(job, existing)))
                         );
+                    }
+                    if (tracker) {
+                        tracker.jobsUnchanged += toRawTouch.length - reopenedByTouch;
+                        tracker.jobsUpdated += reopenedByTouch;
+                        tracker.jobsReactivated += reopenedByTouch;
+                        for (const { job, existing } of toUpsert) countWrite(tracker, existing, job);
                     }
                 }
             } catch (batchErr: any) {
@@ -691,10 +732,18 @@ export class AshbyScraper {
                                 await this.db.$executeRaw`UPDATE "Job" SET "active" = true, "lastSeenAt" = ${now} WHERE "ashbyId" = ${job.ashbyId}`.catch(() => {});
                             }
                             succeededJobs.push(job);
+                            if (tracker && existing.active) {
+                                tracker.jobsUnchanged++;
+                            } else if (tracker) {
+                                tracker.jobsUpdated++;
+                                tracker.jobsReactivated++;
+                            }
                             continue;
                         }
-                        await this.db.job.upsert(buildUpsertArgs(withStoredPublishedAt(job, existing), existing));
+                        const fallbackJob = withStoredPublishedAt(job, existing);
+                        await this.db.job.upsert(buildUpsertArgs(fallbackJob, existing));
                         succeededJobs.push(job);
+                        if (tracker) countWrite(tracker, existing, fallbackJob);
                     } catch (jobErr: any) {
                         if (tracker) {
                             tracker.dbErrors++;
@@ -1073,10 +1122,11 @@ export class AshbyScraper {
                             let deactivateError: unknown = null;
                             if (typeof updateManyFn === 'function') {
                                 try {
-                                    await updateManyFn({
+                                    const closed = await updateManyFn({
                                         where: { companySlug: company.slug, active: true },
                                         data: { active: false }
                                     });
+                                    tracker.jobsDeactivated += closed?.count ?? 0;
                                 } catch (err: unknown) {
                                     deactivateFailed = true;
                                     deactivateError = err;

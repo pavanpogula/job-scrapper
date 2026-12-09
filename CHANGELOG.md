@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- **fix(report): the scrape summary shows real write counts, the active-job alarm works, and no error category is hidden (BF-043)**
+  - Root cause: the report's created / updated / deactivated and "DB active jobs" fields were never set, so every summary showed 0 and the R-GATE-2 "active jobs down > 20%" alarm could never fire (no Redis in prod, so the publish gate does not run either). The "Noise" line printed only `not_found` and `graphql_fallback`, hiding e.g. 104 Greenhouse API errors.
+  - Changes: `Scraper` counts created / updated / reactivated / unchanged / deactivated jobs after each successful write; the coordinator counts active jobs per source before and after the workers (60 s limit; a failed count is left unset); the classifier prints "—" when not measured plus the Δ vs the previous run, runs R-GATE-2 per scraped source (> 20% of its active jobs closed during this run, from >= 100; rollbacks, re-enables and fixture runs between runs never alarm), and lists every other event category under Noise (api_error split per source). The report fixtures drop their active-job counts. R-API-1 unchanged.
+  - Tests: `ScrapeWriteCounts.test.ts`, `ReportClassifier.test.ts` "BF-043", `ClusterScraper.test.ts` "BF-043" (all failed first); the Prisma test double's `$executeRaw` reopens a job only when the SQL sets `"active"`.
+  - Docs: `docs/bug-fix-log.md` BF-043, `docs/testing.md` §6.
 - **fix(api): the jobs cache key never throws on a lone surrogate (BF-042, hardening)**
   - Root cause: `encodeURIComponent` in `canonicalJobsKey` throws on a lone UTF-16 surrogate in any value. HTTP cannot deliver one today; this guards in-process callers. Found by the BF-038 review.
   - Changes: `encodeKeyValue` writes a lone surrogate as `%uXXXX`, which keeps keys distinct (BF-038); `isCacheableView` treats an undecodable value as not pre-rendered.

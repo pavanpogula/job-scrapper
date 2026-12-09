@@ -398,4 +398,69 @@ describe('ClusterScraper Unit Tests', () => {
             expect(report?.cache?.status).toBe('skipped_flag');
         });
     });
+
+    describe('BF-043: active jobs after the run', () => {
+        /** @summary Forks one worker that finishes cleanly with an empty report */
+        function oneCleanWorker() {
+            const child = new MockChildProcess();
+            (child.send as jest.Mock).mockImplementation(() => {
+                setImmediate(() => {
+                    child.emit('message', {
+                        type: 'worker_done',
+                        report: {
+                            schemaVersion: '2.0',
+                            run: { runId: 'w1', mode: 'cluster' },
+                            summary: { durationSeconds: 1, companiesAttempted: 1, companiesWithJobs: 1, companiesNotFound: 0, companiesFailed: 0, graphqlFallbacksUsed: 0, rateLimitsEncountered: 0, jobsCollected: 3, jobsSanitized: 0, jobsFilteredOut: 0, dbErrors: 0, jobsCreated: 2, jobsDeactivated: 1 },
+                            events: []
+                        }
+                    });
+                    child.emit('exit', 0, null);
+                });
+            });
+            (child_process.fork as jest.Mock).mockReturnValueOnce(child);
+            const { PrismaClient } = require('@prisma/client');
+            const mockPrisma = new PrismaClient();
+            mockPrisma.company.findMany.mockResolvedValueOnce([{ slug: 'c1' }]);
+            return mockPrisma;
+        }
+
+        test('the report carries the active job counts, total and per source, measured before and after the workers run', async () => {
+            const mockPrisma = oneCleanWorker();
+            mockPrisma.job.groupBy.mockResolvedValueOnce([
+                { source: 'ASHBY', _count: { _all: 31000 } },
+                { source: 'GREENHOUSE', _count: { _all: 77000 } },
+                { source: 'LEVER', _count: { _all: 66000 } }
+            ]);
+            mockPrisma.job.groupBy.mockResolvedValueOnce([
+                { source: 'ASHBY', _count: { _all: 32000 } },
+                { source: 'GREENHOUSE', _count: { _all: 77000 } },
+                { source: 'LEVER', _count: { _all: 66000 } }
+            ]);
+
+            const report = await runClusterScrape(['node', 'ClusterScraper.ts', '--workers=1', '--skip-publish']);
+
+            expect(mockPrisma.job.groupBy).toHaveBeenCalledWith({ by: ['source'], where: { active: true }, _count: { _all: true } });
+            expect(report?.summary.dbActiveJobsAfter).toBe(175000);
+            expect(mockPrisma.job.groupBy).toHaveBeenCalledTimes(2);
+            expect(report?.summary.dbActiveJobsBySource).toEqual({ ashby: 32000, greenhouse: 77000, lever: 66000 });
+            expect(report?.summary.dbActiveJobsBefore).toBe(174000);
+            expect(report?.summary.dbActiveJobsBySourceBefore).toEqual({ ashby: 31000, greenhouse: 77000, lever: 66000 });
+            expect(report?.summary.jobsCreated).toBe(2);
+            expect(report?.summary.jobsDeactivated).toBe(1);
+        });
+
+        test('a failed count leaves the field unset and never changes the run outcome', async () => {
+            const mockPrisma = oneCleanWorker();
+            mockPrisma.job.groupBy.mockRejectedValueOnce(new Error("P1001: Can't reach database server"));
+            mockPrisma.job.groupBy.mockRejectedValueOnce(new Error("P1001: Can't reach database server"));
+
+            const report = await runClusterScrape(['node', 'ClusterScraper.ts', '--workers=1', '--skip-publish']);
+
+            expect(report?.summary.dbActiveJobsAfter).toBeUndefined();
+            expect(report?.summary.dbActiveJobsBySource).toBeUndefined();
+            expect(report?.summary.dbActiveJobsBefore).toBeUndefined();
+            expect(report?.run.outcome).toBe('success');
+            expect(report?.run.exitCode).toBe(0);
+        });
+    });
 });

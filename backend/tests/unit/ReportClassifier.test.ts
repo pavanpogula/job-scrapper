@@ -353,4 +353,153 @@ describe('ReportClassifier Unit Tests (P1-T10 / LOOP-05)', () => {
         expect(leverRes.issues[0].relatedBF).toEqual(['BF-024']);
         expect(leverRes.issues[0].relatedBF).not.toContain('BF-001');
     });
+
+    describe('BF-043: the run summary shows real write counts, the active-job alarm works, and no error category is hidden', () => {
+        /** @summary Writes a one-entry run history whose previous run had the given active job total */
+        function historyWith(dbActiveJobs: number): string {
+            const historyPath = path.join(tmpDir, 'run-history.json');
+            fs.writeFileSync(historyPath, JSON.stringify([{
+                runId: 'prev', startedAt: '2026-10-24T04:00:00.000Z', durationSeconds: 60, outcome: 'success',
+                companiesWithJobs: 95, jobsCollected: 2000, dbActiveJobs, fingerprints: []
+            }]), 'utf8');
+            return historyPath;
+        }
+
+        /** @summary A report that scraped the given sources and measured active jobs per source before and after the run */
+        function measured(scraped: string[], after: Record<string, number>, before?: Record<string, number>): ErrorReportDocument {
+            const report = createBaseReport();
+            const sum = (m: Record<string, number>) => Object.values(m).reduce((a, b) => a + b, 0);
+            report.summary.bySource = Object.fromEntries(scraped.map((src) => [src, { companiesAttempted: 10, companiesWithJobs: 10, jobsCollected: 100, notFound: 0, apiErrors: 0 }]));
+            report.summary.dbActiveJobsBySource = after;
+            report.summary.dbActiveJobsAfter = sum(after);
+            if (before) {
+                report.summary.dbActiveJobsBySourceBefore = before;
+                report.summary.dbActiveJobsBefore = sum(before);
+            }
+            return report;
+        }
+
+        const rules = (res: ReturnType<typeof classifyReport>) => res.issues.map((i) => i.rule);
+
+        test('created / updated / deactivated and DB active jobs show the measured numbers and the change', () => {
+            const report = createBaseReport();
+            Object.assign(report.summary, { jobsCreated: 12, jobsUpdated: 30, jobsDeactivated: 5, dbActiveJobsAfter: 990 });
+
+            const res = classifyReport(report, { outputDir: tmpDir, runHistoryPath: historyWith(1000) });
+
+            expect(res.markdownSummary).toContain('| Created / updated / deactivated | 12 / 30 / 5 |');
+            expect(res.markdownSummary).toContain('| DB active jobs | 990 | 1000 | -10 |');
+        });
+
+        test('counts that were not measured show "—", never jobs collected or 0', () => {
+            const res = classifyReport(createBaseReport(), { outputDir: tmpDir });
+
+            expect(res.markdownSummary).toContain('| Created / updated / deactivated | — |');
+            expect(res.markdownSummary).toContain('| DB active jobs | — |');
+            expect(res.markdownSummary).not.toContain('| DB active jobs | 2000');
+        });
+
+        test('R-GATE-2 fires when this run closed more than 20% of a scraped source\'s active jobs, including all of them', () => {
+            for (const after of [{ ashby: 300, greenhouse: 500 }, { ashby: 0, greenhouse: 500 }, {}] as Record<string, number>[]) {
+                const res = classifyReport(measured(['ashby', 'greenhouse'], after, { ashby: 500, greenhouse: 500 }), { outputDir: tmpDir });
+                expect(rules(res)).toContain('R-GATE-2');
+            }
+        });
+
+        test('R-GATE-2 checks each scraped source on its own: a big drop in one source is not hidden by the others', () => {
+            const res = classifyReport(measured(['ashby', 'greenhouse'], { ashby: 4000, greenhouse: 30000 }, { ashby: 12000, greenhouse: 30000 }), { outputDir: tmpDir });
+            expect(rules(res)).toContain('R-GATE-2');
+            expect(res.issues.find((i) => i.rule === 'R-GATE-2')?.suggestedAction).toContain('ashby 12000 -> 4000');
+        });
+
+        test('R-GATE-2 stays quiet for a small drop, a source under 100 active jobs, a source this run did not scrape, a growing source, or an unmeasured count', () => {
+            const unmeasuredAfter = measured(['ashby'], {}, { ashby: 500 });
+            unmeasuredAfter.summary.dbActiveJobsBySource = undefined;
+            const quiet = [
+                measured(['ashby'], { ashby: 450 }, { ashby: 500 }),
+                measured(['lever'], { lever: 10 }, { lever: 90 }),
+                // Lever not scraped (switched off, rolled back): its drop is not this run's doing
+                measured(['ashby'], { ashby: 500 }, { ashby: 500, lever: 80000 }),
+                // a source re-enabled after a rollback grows during the run
+                measured(['ashby', 'lever'], { ashby: 500, lever: 20000 }, { ashby: 500 }),
+                measured(['ashby'], { ashby: 0 }),
+                unmeasuredAfter
+            ];
+            for (const report of quiet) {
+                expect(rules(classifyReport(report, { outputDir: tmpDir }))).not.toContain('R-GATE-2');
+            }
+        });
+
+        test('R-GATE-2 does not depend on run history: a rollback or fixture run between runs never alarms', () => {
+            const res = classifyReport(measured(['ashby', 'lever'], { ashby: 30000, lever: 5000 }, { ashby: 30000, lever: 5000 }), {
+                outputDir: tmpDir, runHistoryPath: historyWith(180000)
+            });
+            expect(rules(res)).not.toContain('R-GATE-2');
+        });
+
+        test('run history stores the active job total for the next summary', () => {
+            const historyPath = historyWith(1000);
+            classifyReport(measured(['ashby'], { ashby: 990 }, { ashby: 1000 }), { outputDir: tmpDir, runHistoryPath: historyPath });
+            const saved = JSON.parse(fs.readFileSync(historyPath, 'utf8'));
+            expect(saved[saved.length - 1].dbActiveJobs).toBe(990);
+        });
+
+        test('noise lists api errors with the per-source split instead of hiding them', () => {
+            const report = createBaseReport();
+            report.categories = { api_error: { count: 104 }, rate_limited: { count: 3 } };
+            report.summary.bySource = {
+                greenhouse: { companiesAttempted: 80, companiesWithJobs: 70, jobsCollected: 1500, notFound: 2, apiErrors: 104 },
+                ashby: { companiesAttempted: 20, companiesWithJobs: 20, jobsCollected: 500, notFound: 0, apiErrors: 0 }
+            };
+
+            const res = classifyReport(report, { outputDir: tmpDir });
+
+            expect(res.markdownSummary).toContain('not_found 5 · graphql_fallback 2 · api_error 104 (greenhouse 104) · rate_limited 3\n');
+        });
+
+        test('a previous run that never measured active jobs (history written before BF-043 stores 0) shows "—", not +N', () => {
+            const report = createBaseReport();
+            report.summary.dbActiveJobsAfter = 180000;
+
+            const res = classifyReport(report, { outputDir: tmpDir, runHistoryPath: historyWith(0) });
+
+            expect(res.markdownSummary).toContain('| DB active jobs | 180000 | — | — |');
+        });
+
+        test('an infra alert lists no actionable issues, so its db_error stays visible under noise', () => {
+            const report = createBaseReport();
+            report.categories = { db_error: { count: 1 } };
+            report.events.push({
+                id: 'ev-infra', timestamp: new Date().toISOString(), category: 'db_error', companySlug: 'system',
+                message: "PrismaClientInitializationError: P1001: Can't reach database server", actionTaken: 'batch_flush_failed'
+            });
+
+            const res = classifyReport(report, { outputDir: tmpDir });
+
+            expect(res.infraAlert).toBe(true);
+            expect(res.markdownSummary).toContain('not_found 5 · graphql_fallback 2 · db_error 1\n');
+        });
+
+        test('the fixture reports carry no active-job counts, so a fixture run never trips R-GATE-2', () => {
+            for (const name of ['clean-run.json', 'actionable.json']) {
+                const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, '../fixtures/reports', name), 'utf8'));
+                expect(fixture.summary.dbActiveJobsAfter).toBeUndefined();
+                expect(fixture.summary.dbActiveJobsBefore).toBeUndefined();
+                expect(fixture.summary.dbActiveJobsBySourceBefore).toBeUndefined();
+            }
+        });
+
+        test('a category already listed as actionable is not repeated under noise', () => {
+            const report = createBaseReport();
+            report.categories = { company_error: { count: 1 } };
+            report.events.push({
+                id: 'ev-co', timestamp: new Date().toISOString(), category: 'company_error',
+                companySlug: 'acme', message: 'Unexpected response shape', actionTaken: 'skipped'
+            });
+
+            const res = classifyReport(report, { outputDir: tmpDir });
+
+            expect(res.markdownSummary).toContain('not_found 5 · graphql_fallback 2\n');
+        });
+    });
 });

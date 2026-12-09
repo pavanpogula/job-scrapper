@@ -1501,6 +1501,12 @@
                         
                     </div>
                 </li><li>
+                    <div class="tree-item file" onclick="showFile('tests_unit_ScrapeWriteCounts_test_ts')">
+                        <span class="material-icons-round">description</span>
+                        <span>ScrapeWriteCounts.test.ts</span>
+                        
+                    </div>
+                </li><li>
                     <div class="tree-item file" onclick="showFile('tests_unit_SearchTokenize_test_ts')">
                         <span class="material-icons-round">description</span>
                         <span>SearchTokenize.test.ts</span>
@@ -2477,7 +2483,7 @@
       },
       {
         "label": "Functions",
-        "value": "12"
+        "value": "13"
       }
     ],
     "functions": [
@@ -2500,6 +2506,10 @@
       {
         "name": "runWorkerShard()",
         "desc": "Spawns a single OS worker process with watchdog timeout and resolves with WorkerResult"
+      },
+      {
+        "name": "countActiveJobs()",
+        "desc": "Counts active jobs in the database per source (one read-only GROUP BY), before the workers start and after"
       },
       {
         "name": "finalizeRun()",
@@ -2588,7 +2598,7 @@
       },
       {
         "label": "Functions",
-        "value": "16"
+        "value": "17"
       }
     ],
     "functions": [
@@ -2617,6 +2627,10 @@
         "desc": "Decides whether an existing row must be rewritten: hash changed, reactivated, or stored on an older normalizer version (B7 catch-up, BF-031)"
       },
       {
+        "name": "countWrite()",
+        "desc": "Counts one written job on the tracker for the slow (per-row upsert) paths: no stored row = created, a"
+      },
+      {
         "name": "getLimiter()",
         "desc": "Gets or creates an adaptive concurrency limiter for a specific ATS source"
       },
@@ -2642,7 +2656,7 @@
       },
       {
         "name": "batchUpsertJobs()",
-        "desc": "Processes jobs in batches using database transactions with per-job fallback on error"
+        "desc": "Processes jobs in batches using database transactions with per-job fallback on error, counting created,"
       },
       {
         "name": "processCompanyJobs()",
@@ -4678,7 +4692,7 @@
       },
       {
         "label": "Functions",
-        "value": "4"
+        "value": "7"
       }
     ],
     "functions": [
@@ -4689,6 +4703,18 @@
       {
         "name": "computeIssueFingerprint()",
         "desc": "Computes deterministic SHA-1 fingerprint for an issue based on category, subkind, field, and normalized message"
+      },
+      {
+        "name": "formatWriteCounts()",
+        "desc": "\"created / updated / deactivated\" cell; \"—\" when the run did not measure them (BF-043)"
+      },
+      {
+        "name": "formatActiveJobs()",
+        "desc": "\"DB active jobs | previous | Δ\" cells; \"—\" for anything not measured, never jobs collected (BF-043)"
+      },
+      {
+        "name": "formatOtherNoise()",
+        "desc": "Noise suffix: every recorded event category not already shown (not_found, graphql_fallback) and not listed"
       },
       {
         "name": "resolveRelatedBF()",
@@ -7138,10 +7164,15 @@
       },
       {
         "label": "Functions",
-        "value": "0"
+        "value": "1"
       }
     ],
-    "functions": []
+    "functions": [
+      {
+        "name": "oneCleanWorker()",
+        "desc": "Forks one worker that finishes cleanly with an empty report"
+      }
+    ]
   },
   "tests_unit_CompanyHealth_test_ts": {
     "name": "CompanyHealth.test.ts",
@@ -8478,10 +8509,19 @@
       },
       {
         "label": "Functions",
-        "value": "0"
+        "value": "2"
       }
     ],
-    "functions": []
+    "functions": [
+      {
+        "name": "historyWith()",
+        "desc": "Writes a one-entry run history whose previous run had the given active job total"
+      },
+      {
+        "name": "measured()",
+        "desc": "A report that scraped the given sources and measured active jobs per source before and after the run"
+      }
+    ]
   },
   "tests_unit_Sanitizer_test_ts": {
     "name": "Sanitizer.test.ts",
@@ -8508,6 +8548,48 @@
       }
     ],
     "functions": []
+  },
+  "tests_unit_ScrapeWriteCounts_test_ts": {
+    "name": "ScrapeWriteCounts.test.ts",
+    "path": "tests/unit/ScrapeWriteCounts.test.ts",
+    "icon": "📝",
+    "iconClass": "blue",
+    "summary": "Runs the real AshbyScraper.runAll with the real Greenhouse client (axios mocked) on the stateful Prisma",
+    "tags": [
+      "Unit Test",
+      "Scraper",
+      "Telemetry",
+      "Report",
+      "BF-043"
+    ],
+    "info": [
+      {
+        "label": "Type",
+        "value": "TypeScript"
+      },
+      {
+        "label": "Functions",
+        "value": "4"
+      }
+    ],
+    "functions": [
+      {
+        "name": "posting()",
+        "desc": "One Greenhouse board posting with the given id"
+      },
+      {
+        "name": "board()",
+        "desc": "A Greenhouse board response listing the given posting ids"
+      },
+      {
+        "name": "jobRow()",
+        "desc": "A stored Greenhouse job row for the stateful Prisma double"
+      },
+      {
+        "name": "scraperFor()",
+        "desc": "Scraper over the stateful double with only the Greenhouse client"
+      }
+    ]
   },
   "tests_unit_ScraperCSV_test_ts": {
     "name": "ScraperCSV.test.ts",
