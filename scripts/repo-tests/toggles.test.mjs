@@ -204,7 +204,7 @@ test('scrape-daily.yml wires LEVER_ENABLED and STAGED_SCRAPE with a timeout belo
   assert.equal(minGapMinutes, 120, 'scheduled runs must stay 2 hours apart (or update the timeout rule and docs)');
   const timeout = Number(scrapeJob['timeout-minutes']);
   assert.equal(timeout, 150, 'scrape job timeout must be 150 minutes (hand-dispatched backfills run up to 130)');
-  const SCHEDULED_WORST_CASE_MIN = 115; // setup 5 + companies 8 + Ashby 15 + Greenhouse 15 + Lever 50 + classify 2 + enrich 17 + job export 3 (ADR-0025)
+  const SCHEDULED_WORST_CASE_MIN = 115; // setup 5 + companies 8 + Ashby 15 + Greenhouse 15 + Lever 50 + classify 2 + enrich 17 + job export and upload 3 (ADR-0025)
   assert.ok(SCHEDULED_WORST_CASE_MIN <= minGapMinutes - 5, `a scheduled run (worst ${SCHEDULED_WORST_CASE_MIN} min) must end before the next one (gap ${minGapMinutes})`);
   assert.equal(cron, '0 1,3,15,17,19,21,23 * * *', 'scheduled runs: every 2 hours, 7 AM to 7 PM PST');
   const scheduledScrapeStep = scrapeJob.steps.find((s) => s.id === 'scrape');
@@ -568,6 +568,14 @@ test('scrape-daily.yml exports jobs behind EXPORT_ENABLED and uploads a short-li
 
   assert.equal(String(uploadStep.if), "steps.export.outcome == 'success'", 'Upload must run only when the export succeeded');
   assert.equal(uploadStep['continue-on-error'], true, 'Upload must be continue-on-error: true (an artifact hiccup must not fail the scrape)');
+  assert.ok(Number(uploadStep['timeout-minutes']) > 0, 'Upload needs timeout-minutes so a hung upload cannot eat the scheduled budget');
+  assert.ok(Number(exportStep['timeout-minutes']) + Number(uploadStep['timeout-minutes']) <= 3, 'Export + upload timeouts must total at most 3 min (counted in SCHEDULED_WORST_CASE_MIN)');
+  assert.equal(String(exportStep['working-directory']), '.', 'Export must run from the repo root (working-directory: .), not the job default backend/');
+  const failStep = steps.find((/** @type {any} */ s) => s.name === 'Report job export failure');
+  assert.ok(failStep, 'Report job export failure step must exist');
+  assert.equal(String(failStep.if), "steps.export.outcome == 'failure'", 'Failure report must run only when the export failed');
+  assert.ok(String(failStep.run).includes('GITHUB_STEP_SUMMARY'), 'Failure report must write to the step summary');
+  assert.equal(steps.indexOf(failStep), steps.indexOf(uploadStep) + 1, 'Failure report must follow the upload step');
   assert.ok(exportRun.includes('2160'), 'Export must reject EXPORT_WITHIN outside 1h..90d (2160 h), like parse_within, and fall back to 1d');
   assert.ok(String(uploadStep.uses).startsWith('actions/upload-artifact@'), 'Upload must use actions/upload-artifact');
   assert.equal(uploadStep.with?.name, 'job-export', 'Artifact name must be job-export');

@@ -26,7 +26,7 @@ Every export so far was run by hand. Meanwhile the same enrichment already runs 
 Option 5:
 - `scrape-daily.yml` gains **Export jobs for the job search**, right after `Enrich US eligibility`, followed by **Upload job export artifact**.
 - The export is gated by repo variable `EXPORT_ENABLED == 'true'` (default off). It skips on the same dispatch modes as enrichment (backfills, location audit, fixture, rollback, publish-only) and when the scrape exit code is `1`.
-- The export and the upload are both `continue-on-error: true`; the export has `timeout-minutes: 3`, so it never fails the scrape and fits the scheduled worst case: 115 min, which is the 2-hour cadence minus 5 (repo test).
+- The export and the upload are both `continue-on-error: true`; the export and upload have `timeout-minutes` 2 and 1, so it never fails the scrape and fits the scheduled worst case: 115 min, which is the 2-hour cadence minus 5 (repo test).
 - It runs `scripts/job-export/export_jobs.py --within ${EXPORT_WITHIN:-1d} --sources ashby,greenhouse,lever` inside `BEGIN READ ONLY`, and **never with `--hide-applied`**: the applied-jobs tracker is private and stays on the owner's Mac.
 - The artifact is named `job-export` and holds `jobs-latest.json` and `jobs-latest.csv`, with 3-day retention.
 - On the Mac, a pull script downloads the newest `job-export` artifact with `gh`, hides already-applied jobs with whole-token key matching, and writes the same `out/jobs-latest.*` files that the shortlist step already reads. The batch skill runs it first.

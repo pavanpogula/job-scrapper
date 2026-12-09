@@ -14,14 +14,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Changes:
     - `scrape-daily.yml`: new step "Export jobs for the job search" right after "Enrich US eligibility".
       - Gated by repo variable `EXPORT_ENABLED`, default off; window `EXPORT_WITHIN`, default `1d`.
-      - Same skip gates as enrichment; `continue-on-error`; 3-minute limit.
+      - Same skip gates as enrichment; `continue-on-error`; 2-minute limit (upload 1 minute; a failed export writes a step-summary warning).
       - Runs `scripts/job-export/export_jobs.py --sources ashby,greenhouse,lever` in a `BEGIN READ ONLY` transaction, never with `--hide-applied`; no secret in the step env.
     - `scrape-daily.yml`: new step "Upload job export artifact", only on export success: artifact `job-export`, `jobs-latest.json` / `.csv`, 3-day retention.
     - The scrape checkout adds `scripts/job-export`.
     - `scripts/job-export/` is a copy of the owner's `Job-Search` export script and its 32 Python tests (both copies now match tracker ids as whole tokens, SA-24; the "limit reached" warning counts hidden rows, SA-23; the summary's newest/oldest use the window date).
     - The upload step is `continue-on-error` too; `EXPORT_WITHIN` outside 1h–90d falls back to `1d`; local export output (`scripts/job-export/out/`) is git-ignored; Repo CI puts PostgreSQL's `initdb` on PATH and fails if the SQL tests are skipped.
   - Tests:
-    - `toggles.test.mjs` "scrape-daily.yml exports jobs behind EXPORT_ENABLED and uploads a short-lived job-export artifact (ADR-0025)": step order, gates, no secrets, upload only on success, retention, ≤ 3 minutes. The scheduled worst case goes from 112 to 115 min, still under the 2-hour gap minus 5.
+    - `toggles.test.mjs` "scrape-daily.yml exports jobs behind EXPORT_ENABLED and uploads a short-lived job-export artifact (ADR-0025)": step order, gates, no secrets, upload only on success, retention, export + upload ≤ 3 minutes, working directory, failure warning. The scheduled worst case goes from 112 to 115 min, still under the 2-hour gap minus 5.
     - New `job-export.test.mjs` runs the Python tests in `scripts/check-all.sh` and Repo CI.
   - Docs: ADR-0025; `deployment-and-operations.md` (steps 7f/7g, timing row, enable/pull/rollback); `ci-and-workflows` rule 10 and the `EXPORT_ENABLED` toggle; `docs/agents/context.md`.
   - Owner step after merge: confirm `ENRICH_ENABLED=true` and `US_ENRICH_ENABLED=true`, then set `EXPORT_ENABLED=true`. Retire the Mac launchd job.
