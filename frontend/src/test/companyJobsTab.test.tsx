@@ -152,3 +152,32 @@ describe('ADR-0020: company Jobs tab reaches every job', () => {
     expect(await screen.findByText(`${TOTAL} open jobs · 10+ locations`)).toBeInTheDocument();
   });
 });
+
+describe('BF-041: company Jobs tab page past the end', () => {
+  it('moves to the last page when jobs closed between loads, instead of an empty list', async () => {
+    // Page 1 says 3 pages; by the time page 3 is asked for, jobs closed and only 60 remain (2 pages)
+    server.use(
+      http.get('*/v1/jobs', ({ request }) => {
+        const params = new URL(request.url).searchParams;
+        requests.push(params);
+        const page = Number(params.get('page') || '1');
+        const pageSize = Number(params.get('pageSize') || '25');
+        if (page === 1) {
+          const rows = Array.from({ length: Math.min(pageSize, TOTAL) }, (_, i) => job(i + 1));
+          return HttpResponse.json({ data: rows, meta: { total: TOTAL, page: 1, pageSize, totalPages: 3, hasNext: true, hasPrev: false } });
+        }
+        if (page === 2) {
+          const rows = Array.from({ length: 10 }, (_, i) => job(51 + i));
+          return HttpResponse.json({ data: rows, meta: { total: 60, page: 2, pageSize, totalPages: 2, hasNext: false, hasPrev: true } });
+        }
+        return HttpResponse.json({ data: [], meta: { total: 60, page, pageSize, totalPages: 2, hasNext: false, hasPrev: true } });
+      })
+    );
+    const user = userEvent.setup();
+    renderAt('/companies/bigco/jobs');
+    await screen.findByText(`Showing 1–50 of ${TOTAL}`);
+    await user.click(screen.getByRole('button', { name: 'Go to page 3' }));
+    expect(await screen.findByText('Showing 51–60 of 60')).toBeInTheDocument();
+    expect(listRequests().some((r) => r.get('page') === '2')).toBe(true);
+  });
+});

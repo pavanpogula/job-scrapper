@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **fix(ui): the companies pages handle a page past the end, and a quick pager click is not reset (BF-041)**
   - Root cause: `CompaniesPage` and the company job list (`DepartmentGroups`) showed an empty page when results shrank between loads, the same bug as BF-037 on the jobs page. The directory's search debounce also reset to page 1 once on load, bouncing a quick pager click.
   - Changes: move to the last page when a page has no rows but a non-zero total; the debounce resets the page only when the search text changes.
-  - Tests: `frontend/src/test/companiesPastEnd.test.tsx` (past-end and debounce tests failed first; empty-search control).
+  - Tests: `frontend/src/test/companiesPastEnd.test.tsx` (past-end and debounce tests failed first; empty-search control) and `companyJobsTab.test.tsx` "BF-041" (company job list).
   - Docs: `docs/bug-fix-log.md` BF-041, `docs/testing.md` §6.
   - Deploy: UI change; it is live after **Deploy to Vercel**.
 

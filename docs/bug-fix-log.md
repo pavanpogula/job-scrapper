@@ -440,7 +440,9 @@ The clause-by-clause test mapping and coverage numbers are in [`11-testing-guide
   - **Past the end:** `CompaniesPage.tsx` and `DepartmentGroups.tsx` keep their page in local state. When the settled response has no rows, a non-zero total and `page > totalPages`, they now set the page to `totalPages`, adjusting state during render so it runs once. The empty state waits meanwhile.
   - **Debounce:** the debounce now resets to page 1 only when the trimmed search text actually changed.
 - **Regression Invariant:** a non-zero total never shows an empty company list, and a pager click is never undone by the search debounce.
-- **Guarding tests:** `frontend/src/test/companiesPastEnd.test.tsx`. The past-end and debounce tests failed before the fix; an empty-search control keeps "No companies found".
+- **Guarding tests:**
+  - `frontend/src/test/companiesPastEnd.test.tsx`: the past-end and debounce tests failed before the fix; an empty-search control keeps "No companies found".
+  - `frontend/src/test/companyJobsTab.test.tsx` "BF-041": the company job list moves to the last page; this failed without the clamp.
 - **Effect:** UI change, so it is live only after the owner runs **Deploy to Vercel**. (BF-040 is reserved by the open PR #96.)
 
 ---
